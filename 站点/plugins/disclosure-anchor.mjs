@@ -38,8 +38,10 @@
 export const DISCLOSURE_ANCHOR_JS = String.raw`(/* disclosure-anchor: 深链接到收起面板时自动展开（独立插件模块，构建期内联） */
 function () {
   "use strict";
-  function openTarget() {
-    var raw = window.location.hash.slice(1);
+  function openTarget(explicitHash) {
+    var raw = explicitHash !== undefined && explicitHash !== null
+      ? String(explicitHash).replace(/^#/, "")
+      : window.location.hash.slice(1);
     if (!raw) return;
     var id;
     try { id = decodeURIComponent(raw); } catch (e) { id = raw; }
@@ -60,10 +62,9 @@ function () {
     }
   }
 
-  // SPA 换页钩子：手动触发深链接展开（spa-router 调用；hash 可选）
+  // SPA 换页钩子：只展开目标面板与祖先，不改写 location.hash（避免产生多余历史记录，spa-router 已 pushState）
   window.__disclosureOpen = function (hash) {
-    if (hash) { try { location.hash = hash; } catch (e) {} }
-    openTarget();
+    openTarget(hash);
   };
   window.addEventListener("DOMContentLoaded", openTarget);
   window.addEventListener("hashchange", openTarget);

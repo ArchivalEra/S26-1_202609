@@ -79,6 +79,21 @@ function syncOptAssets(doc, baseUrl) {
 
 // 换页：fetch → 解析 → 替换三块 → reset 钩子
 var inflight = null;
+var currentPathKey = location.pathname + location.search;
+
+function saveScrollToHistory() {
+  try {
+    var y = window.scrollY || window.pageYOffset || 0;
+    var nextState = Object.assign({}, history.state || {}, { spa: true, scrollY: y });
+    history.replaceState(nextState, "", location.href);
+  } catch (e) {}
+}
+
+function restoreScroll(y) {
+  window.scrollTo(0, y);
+  requestAnimationFrame(function () { window.scrollTo(0, y); });
+}
+
 function navigate(rawUrl, hash, push, opts4) {
   // 第 4 参「soft」（2026-10-29）：**不许整页重载**。
   //
@@ -87,11 +102,14 @@ function navigate(rawUrl, hash, push, opts4) {
   // 已注册工具一起杀掉**——用户看到「学数学」跳过去，回来连接没了。
   // 所以工具传 soft=true：任何失败都 reject，由调用方回报「跳不过去」，绝不换页。
   var soft = opts4?.soft === true;
-  // URL 规范化：防拼接污染（hash 误粘进 path 之类）；hash 一律走 URL.hash，不手拼字符串
+  var restoreY = typeof opts4?.restoreScrollY === "number" ? opts4.restoreScrollY : null;
+  // URL 规范化：先解包再编码，防二次编码导致找不到中文 id 或 hash 不匹配
+  var rawHash = String(hash || "").replace(/^#/, "");
+  try { rawHash = decodeURIComponent(rawHash); } catch (e) {}
   var u = new URL(rawUrl, location.href);
-  u.hash = hash ? encodeURIComponent(hash) : "";
+  u.hash = rawHash ? encodeURIComponent(rawHash) : "";
   var url = u.pathname + u.search;
-  hash = hash || "";
+  hash = rawHash;
   if (inflight) inflight.abort();
   var ctl = ("AbortController" in window) ? new AbortController() : null;
   inflight = ctl;
@@ -177,8 +195,14 @@ function navigate(rawUrl, hash, push, opts4) {
     // ④ 侧栏 active 态（drawer 里当前页高亮由 theme 脚本管；这里触发它的重扫）
     // （shirone-reader 的 active 类基于 URL data 属性——换页后由 __readerRescan 处理）
 
-    if (push) history.pushState({ spa: true }, "", u.href);
-    if (hash) {
+    if (push) {
+      saveScrollToHistory();
+      history.pushState({ spa: true, scrollY: 0 }, "", u.href);
+    }
+    currentPathKey = url;
+    if (restoreY !== null) {
+      restoreScroll(restoreY);
+    } else if (hash) {
       // 锚点落位要等正文渲染稳定（KaTeX/TOC 会改文档高度，立刻滚会漂——§8.23 同款）。
       // 两段式：先展开折叠面板（钩子），300ms 后再滚；scroll-margin-top 由主题 CSS 管。
       try { if (window.__disclosureOpen) window.__disclosureOpen(hash); } catch (e) {}
@@ -230,11 +254,18 @@ document.addEventListener("click", function (ev) {
   var hash = u.hash ? u.hash.slice(1) : "";
   var target = u.pathname + u.search;
   if (target === location.pathname + location.search) {
-    // 同页锚点：不换正文，直接滚
+    // 同页锚点：记录离开前 scrollY 供一次返回恢复，再推进一次历史并滚到锚点
     if (hash) {
-      var el = document.getElementById(hash);
-      if (el) { ev.preventDefault(); el.scrollIntoView({ block: "start" });
-        try { if (window.__disclosureOpen) window.__disclosureOpen(hash); } catch (e) {} }
+      var rawH = hash;
+      try { rawH = decodeURIComponent(rawH); } catch (e) {}
+      var el = document.getElementById(rawH);
+      if (el) {
+        ev.preventDefault();
+        saveScrollToHistory();
+        try { history.pushState({ spa: true, scrollY: 0 }, "", u.href); } catch (e) {}
+        try { if (window.__disclosureOpen) window.__disclosureOpen(rawH); } catch (e) {}
+        el.scrollIntoView({ block: "start" });
+      }
     }
     return; // 同页无锚点 → 让默认行为（一般不会发生）
   }
@@ -242,9 +273,23 @@ document.addEventListener("click", function (ev) {
   navigate(target, hash, true);
 });
 
-// 前进/后退
-window.addEventListener("popstate", function () {
-  navigate(location.pathname + location.search, location.hash ? location.hash.slice(1) : "", false);
+// 前进/后退：同页仅还原滚动/锚点，跨页携带 history.state.scrollY 精准回到点击跳转处
+window.addEventListener("popstate", function (ev) {
+  var nextKey = location.pathname + location.search;
+  var savedY = ev && ev.state && typeof ev.state.scrollY === "number" ? ev.state.scrollY : null;
+  var h = location.hash ? location.hash.slice(1) : "";
+  if (nextKey === currentPathKey) {
+    if (savedY !== null) {
+      restoreScroll(savedY);
+    } else if (h) {
+      try { if (window.__disclosureOpen) window.__disclosureOpen(h); } catch (e) {}
+      try { h = decodeURIComponent(h); } catch (e) {}
+      var el = document.getElementById(h);
+      if (el) el.scrollIntoView({ block: "start" });
+    }
+    return;
+  }
+  navigate(nextKey, h, false, { restoreScrollY: savedY });
 });
 
 window.__spaRouter = { navigate: navigate };

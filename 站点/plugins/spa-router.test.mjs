@@ -129,3 +129,15 @@ test('③ 兜底分级：网络失败先 cache:reload 重试再整页跳', () =>
   const src = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
   assert.ok(src.includes('cache: "reload"'), 'reload 重试存在');
 });
+
+test('④ 锚点跳转单次返回与原点滚动恢复（不重复入栈、不回到页首）', () => {
+  const spa = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
+  const disc = fs.readFileSync(path.join(HERE, 'disclosure-anchor.mjs'), 'utf8');
+  // disclosure-anchor 的 __disclosureOpen 不得再改写 location.hash（否则多压一次历史）
+  const openFn = disc.slice(disc.indexOf('window.__disclosureOpen'));
+  assert.ok(!openFn.includes('location.hash ='), '__disclosureOpen 不得改写 location.hash');
+  // spa-router 在 pushState 前保存当前 scrollY，并在 popstate 时恢复
+  assert.ok(spa.includes('saveScrollToHistory'), '跳转前应保存当前滚动位置到 history.state');
+  assert.ok(spa.includes('restoreScrollY'), 'popstate 应恢复离开前的滚动位置');
+  assert.ok(spa.includes('nextKey === currentPathKey'), '同页 hash 后退不应重载正文');
+});
