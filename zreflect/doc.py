@@ -77,27 +77,11 @@ def _spec_exec_problems(base, knob_key, name):
     return gate.exec_position_problems(data, name)
 
 
-def _retractions_exec_problems(base):
-    ret = knobs.repo_path("REFLECT_RETRACTIONS", base)
-    if not (ret and os.path.isfile(ret)):
-        return []
-    rdata, rerr = _read_json_checked(ret)
-    if rerr:
-        return [i18n.M("doc.corrupt_json", path="retractions.json", error=rerr)]
-    out: list[i18n.Message] = []
-    for r in rdata.get("retractions") or []:
-        if isinstance(r, dict):
-            out += gate.prose_in_exec_problems("retractions/%s" % r.get("id", "?"),
-                                               "evidence", r.get("evidence"))
-    return out
-
-
 def all_exec_position_problems(root=None):
-    """Collect prose-in-command errors across `world.json`, `pins.json`, `retractions.json`, `questions/*.md`."""
+    """Collect prose-in-command errors across `world.json`, `pins.json`, `questions/*.md`."""
     base = root or gate.GATE_REPO
     out = _spec_exec_problems(base, "REFLECT_WORLD", "world.json")
     out += _spec_exec_problems(base, "REFLECT_PINS", "pins.json")
-    out += _retractions_exec_problems(base)
     return out + _question_exec_problems(knobs.questions_path(base))
 
 
@@ -142,9 +126,6 @@ RULES = (
     Rule("snapshot_hygiene",
          "a mutable global imported across modules is a value copy: read via the module attribute instead",
          _enforced("check_snapshots.py")),
-    Rule("assertion_lifecycle",
-         "a retracted claim must not quietly return as current state",
-         _enforced("check_retractions.py")),
     Rule("no_retired_names",
          "retired names must not appear as current state; sha provenance and age are checkable",
          _enforced("check_stale.py")),

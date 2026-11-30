@@ -656,7 +656,6 @@ def cmd_get(argv):
 
 def _init_skeleton(root, state):
     import doc  # noqa: PLC0415
-    retract_name = knobs.get("REFLECT_RETRACTIONS")
     readme_name = (knobs.readme_names() or ["README.md"])[0]
     sk = {
         state: ("# " + state + "\n\n"
@@ -668,7 +667,6 @@ def _init_skeleton(root, state):
         doc.PRINCIPLES: ("# PRINCIPLES\n\n"
                          "> design rules rendered by `facts.py --render-doc`.\n\n"
                          + doc.RULES_BEGIN + "\n" + doc.RULES_END + "\n"),
-        retract_name: '{"schema": 1, "retractions": []}\n',
         knobs.get("REFLECT_SECRETS"): json.dumps({
             "paths": ["."],
             "ignore_paths": [],
@@ -685,8 +683,8 @@ def _init_skeleton(root, state):
                       "python3 zreflect/registry.py --run commit\npython3 zreflect/harness.py\n```\n"),
         knobs.CONFIG_NAME: json.dumps({
             "REFLECT_MEASURE_MODULE": "measure_example",
-            "REFLECT_OFF_GATES": ("check_ab.py,check_instruments.py,check_invariants.py,"
-                                  "check_locks.py,check_pins.py,check_right.py,check_world.py,doctor.py"),
+            "REFLECT_OFF_GATES": ("check_ab.py,check_invariants.py,"
+                                  "check_locks.py,check_pins.py,check_world.py,doctor.py"),
             **({"REFLECT_HISTORY_MODE": "fold"} if knobs.history_mode(root) == "folder" else {}),
         }, indent=2) + "\n",
     }

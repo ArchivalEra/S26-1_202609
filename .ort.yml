@@ -1,0 +1,36 @@
+# ORT repository configuration for S26-1_202609
+# Excludes test suites, self-test fixtures, and reference license dictionaries
+# (so ORT/ScanCode does not false-positive on SPDX/OSADL rule tables themselves).
+---
+excludes:
+  paths:
+  - pattern: "tools/data/matrixseq.json"
+    reason: "DATA_FILE_OF_UNRELATED_PROJECT"
+    comment: "OSADL reference compatibility table data; not distributed software."
+  - pattern: "tools/data/spdx-*.json"
+    reason: "DATA_FILE_OF_UNRELATED_PROJECT"
+    comment: "Pinned SPDX license list vocabulary JSON datasets."
+  - pattern: "tools/ort/license-classifications.yml"
+    reason: "DATA_FILE_OF_UNRELATED_PROJECT"
+    comment: "Pinned ORT ScanCode-backed license classification table."
+  - pattern: "tools/check-*.py"
+    reason: "TEST_OF"
+    comment: "Contract validators containing synthetic negative license test fixtures in --selftest."
+  - pattern: "站点/plugins/*.test.mjs"
+    reason: "TEST_OF"
+    comment: "Site plugin unit tests."
+  - pattern: "站点/math/*.test.mjs"
+    reason: "TEST_OF"
+    comment: "Math core unit tests."
+  - pattern: "questions/**"
+    reason: "DOCUMENTATION_OF"
+    comment: "Internal open-question ledger."
+  - pattern: "zreflect/**"
+    reason: "BUILD_TOOL_OF"
+    comment: "Einfacht Trust v2 gate runner."
+  - pattern: "reflect-local/**"
+    reason: "BUILD_TOOL_OF"
+    comment: "Repository-local gate checks."
+  - pattern: ".githooks/**"
+    reason: "BUILD_TOOL_OF"
+    comment: "Git hook helpers and validators."

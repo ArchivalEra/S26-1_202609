@@ -457,6 +457,9 @@ def _anchored_overrides(base, anchors):
     anc_local = anc.get("local_scripts") if "local_scripts" in anc else (anc.get("custom_scripts") or {})
     for rel in set(anc_local or ()) | set(local_scripts_map(base)):
         out[rel] = ((anc_local or {}).get(rel, "NONE"), None)
+    anc_pf = anc.get("policy_files") or {}
+    for rel in set(anc_pf) | set(policy_files_map(base)):
+        out[rel] = (anc_pf.get(rel, "NONE"), None)
     _add_pr_and_q_overrides(base, anc, out)
     return out
 
@@ -499,7 +502,8 @@ def build_requests(changed_paths, root=None, repo_name=None, anchors=None):
         if sym is not None:
             out.append(sym)
             continue
-        if not (rel.startswith(("zreflect/", ldir_prefix, "questions/")) or rel in trust_core.CONTROLLED_FILES):
+        if not (rel.startswith(("zreflect/", ldir_prefix, "questions/"))
+                or rel in trust_core.CONTROLLED_FILES or rel in overrides):
             continue
         prev_ov, target_ov = overrides.get(rel, (None, None))
         if prev_ov is None and rel.startswith("questions/") and (anchors or load_anchors(base)):
@@ -850,6 +854,11 @@ def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
                     rec, repo_name=rname, action=_GATE_OFF, target=_KNOBS_JSON,
                     prev_sha256=prev_sha, target_sha256=cur_sha, pub_b64=pub,
                     revoked_ids=revoked, now=now, verify_sig_fn=ed25519_verify)
+        if "policy_files" in anchors or policy_files_map(base):
+            out += trust_core.eval_policy_files(
+                anchors.get("policy_files") or {}, policy_files_map(base),
+                receipt=rec, repo_name=rname, pub_b64=pub, revoked_ids=revoked,
+                now=now, verify_sig_fn=ed25519_verify)
         return out
 
     return _run_anchor_gate(root, receipt, auto_sync, _eval)
@@ -944,6 +953,20 @@ def check_questions_against_anchor(files, root=None, receipt=None, qdir=None, *,
 # Init, Sync, Migrate, Upgrade
 # ---------------------------------------------------------------------------
 
+def policy_files_map(root=None):
+    """Return `{relpath: sha256}` for all active policy JSONs in `root`."""
+    base = root or gate.GATE_REPO
+    out = {}
+    for k in trust_core.POLICY_KNOBS:
+        p = knobs.repo_path(k, base)
+        if p and os.path.isfile(p):
+            rel = os.path.relpath(p, base).replace("\\", "/")
+            sha = _sha256_norm_file(p)
+            if sha:
+                out[rel] = sha
+    return out
+
+
 def _build_anchors(root, pub_b64=None):
     import check_questions  # noqa: PLC0415
     files = check_questions.collect(root=root)
@@ -961,6 +984,7 @@ def _build_anchors(root, pub_b64=None):
         "knobs_sha256": _sha256_norm_file(os.path.join(root, _KNOBS_JSON)) or "NONE",
         "questions_dir": str((knobs.repo_config(root) or {}).get("REFLECT_QUESTIONS") or "questions").strip().rstrip("/") or "questions",
         "local_scripts": local_scripts_map(root),
+        "policy_files": policy_files_map(root),
         "off_gates": off_list,
         "principles": {
             "principles_md_sha256": _sha256_norm_file(os.path.join(root, _PRINCIPLES_MD)),
@@ -1105,6 +1129,62 @@ def _post_upgrade_refresh(dst, migrated=None):
     return 0
 
 
+def _src_registry_knobs(src_z):
+    """Return the set of REFLECT_* knob names declared in src/zreflect/knobs.py."""
+    knobs_py = os.path.join(src_z, "knobs.py")
+    if not os.path.isfile(knobs_py):
+        return None
+    cp = subprocess.run(
+        [sys.executable, "-c", "import json, sys; sys.path.insert(0, sys.argv[1]); import knobs; print(json.dumps(sorted(knobs.REGISTRY)))", src_z],
+        capture_output=True, text=True, check=False,
+    )
+    if cp.returncode != 0:
+        return None
+    try:
+        return set(json.loads(cp.stdout))
+    except (ValueError, TypeError):
+        return None
+
+
+def _check_retired_suite_items(src, dst):
+    """Fail closed if dst has retired check_*.py gates or retired REFLECT_* knobs in knobs.json."""
+    src_z, dst_z = os.path.join(src, "zreflect"), os.path.join(dst, "zreflect")
+    issues = []
+    if os.path.isdir(dst_z):
+        src_gates = {
+            f for f in os.listdir(src_z)
+            if f.startswith("check_") and f.endswith(".py") and os.path.isfile(os.path.join(src_z, f))
+        }
+        dst_gates = {
+            f for f in os.listdir(dst_z)
+            if f.startswith("check_") and f.endswith(".py") and os.path.isfile(os.path.join(dst_z, f))
+        }
+        retired_gates = sorted(dst_gates - src_gates)
+        if retired_gates:
+            issues.append(
+                f"retired_gates({', '.join(retired_gates)}): move to reflect-local/ or remove from {dst_z}"
+            )
+    knobs_p = os.path.join(dst, _KNOBS_JSON)
+    if os.path.isfile(knobs_p):
+        try:
+            with open(knobs_p, encoding="utf-8") as fh:
+                cfg = json.load(fh)
+        except (OSError, ValueError):
+            cfg = None
+        src_reg = _src_registry_knobs(src_z)
+        if isinstance(cfg, dict) and src_reg is not None:
+            retired_knobs = sorted(k for k in cfg if isinstance(k, str) and k.startswith("REFLECT_") and k not in src_reg)
+            if retired_knobs:
+                carriers = [f"{k}={cfg[k]!r}" for k in retired_knobs if cfg.get(k)]
+                detail = f" (carriers: {', '.join(carriers)})" if carriers else ""
+                issues.append(
+                    f"retired_knobs({', '.join(retired_knobs)}){detail}: remove from {_KNOBS_JSON} and delete or migrate their carrier files"
+                )
+    if not issues:
+        return None
+    return "upgrade.retired_items: " + "; ".join(issues) + ". Re-run --upgrade after resolving."
+
+
 def _prepare_upgrade(src, dst):
     dst_anc, anc_err = _require_anchors_or_head(dst)
     if anc_err:
@@ -1112,6 +1192,9 @@ def _prepare_upgrade(src, dst):
     seal_d, err = _validate_upgrade_source(src, dst_anc)
     if err or not seal_d:
         return None, None, err
+    retired_err = _check_retired_suite_items(src, dst)
+    if retired_err:
+        return None, None, retired_err
     if not dst_anc:
         return seal_d, None, None
     migrated, mprobs = trust_core.migrate_anchors(
@@ -1144,11 +1227,7 @@ def _refresh_upgraded_principles(dst, had_anchors):
         write_anchors(dst, migrated)
 
 
-def cmd_upgrade(argv):
-    """Out-of-repo painless suite upgrade: verify source SEAL/SUITE.sig, replace zreflect/ + ruff.toml, preserve reflect-local/."""
-    if len(argv) < 2 or not os.path.isdir(os.path.join(argv[1], "zreflect")):
-        return fatal(M("trust.unknown_command"))
-    src, dst = os.path.abspath(argv[1]), os.path.abspath(gate.GATE_REPO)
+def _run_upgrade(src, dst):
     if os.path.realpath(src) == os.path.realpath(dst):
         return fatal(M("trust.unknown_command"))
     seal_d, migrated, err = _prepare_upgrade(src, dst)
@@ -1168,6 +1247,13 @@ def cmd_upgrade(argv):
     _refresh_upgraded_principles(dst, migrated is not None)
     print(f"upgrade.ok(from={src!r}, suite_seq={seal_d.get('suite_seq', 1)})")
     return 0
+
+
+def cmd_upgrade(argv):
+    """Out-of-repo painless suite upgrade: verify source SEAL/SUITE.sig, replace zreflect/ + ruff.toml, preserve reflect-local/."""
+    if len(argv) < 2 or not os.path.isdir(os.path.join(argv[1], "zreflect")):
+        return fatal(M("trust.unknown_command"))
+    return _run_upgrade(os.path.abspath(argv[1]), os.path.abspath(gate.GATE_REPO))
 
 
 def _sync_settled(root):

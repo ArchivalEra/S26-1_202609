@@ -7,7 +7,7 @@
 - **原则与机器判据**：住 [PRINCIPLES.md](./PRINCIPLES.md)（由 `zreflect/doc.py` 与 `reflect-local/principles.json` 渲染，每次提交真跑复验）。
 - **活状态与计数**：住 [STATE.md](./STATE.md) 与 `FACTS.json`（只采集一次，引用写 `[[键名]]`）。
 - **配置与门禁入口**：`knobs.json`；总入口 `python3 zreflect/registry.py --run commit`（已关闭 `check_readme_sync.py` 与 `README.md` 自动改写）。
-- **悬案与翻案**：未决事项与外包建单住 `questions/*.md`（带 `**Status:**` 与可执行 `**Settling:**`），已翻案旧断言进 `retractions.json` / `invariants.json`。
+- **悬案与翻案**：未决事项与外包建单住 `questions/*.md`（带 `**Status:**` 与可执行 `**Settling:**`），已定案不变式进 `invariants.json`。
 - **历史与踩坑**：已定案决策背景与复盘住 [HISTORY.md](./HISTORY.md)（非扫描面）。
 - **技能与续接**：日常入库/读图用 `course-intake`，独立验算派单用 `double-sign`，理论闭环与依赖锚点复核用 `triple-sign`；无 `handoff` 文件，新会话状态现算 `python3 zreflect/next.py`。
 

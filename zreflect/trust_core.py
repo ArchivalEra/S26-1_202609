@@ -22,6 +22,10 @@ _GATE_OFF = "gate.off"
 _SUITE_RELEASE = "suite.release"
 CONTROLLED_PREFIXES = ("zreflect/", "reflect-local/", "questions/")
 CONTROLLED_FILES = frozenset({"PRINCIPLES.md", _KNOBS_JSON, "ruff.toml"})
+POLICY_KNOBS = (
+    "REFLECT_SECRETS", "REFLECT_INVARIANTS",
+    "REFLECT_LOCKS", "REFLECT_PINS", "REFLECT_AB", "REFLECT_WORLD", "REFLECT_DOCTOR",
+)
 
 
 def sha256_bytes(data):
@@ -431,6 +435,23 @@ def eval_question_entry(rel, prev, cur, *, receipt, repo_name, pub, revoked, ver
     return []
 
 
+def eval_policy_files(expected_map, actual_map, *, receipt, repo_name, pub_b64,
+                      revoked_ids=(), now=None, verify_sig_fn=None):
+    """Verify active policy JSONs (`secrets.json`, `invariants.json`, `right.json`, etc.) against `ANCHORS.json`."""
+    out = []
+    exp = expected_map or {}
+    act = actual_map or {}
+    for rel in sorted(set(exp) | set(act)):
+        prev_sha = exp.get(rel, "NONE")
+        cur_sha = act.get(rel, "DELETED")
+        if prev_sha != cur_sha:
+            out += verify_receipt(
+                receipt, repo_name=repo_name, action="seal.core", target=rel,
+                prev_sha256=prev_sha, target_sha256=cur_sha,
+                pub_b64=pub_b64, revoked_ids=revoked_ids, now=now, verify_sig_fn=verify_sig_fn)
+    return out
+
+
 def _eval_questions_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revoked, verify_sig_fn,
                            disk_questions=None):
     h_q = head_anc.get("questions") or {}
@@ -499,6 +520,10 @@ def eval_anchors_integrity(head_anchors, cur_anchors, *, receipt, repo_name, ver
     out += _eval_principles_anchor(head_anchors, cur_anchors, receipt=receipt, repo_name=repo_name,
                                    pub=pub, revoked=revoked, verify_sig_fn=verify_sig_fn,
                                    suite_principles_md_sha=suite_principles_md_sha)
+    if "policy_files" in head_anchors or "policy_files" in cur_anchors:
+        out += eval_policy_files(head_anchors.get("policy_files") or {}, cur_anchors.get("policy_files") or {},
+                                 receipt=receipt, repo_name=repo_name, pub_b64=pub,
+                                 revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     out += _eval_questions_anchor(head_anchors, cur_anchors, receipt=receipt, repo_name=repo_name,
                                   pub=pub, revoked=revoked, verify_sig_fn=verify_sig_fn,
                                   disk_questions=disk_questions)

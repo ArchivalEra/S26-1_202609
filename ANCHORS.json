@@ -1,32 +1,34 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "45ed82723a886c6352bd8c5fa46f38964f8c54fa1dac8ea7d59de004fd91ef6b",
+  "knobs_sha256": "f86e77e3fa9a2a93f20dc8feec24020b27419a52c8f57320a2f0fc45d4d66820",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "3eca4510e21f14a068a1ade47e69235c99af2c116c21938b033e227ad5198008",
     "reflect-local/check_headings.py": "582b5999c9e555fa30505141106f290f1014743c4d2083ade3c36ed697669915",
+    "reflect-local/check_license.py": "6393e6cc58a11223c4cdfdd8d1992ed8e39b68514658c0957452c43130c4c7cb",
     "reflect-local/check_study.py": "753257e7fe22e7f3fdf0c0a4ac2b1ea192ba79832971369b066baefccfd15d24",
     "reflect-local/check_tools_untracked.py": "378dcb7ba405b41c1a1e738d25c3e23d17b0d50388c7a06938a11b05f1c5baa8",
     "reflect-local/check_transcript_privacy.py": "3c9c29f237754a93d93633e3d3fff243b94e2864b7d58596ba862b3fd388a223",
     "reflect-local/check_walkthrough.py": "96218de8ade6c44b55d31d7532ca33a4a11cad5846aa002a8dff0b7e03bb1e70",
     "reflect-local/hook.py": "e37dc7910569dbb9d717498ee11d4623cb37c923a892b941b0480258da33056c",
     "reflect-local/measure_edu.py": "f314d798c23d9d56918ea006dad7357fb891def5c735dc49bc2e34592dcc2674",
-    "reflect-local/principles.json": "284c8dfceb5dc6eac5e5ff69261fae308a5678ac70ead1eca01b5d4d4d0953ea"
+    "reflect-local/principles.json": "ed366051a08e36aaa3c699fd2c1dfa0804bcfcb14bf81a19f48e14d74e6afb5e"
   },
   "lock_core": true,
   "off_gates": [
     "check_ab.py",
-    "check_instruments.py",
     "check_locks.py",
     "check_pins.py",
     "check_readme_sync.py",
-    "check_right.py",
     "check_secrets.py",
     "check_world.py",
     "doctor.py"
   ],
+  "policy_files": {
+    "invariants.json": "2b94705de401740599f85e0d85aea58876efd75bc4439666cd3491b18d64f15d"
+  },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "6bbbc3ff4a16074b3d2ce6e32063ac97488c956454273651175890b22372316b"
+    "principles_md_sha256": "fb09c628e7f5c91ad2d78d1065efba963e8a11be0a37c2b2ddcca7cb5855d42e"
   },
   "questions": {
     "questions/07-通用电气重写-模块一数学矩阵.md": {
@@ -88,6 +90,6 @@
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 15,
-  "suite_tree_sha256": "bce3d33271407c701d2e40066479ec1c3c8967f4202316de7a45f813063555b9"
+  "suite_seq": 20,
+  "suite_tree_sha256": "25fd7fffb15b9fa84ea17e0de24161fdf31dbed2a0b532f58320b9c7eeeee7a8"
 }

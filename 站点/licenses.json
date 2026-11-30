@@ -1,10 +1,12 @@
 {
-  "schema": 1,
+  "schema": "l2",
   "name": "S26-1_202609",
   "version": "1.0.0",
+  "copyright": "Copyright (c) ArchivalEra",
   "license": "AGPL-3.0-only",
   "licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.html",
   "localLicense": "LICENSE",
+  "source": "https://github.com/ArchivalEra/S26-1_202609/tree/20261130_1455",
   "components": {
     "site_code": {
       "name": "S26-1 站点自研代码与原创学习笔记",
@@ -12,6 +14,7 @@
       "license": "AGPL-3.0-only",
       "licenseUrl": "https://www.gnu.org/licenses/agpl-3.0.html",
       "localLicense": "LICENSE",
+      "source": "https://github.com/ArchivalEra/S26-1_202609/tree/20261130_1455",
       "copyright": "Copyright (c) ArchivalEra"
     },
     "shirone_reader": {
@@ -32,7 +35,7 @@
       "name": "marked",
       "version": "18.0.13",
       "license": "MIT",
-      "licenseUrl": "https://github.com/markedjs/marked/blob/master/LICENSE.md",
+      "licenseUrl": "https://github.com/markedjs/marked/blob/main/LICENSE.md",
       "localLicense": "assets/marked/LICENSE",
       "copyright": "Copyright (c) 2018+, MarkedJS"
     },
@@ -40,7 +43,7 @@
       "name": "js-yaml",
       "version": "5.4.2",
       "license": "MIT",
-      "licenseUrl": "https://github.com/nodeca/js-yaml/blob/master/LICENSE",
+      "licenseUrl": "https://github.com/nodeca/js-yaml/blob/main/LICENSE",
       "localLicense": "assets/js-yaml/LICENSE",
       "copyright": "Copyright (C) 2011-2015 by Vitaly Puzrin"
     }

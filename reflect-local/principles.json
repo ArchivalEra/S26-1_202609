@@ -54,6 +54,11 @@
       "id": "headings_allowed",
       "text": "受管课堂笔记与作业仅允许白名单标题，「完成边界」居末仅留单一 issue 指针且禁止「条件备注」「来源与边界」等已废板块",
       "cmd": "python3 -c \"import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_headings.py'))\""
+    },
+    {
+      "id": "license_contract_l2",
+      "text": "许可合同按 Static-Contract l2（L1-L8 + ORT 策略，零豁免）执行，站点/licenses.json 与构建产物 dist/licenses.json 同步自证",
+      "cmd": "python3 -c \"import sys;sys.path.insert(0,'zreflect');import doc;sys.exit(doc.enforced_by('check_license.py'))\""
     }
   ]
 }

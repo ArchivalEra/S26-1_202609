@@ -156,46 +156,40 @@ function assertDirectDeps(pkg, lockPkgs, licenses) {
   }
 }
 
-test('package-lock.json 与 right.json / licenses.json 双向闭环（防漏包与防空扫）', () => {
+test('package-lock.json 与 l2 licenses.json 双向闭环（防漏包、L1-L8 合同与 ORT 自证）', () => {
   const pkg = JSON.parse(readFileSync(path.join(SITE_DIR, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(path.join(SITE_DIR, 'package-lock.json'), 'utf8'));
-  const right = JSON.parse(readFileSync(path.join(ROOT_DIR, 'right.json'), 'utf8'));
   const licenses = JSON.parse(readFileSync(path.join(SITE_DIR, 'licenses.json'), 'utf8'));
+
+  assert.equal(licenses.schema, 'l2', '站点/licenses.json 必须使用 Static-Contract l2 schema');
 
   const lockPkgs = new Map(
     Object.entries(lock.packages || {}).filter(([key, meta]) => key !== '' && !meta.dev),
   );
-  const lockDecls = (right.declarations || []).filter((d) => d.path === '站点/package-lock.json');
-  const declByField = new Map(lockDecls.map((d) => [d.field, d]));
 
   const ALLOWED_SPDX = new Set([
     'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Python-2.0', 'BlueOak-1.0.0', '0BSD',
   ]);
 
-  // 1. 锁文件里的每一个外部依赖都必须在 right.json 有对应字段检查与 SPDX 标记（零跳过、零豁免）
+  // 1. 锁文件里的每一个外部非 dev 依赖都必须处于允许的宽松 SPDX 列表中（零跳过、零豁免）
   for (const [pkgKey, meta] of lockPkgs) {
     assert.ok(meta.license && ALLOWED_SPDX.has(meta.license),
       `package-lock 依赖 ${pkgKey} 许可未在允许的宽松 SPDX 列表中: ${meta.license}`);
-    assert.ok(!pkgKey.includes('.'), `package-lock 键名含 '.' 无法用 check_right 点路径定位: ${pkgKey}`);
-    const field = `packages.${pkgKey}.license`;
-    const decl = declByField.get(field);
-    assert.ok(decl, `right.json 漏登记锁文件依赖: ${field}`);
-    assert.equal(decl.spdx, true, `${field} 必须启用 spdx 检查`);
-    assert.equal(decl.equals, meta.license, `${field} 预期许可与 package-lock.json 不一致`);
   }
 
-  // 2. right.json 对 package-lock.json 的每一条检查都必须命中现存包，禁止空扫过时清单
-  for (const decl of lockDecls) {
-    const m = /^packages\.(.+)\.license$/.exec(decl.field);
-    assert.ok(m, `right.json 锁文件检查路径不规范: ${decl.field}`);
-    assert.ok(lockPkgs.has(m[1]), `right.json 指向已不存在的锁文件依赖（防空扫）: ${m[1]}`);
-  }
-
-  // 3. package.json 的直接依赖必须全部落在 licenses.json 的 components 中且许可/版本/版权一致
+  // 2. package.json 的直接依赖必须全部落在 licenses.json 的 components 中且许可/版本/版权一致
   assertDirectDeps(pkg, lockPkgs, licenses);
 
-  // 4. 顺跑真实 check_right.py --spec right.json，确保源清单当下可过门禁
-  execFileSync('python3', [path.join(ROOT_DIR, 'zreflect', 'check_right.py'), '--spec', 'right.json'], {
+  // 3. 顺跑 Static-Contract l2 离线校验器与 ORT 适配器自证，确保源清单当下可过 L1-L8 门禁
+  execFileSync('python3', [path.join(ROOT_DIR, 'tools', 'check-license-l2.py'), '--selftest'], {
+    cwd: ROOT_DIR,
+    stdio: 'pipe',
+  });
+  execFileSync('python3', [path.join(ROOT_DIR, 'tools', 'check-ort.py'), '--selftest'], {
+    cwd: ROOT_DIR,
+    stdio: 'pipe',
+  });
+  execFileSync('python3', [path.join(ROOT_DIR, 'tools', 'check-license-l2.py'), path.join('站点', 'licenses.json')], {
     cwd: ROOT_DIR,
     stdio: 'pipe',
   });

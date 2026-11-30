@@ -15,7 +15,8 @@ on:
       - "zreflect/**"
       - "reflect-local/**"
       - "ruff.toml"
-      - "right.json"
+      - "tools/**"
+      - ".ort.yml"
       - ".github/workflows/**"
   workflow_dispatch: {}
   issues:
@@ -77,8 +78,9 @@ jobs:
           npm --prefix 站点 test
           node --test 站点/math/math.test.mjs
           python3 .githooks/test-update-readme.py
-          python3 zreflect/check_right.py --spec right.json
-          python3 zreflect/check_right.py --spec 站点/right-dist.json
+          python3 tools/check-license-l2.py --selftest
+          python3 tools/check-ort.py --selftest
+          python3 tools/check-license-l2.py --base 站点/dist
 
       - name: Deploy to isui.ren-heart@deploy
         if: ${{ !env.ACT }}

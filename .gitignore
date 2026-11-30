@@ -500,7 +500,6 @@
 !/站点/eslint.config.mjs
 !/站点/package.json
 !/站点/package-lock.json
-!/站点/right-dist.json
 !/站点/plugins/accent-colors.test.mjs
 !/站点/plugins/anchors-markup.test.mjs
 !/站点/plugins/build-asset-version.test.mjs
@@ -601,11 +600,20 @@
 !/questions/18-20261123至25七份转写归位与六课笔记入库.md
 !/questions/19-退役WebMCP协议栈为便利函数并落地SPA外懒加载.md
 !/README.md
-!/right.json
-!/retractions.json
 !/STATE.md
+!/.ort.yml
+!/tools/check-license-l2.py
+!/tools/check-ort.py
+!/tools/data/NOTICE
+!/tools/data/matrixseq.json
+!/tools/data/spdx-exceptions.json
+!/tools/data/spdx-licenses.json
+!/tools/ort/NOTICE
+!/tools/ort/evaluator.rules.kts
+!/tools/ort/license-classifications.yml
 # SW 已根除（2026-10-23）：sw-template.js 退役，换成一次性清老用户的 sw-kill.mjs
 !/reflect-local/check_doc_paths.py
+!/reflect-local/check_license.py
 !/reflect-local/check_study.py
 !/reflect-local/check_tools_untracked.py
 !/reflect-local/check_transcript_privacy.py
@@ -623,15 +631,12 @@
 !/zreflect/check_facts_replay.py
 !/zreflect/check_history.py
 !/zreflect/check_i18n.py
-!/zreflect/check_instruments.py
 !/zreflect/check_invariants.py
 !/zreflect/check_lint.py
 !/zreflect/check_locks.py
 !/zreflect/check_pins.py
 !/zreflect/check_questions.py
 !/zreflect/check_readme_sync.py
-!/zreflect/check_retractions.py
-!/zreflect/check_right.py
 !/zreflect/check_secrets.py
 !/zreflect/check_snapshots.py
 !/zreflect/check_stale.py
