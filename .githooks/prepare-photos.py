@@ -37,7 +37,7 @@ CONVERT_SUFFIXES = {'.heic', '.heif', '.avif', '.webp', '.tif', '.tiff', '.bmp',
 # JXL 走 libvips 而不是 ImageMagick（2026-11-06 实测修复）：
 # **ImageMagick 不带 JXL 解码器**（`magick identify x.jxl` → "no decode delegate"），
 # 而本仓归档规程要求原件一律转 JXL —— 于是「归档完的原件」正好是「读图工具读不了的格式」。
-# libvips 本来就是仓库的归档工具（工具/归档-jxl.py 用它），这里复用同一条路径。
+# libvips 本来就是归档工具（/mnt/hdd/study/工具/归档-jxl.py 用它），这里复用同一条路径。
 JXL_SUFFIXES = {'.jxl'}
 ALL_SUFFIXES = READABLE_SUFFIXES | CONVERT_SUFFIXES | JXL_SUFFIXES
 DEFAULT_OUT = Path('/tmp/reading-copies')
