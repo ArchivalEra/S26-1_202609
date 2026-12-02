@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 310" role="img" aria-label="图 3-1 任意进制计数器实验接线框图：上为 74LS90 异步清零实现六进制（Q2、Q1 接 R0(1)、R0(2)），下为 74LS161 同步置数实现 0100 到 1100 九进制（Q3、Q2 经与非门接 LD 非，D3D2D1D0 置入 0100）" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 上半：74LS90 六进制 -->
+    <rect x="130" y="28" width="210" height="106" rx="3"/>
+    <line x1="60" y1="54" x2="130" y2="54"/>
+    <!-- Q0 -> CP1 反馈 -->
+    <line x1="340" y1="54" x2="365" y2="54"/>
+    <line x1="365" y1="54" x2="365" y2="18"/>
+    <line x1="365" y1="18" x2="95" y2="18"/>
+    <line x1="95" y1="18" x2="95" y2="76"/>
+    <line x1="95" y1="76" x2="130" y2="76"/>
+    <!-- R0(1)=Q2, R0(2)=Q1 -->
+    <line x1="340" y1="98" x2="395" y2="98"/>
+    <line x1="395" y1="98" x2="395" y2="146"/>
+    <line x1="395" y1="146" x2="105" y2="146"/>
+    <line x1="105" y1="146" x2="105" y2="98"/>
+    <line x1="105" y1="98" x2="130" y2="98"/>
+
+    <line x1="340" y1="76" x2="380" y2="76"/>
+    <line x1="380" y1="76" x2="380" y2="139"/>
+    <line x1="380" y1="139" x2="90" y2="139"/>
+    <line x1="90" y1="139" x2="90" y2="116"/>
+    <line x1="90" y1="116" x2="130" y2="116"/>
+
+    <!-- 下半：74LS161 同步置数 0100~1100 -->
+    <rect x="130" y="172" width="210" height="118" rx="3"/>
+    <line x1="60" y1="196" x2="130" y2="196"/>
+    <line x1="60" y1="220" x2="130" y2="220"/>
+    <line x1="60" y1="244" x2="130" y2="244"/>
+    <line x1="60" y1="268" x2="130" y2="268"/>
+
+    <!-- Q3, Q2 接与非门回 LD 非 -->
+    <line x1="340" y1="226" x2="430" y2="226"/>
+    <line x1="340" y1="248" x2="430" y2="248"/>
+    <rect x="430" y="212" width="54" height="50"/>
+    <circle cx="489" cy="237" r="4.5"/>
+    <line x1="494" y1="237" x2="520" y2="237"/>
+    <line x1="520" y1="237" x2="520" y2="300"/>
+    <line x1="520" y1="300" x2="82" y2="300"/>
+    <line x1="82" y1="300" x2="82" y2="220"/>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="12">
+    <text x="235" y="47" text-anchor="middle" font-weight="bold">74LS90（六进制 0000~0101）</text>
+    <text x="52" y="58" text-anchor="end">CP</text>
+    <text x="138" y="58">CP₀ (14)</text>
+    <text x="138" y="80">CP₁ (1)</text>
+    <text x="138" y="102">R₀₍₁₎ (2)</text>
+    <text x="138" y="120">R₀₍₂₎ (3) · S₉=0</text>
+    <text x="332" y="58" text-anchor="end">Q₀ (12) → CP₁</text>
+    <text x="332" y="80" text-anchor="end">Q₁ (9)</text>
+    <text x="332" y="102" text-anchor="end">Q₂ (8)</text>
+    <text x="332" y="124" text-anchor="end">Q₃ (11)</text>
+    <text x="530" y="96" font-size="12">计数至 0110 时 Q₂Q₁=11 异步清零</text>
+
+    <text x="235" y="191" text-anchor="middle" font-weight="bold">74LS161（0100~1100 九进制）</text>
+    <text x="52" y="200" text-anchor="end">CP</text>
+    <text x="138" y="200">CP (2)↑</text>
+    <text x="52" y="224" text-anchor="end">接与非门</text>
+    <text x="138" y="224">LD非 (9)</text>
+    <text x="52" y="248" text-anchor="end">+5 V</text>
+    <text x="138" y="248">CR非, CTT, CTP=1</text>
+    <text x="52" y="272" text-anchor="end">0100</text>
+    <text x="138" y="272">D₃D₂D₁D₀ = 0100</text>
+    <text x="332" y="204" text-anchor="end">Q₁Q₀ (13,14)</text>
+    <text x="332" y="230" text-anchor="end">Q₂ (12)</text>
+    <text x="332" y="252" text-anchor="end">Q₃ (11)</text>
+    <text x="457" y="243" text-anchor="middle" font-size="18" font-weight="bold">&amp;</text>
+    <text x="530" y="241" font-size="12">1100 时 LD非=0，下拍置 0100</text>
+  </g>
+</svg>

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" role="img" aria-label="图 4-1 分压偏置单管共射放大电路实验原理图：+12V 电源轨，上偏置 20kΩ 串 47kΩ 可调电位器 RB2，下偏置 RB1 15kΩ，发射极 RE 1.5kΩ 并接可断开旁路电容 CE 47μF，集电极可选 RC1 3kΩ / RC2 1.5kΩ / RC3 6.2kΩ，输出经 10μF 耦合电容接负载 RL1 3kΩ / RL2 10kΩ" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 顶部电源轨 +12V -->
+    <line x1="210" y1="36" x2="540" y2="36"/>
+    <circle cx="540" cy="36" r="2.8" fill="currentColor" stroke="none"/>
+    <!-- 底部公共地线 -->
+    <line x1="36" y1="264" x2="610" y2="264"/>
+    <line x1="340" y1="264" x2="340" y2="276"/>
+    <line x1="326" y1="276" x2="354" y2="276"/>
+    <line x1="331" y1="282" x2="349" y2="282"/>
+    <line x1="336" y1="288" x2="344" y2="288"/>
+
+    <!-- 输入 Us -> Rs(10k) -> C1(10uF) -> 基极 -->
+    <line x1="36" y1="154" x2="64" y2="154"/>
+    <rect x="64" y="147" width="38" height="14"/>
+    <line x1="102" y1="154" x2="146" y2="154"/>
+    <!-- C1 极板 -->
+    <line x1="146" y1="140" x2="146" y2="168"/>
+    <line x1="154" y1="140" x2="154" y2="168"/>
+    <line x1="154" y1="154" x2="318" y2="154"/>
+    <circle cx="236" cy="154" r="2.5" fill="currentColor" stroke="none"/>
+
+    <!-- 偏置电阻上支路: 20k + 可调 RB2(47k) -->
+    <line x1="236" y1="36" x2="236" y2="50"/>
+    <rect x="229" y="50" width="14" height="30"/>
+    <line x1="236" y1="80" x2="236" y2="96"/>
+    <circle cx="236" cy="88" r="2.2" fill="currentColor" stroke="none"/>
+    <rect x="229" y="96" width="14" height="38"/>
+    <!-- 滑片接上方节点 -->
+    <polyline points="229,115 212,115 212,88 236,88"/>
+    <polyline points="222,111 229,115 222,119"/>
+    <line x1="236" y1="134" x2="236" y2="154"/>
+
+    <!-- 下偏置 RB1(15k) -->
+    <line x1="236" y1="154" x2="236" y2="188"/>
+    <rect x="229" y="188" width="14" height="38"/>
+    <line x1="236" y1="226" x2="236" y2="264"/>
+    <circle cx="236" cy="264" r="2.5" fill="currentColor" stroke="none"/>
+
+    <!-- NPN 三极管 T -->
+    <circle cx="340" cy="154" r="22"/>
+    <line x1="318" y1="154" x2="332" y2="154"/>
+    <line x1="332" y1="140" x2="332" y2="168"/>
+    <line x1="332" y1="146" x2="350" y2="132"/>
+    <line x1="332" y1="162" x2="350" y2="176"/>
+    <!-- 发射极箭头 -->
+    <polygon points="350,176 341,174 346,168" fill="currentColor" stroke="none"/>
+    <line x1="350" y1="132" x2="350" y2="112"/>
+    <line x1="350" y1="176" x2="350" y2="192"/>
+
+    <!-- 发射极 RE(1.5k) + 可断开旁路 CE(47uF) -->
+    <line x1="350" y1="192" x2="350" y2="200"/>
+    <rect x="343" y="200" width="14" height="38"/>
+    <line x1="350" y1="238" x2="350" y2="264"/>
+    <circle cx="350" cy="264" r="2.5" fill="currentColor" stroke="none"/>
+    <circle cx="350" cy="186" r="2.5" fill="currentColor" stroke="none"/>
+    <line x1="350" y1="186" x2="404" y2="186"/>
+    <!-- 开关间隙 -->
+    <line x1="404" y1="186" x2="404" y2="198"/>
+    <line x1="404" y1="198" x2="412" y2="210"/>
+    <line x1="404" y1="212" x2="404" y2="220"/>
+    <!-- CE 电容极板 -->
+    <line x1="392" y1="220" x2="416" y2="220"/>
+    <line x1="392" y1="227" x2="416" y2="227"/>
+    <line x1="404" y1="227" x2="404" y2="264"/>
+    <circle cx="404" cy="264" r="2.5" fill="currentColor" stroke="none"/>
+
+    <!-- 集电极可选 RC1(3k), RC2(1.5k), RC3(6.2k) -->
+    <line x1="350" y1="36" x2="350" y2="54"/>
+    <circle cx="350" cy="36" r="2.5" fill="currentColor" stroke="none"/>
+    <rect x="343" y="54" width="14" height="34"/>
+    <line x1="350" y1="88" x2="350" y2="112"/>
+    <!-- RC2, RC3 备选 -->
+    <line x1="402" y1="36" x2="402" y2="54"/>
+    <circle cx="402" cy="36" r="2.5" fill="currentColor" stroke="none"/>
+    <rect x="395" y="54" width="14" height="34"/>
+    <line x1="402" y1="88" x2="402" y2="100"/>
+    <line x1="452" y1="36" x2="452" y2="54"/>
+    <circle cx="452" cy="36" r="2.5" fill="currentColor" stroke="none"/>
+    <rect x="445" y="54" width="14" height="34"/>
+    <line x1="452" y1="88" x2="452" y2="100"/>
+
+    <!-- 集电极耦合 C2(10uF) -> 负载 RL1(3k) / RL2(10k) -->
+    <circle cx="350" cy="116" r="2.5" fill="currentColor" stroke="none"/>
+    <line x1="350" y1="116" x2="424" y2="116"/>
+    <line x1="424" y1="103" x2="424" y2="129"/>
+    <line x1="432" y1="103" x2="432" y2="129"/>
+    <line x1="432" y1="116" x2="585" y2="116"/>
+    <!-- RL1(3k) -->
+    <circle cx="510" cy="116" r="2.5" fill="currentColor" stroke="none"/>
+    <line x1="510" y1="116" x2="510" y2="180"/>
+    <rect x="503" y="180" width="14" height="42"/>
+    <line x1="510" y1="222" x2="510" y2="264"/>
+    <circle cx="510" cy="264" r="2.5" fill="currentColor" stroke="none"/>
+    <!-- RL2(10k) 备选 -->
+    <line x1="560" y1="168" x2="560" y2="180"/>
+    <rect x="553" y="180" width="14" height="42"/>
+    <line x1="560" y1="222" x2="560" y2="264"/>
+    <circle cx="560" cy="264" r="2.5" fill="currentColor" stroke="none"/>
+    <!-- 输出电压箭头 Uo -->
+    <line x1="598" y1="142" x2="598" y2="220"/>
+    <polyline points="594,212 598,220 602,212"/>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="12">
+    <text x="518" y="25" font-weight="bold">VCC (+12 V)</text>
+    <text x="83" y="139" text-anchor="middle">R<tspan font-size="9" dy="2">S</tspan> 10 kΩ</text>
+    <text x="150" y="131" text-anchor="middle">C₁ 10 μF</text>
+    <text x="160" y="148">+</text>
+    <text x="36" y="210" font-style="italic">U̇<tspan font-size="9" dy="2">s</tspan></text>
+    <text x="122" y="210" font-style="italic">U̇<tspan font-size="9" dy="2">i</tspan></text>
+    <text x="250" y="70">20 kΩ</text>
+    <text x="250" y="116">R<tspan font-size="9" dy="2">B2</tspan> 47 kΩ</text>
+    <text x="250" y="210">R<tspan font-size="9" dy="2">B1</tspan> 15 kΩ</text>
+    <text x="364" y="74">R<tspan font-size="9" dy="2">C1</tspan> 3 kΩ</text>
+    <text x="414" y="74">R<tspan font-size="9" dy="2">C2</tspan> 1.5 kΩ</text>
+    <text x="464" y="74">R<tspan font-size="9" dy="2">C3</tspan> 6.2 kΩ</text>
+    <text x="428" y="96" text-anchor="middle">C₂ 10 μF</text>
+    <text x="415" y="110">+</text>
+    <text x="364" y="222">R<tspan font-size="9" dy="2">E</tspan> 1.5 kΩ</text>
+    <text x="420" y="232">C<tspan font-size="9" dy="2">E</tspan> 47 μF</text>
+    <text x="412" y="214">+</text>
+    <text x="522" y="205">R<tspan font-size="9" dy="2">L1</tspan> 3 kΩ</text>
+    <text x="572" y="205">R<tspan font-size="9" dy="2">L2</tspan> 10 kΩ</text>
+    <text x="610" y="185" font-style="italic">U̇<tspan font-size="9" dy="2">o</tspan></text>
+  </g>
+</svg>

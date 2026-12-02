@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="图 6-1 电压比较器实验四种电路图：a 反相单门限、b 同相单门限、c 过零比较器、d 滞回比较器（Rf=10kΩ，R1=2kΩ，VR=2V，μA741 ±12V）" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- (a) 反相单门限 左上 -->
+    <g transform="translate(20,16)">
+      <line x1="20" y1="30" x2="46" y2="30"/><rect x="46" y="23" width="38" height="14"/><line x1="84" y1="30" x2="112" y2="30"/>
+      <rect x="112" y="16" width="84" height="58"/>
+      <polygon points="140,26 140,44 156,35"/>
+      <line x1="196" y1="45" x2="242" y2="45"/><circle cx="245" cy="45" r="2.8"/>
+      <circle cx="17" cy="30" r="2.8"/>
+      <!-- 同相端接参考电源 VR -->
+      <line x1="94" y1="60" x2="112" y2="60"/>
+      <line x1="94" y1="60" x2="94" y2="82"/>
+      <line x1="82" y1="82" x2="106" y2="82"/>
+      <line x1="87" y1="88" x2="101" y2="88"/>
+      <line x1="94" y1="88" x2="94" y2="104"/>
+      <line x1="82" y1="104" x2="106" y2="104"/>
+    </g>
+    <!-- (b) 同相单门限 右上 -->
+    <g transform="translate(340,16)">
+      <line x1="20" y1="30" x2="46" y2="30"/><rect x="46" y="23" width="38" height="14"/><line x1="84" y1="30" x2="112" y2="30"/>
+      <rect x="112" y="16" width="84" height="58"/>
+      <polygon points="140,26 140,44 156,35"/>
+      <line x1="196" y1="45" x2="242" y2="45"/><circle cx="245" cy="45" r="2.8"/>
+      <circle cx="17" cy="30" r="2.8"/>
+      <line x1="94" y1="60" x2="112" y2="60"/>
+      <line x1="94" y1="60" x2="94" y2="82"/>
+      <line x1="82" y1="82" x2="106" y2="82"/>
+      <line x1="87" y1="88" x2="101" y2="88"/>
+      <line x1="94" y1="88" x2="94" y2="104"/>
+      <line x1="82" y1="104" x2="106" y2="104"/>
+    </g>
+    <!-- (c) 过零比较器 左下 -->
+    <g transform="translate(20,152)">
+      <line x1="66" y1="30" x2="112" y2="30"/><circle cx="63" cy="30" r="2.8"/>
+      <rect x="112" y="16" width="84" height="58"/>
+      <polygon points="140,26 140,44 156,35"/>
+      <line x1="196" y1="45" x2="242" y2="45"/><circle cx="245" cy="45" r="2.8"/>
+      <line x1="94" y1="60" x2="112" y2="60"/>
+      <line x1="94" y1="60" x2="94" y2="86"/>
+      <line x1="82" y1="86" x2="106" y2="86"/>
+    </g>
+    <!-- (d) 滞回比较器 右下 -->
+    <g transform="translate(340,152)">
+      <line x1="66" y1="30" x2="112" y2="30"/><circle cx="63" cy="30" r="2.8"/>
+      <rect x="112" y="16" width="84" height="58"/>
+      <polygon points="140,26 140,44 156,35"/>
+      <line x1="196" y1="45" x2="242" y2="45"/><circle cx="245" cy="45" r="2.8"/>
+      <line x1="94" y1="60" x2="112" y2="60"/>
+      <line x1="94" y1="60" x2="94" y2="82"/>
+      <!-- R1 下地 -->
+      <circle cx="94" cy="84" r="2.2" fill="currentColor" stroke="none"/>
+      <rect x="88" y="88" width="12" height="22"/><line x1="94" y1="110" x2="94" y2="118"/><line x1="82" y1="118" x2="106" y2="118"/>
+      <!-- Rf 回输出 -->
+      <line x1="94" y1="84" x2="136" y2="84"/><rect x="136" y="78" width="36" height="12"/><line x1="172" y1="84" x2="220" y2="84"/><line x1="220" y1="84" x2="220" y2="45"/><circle cx="220" cy="45" r="2.2" fill="currentColor" stroke="none"/>
+    </g>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="12">
+    <!-- (a) -->
+    <text x="154" y="138" text-anchor="middle" font-weight="bold">(a) 反相单门限比较器</text>
+    <text x="32" y="54" font-style="italic">vᵢ</text><text x="85" y="34" text-anchor="middle">R 10k</text><text x="272" y="65" font-style="italic">vₒ</text>
+    <text x="138" y="50">−</text><text x="138" y="80">+</text><text x="180" y="56">∞</text><text x="130" y="106">V<tspan font-size="9" dy="2">R</tspan> = 2V</text>
+
+    <!-- (b) -->
+    <text x="474" y="138" text-anchor="middle" font-weight="bold">(b) 同相单门限比较器</text>
+    <text x="352" y="54" font-style="italic">vᵢ</text><text x="405" y="34" text-anchor="middle">R 10k</text><text x="592" y="65" font-style="italic">vₒ</text>
+    <text x="458" y="50">+</text><text x="458" y="80">−</text><text x="500" y="56">∞</text><text x="450" y="106">V<tspan font-size="9" dy="2">R</tspan> = 2V</text>
+
+    <!-- (c) -->
+    <text x="154" y="272" text-anchor="middle" font-weight="bold">(c) 过零比较器</text>
+    <text x="72" y="186" font-style="italic">vᵢ</text><text x="272" y="201" font-style="italic">vₒ</text>
+    <text x="138" y="186">−</text><text x="138" y="216">+</text><text x="180" y="192">∞</text>
+
+    <!-- (d) -->
+    <text x="474" y="272" text-anchor="middle" font-weight="bold">(d) 滞回比较器</text>
+    <text x="392" y="186" font-style="italic">vᵢ</text><text x="592" y="201" font-style="italic">vₒ</text>
+    <text x="458" y="186">−</text><text x="458" y="216">+</text><text x="500" y="192">∞</text>
+    <text x="415" y="255" text-anchor="end">R₁ 2k</text><text x="494" y="260" text-anchor="middle">R<tspan font-size="9" dy="2">f</tspan> 10k</text>
+  </g>
+</svg>

@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 390" role="img" aria-label="图 5-1 实验五集成运放五种线性应用电路总图：包含反相比例、同相比例、电压跟随器、反相加法、差分减法与反相积分电路及 μA741 ±12V 元件参数" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- (1) 反相比例 左上 (0,0) -->
+    <g transform="translate(10,12)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="20" y1="56" x2="36" y2="56"/><rect x="36" y="50" width="32" height="12"/><line x1="68" y1="56" x2="88" y2="56"/>
+      <circle cx="78" cy="56" r="2" fill="currentColor" stroke="none"/>
+      <line x1="78" y1="56" x2="78" y2="24"/><line x1="78" y1="24" x2="98" y2="24"/><rect x="98" y="18" width="34" height="12"/><line x1="132" y1="24" x2="156" y2="24"/><line x1="156" y1="24" x2="156" y2="71"/>
+      <line x1="76" y1="86" x2="88" y2="86"/><line x1="76" y1="86" x2="76" y2="96"/><rect x="70" y="96" width="12" height="26"/><line x1="76" y1="122" x2="76" y2="132"/><line x1="66" y1="132" x2="86" y2="132"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+    <!-- (2) 同相比例 中上 (235,0) -->
+    <g transform="translate(235,12)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="20" y1="56" x2="36" y2="56"/><rect x="36" y="50" width="32" height="12"/><line x1="68" y1="56" x2="88" y2="56"/>
+      <line x1="20" y1="56" x2="20" y2="70"/><line x1="12" y1="70" x2="28" y2="70"/>
+      <circle cx="78" cy="56" r="2" fill="currentColor" stroke="none"/>
+      <line x1="78" y1="56" x2="78" y2="24"/><line x1="78" y1="24" x2="98" y2="24"/><rect x="98" y="18" width="34" height="12"/><line x1="132" y1="24" x2="156" y2="24"/><line x1="156" y1="24" x2="156" y2="71"/>
+      <line x1="20" y1="86" x2="36" y2="86"/><rect x="36" y="80" width="32" height="12"/><line x1="68" y1="86" x2="88" y2="86"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+    <!-- (3) 电压跟随 右上 (470,0) -->
+    <g transform="translate(470,12)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="78" y1="56" x2="88" y2="56"/><line x1="78" y1="56" x2="78" y2="24"/><line x1="78" y1="24" x2="98" y2="24"/><rect x="98" y="18" width="34" height="12"/><line x1="132" y1="24" x2="156" y2="24"/><line x1="156" y1="24" x2="156" y2="71"/>
+      <line x1="20" y1="86" x2="36" y2="86"/><rect x="36" y="80" width="32" height="12"/><line x1="68" y1="86" x2="88" y2="86"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+
+    <!-- (4) 反相加法 左下 (10,200) -->
+    <g transform="translate(10,196)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="20" y1="48" x2="36" y2="48"/><rect x="36" y="42" width="32" height="12"/><line x1="68" y1="48" x2="78" y2="48"/>
+      <line x1="20" y1="70" x2="36" y2="70"/><rect x="36" y="64" width="32" height="12"/><line x1="68" y1="70" x2="78" y2="70"/>
+      <line x1="78" y1="24" x2="78" y2="70"/><line x1="78" y1="56" x2="88" y2="56"/>
+      <line x1="78" y1="24" x2="98" y2="24"/><rect x="98" y="18" width="34" height="12"/><line x1="132" y1="24" x2="156" y2="24"/><line x1="156" y1="24" x2="156" y2="71"/>
+      <line x1="76" y1="86" x2="88" y2="86"/><line x1="76" y1="86" x2="76" y2="96"/><rect x="70" y="96" width="12" height="26"/><line x1="76" y1="122" x2="76" y2="132"/><line x1="66" y1="132" x2="86" y2="132"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+    <!-- (5) 减法器 中下 (235,196) -->
+    <g transform="translate(235,196)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="20" y1="56" x2="36" y2="56"/><rect x="36" y="50" width="32" height="12"/><line x1="68" y1="56" x2="88" y2="56"/>
+      <circle cx="78" cy="56" r="2" fill="currentColor" stroke="none"/>
+      <line x1="78" y1="56" x2="78" y2="24"/><line x1="78" y1="24" x2="98" y2="24"/><rect x="98" y="18" width="34" height="12"/><line x1="132" y1="24" x2="156" y2="24"/><line x1="156" y1="24" x2="156" y2="71"/>
+      <line x1="20" y1="86" x2="36" y2="86"/><rect x="36" y="80" width="32" height="12"/><line x1="68" y1="86" x2="88" y2="86"/>
+      <line x1="76" y1="86" x2="76" y2="96"/><rect x="70" y="96" width="12" height="26"/><line x1="76" y1="122" x2="76" y2="132"/><line x1="66" y1="132" x2="86" y2="132"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+    <!-- (6) 反相积分 右下 (470,196) -->
+    <g transform="translate(470,196)">
+      <polygon points="88,42 88,100 144,71"/>
+      <line x1="20" y1="56" x2="36" y2="56"/><rect x="36" y="50" width="32" height="12"/><line x1="68" y1="56" x2="88" y2="56"/>
+      <circle cx="78" cy="56" r="2" fill="currentColor" stroke="none"/>
+      <line x1="78" y1="56" x2="78" y2="4"/><line x1="156" y1="4" x2="156" y2="71"/>
+      <!-- 积分电容 C(2uF) -->
+      <line x1="78" y1="24" x2="112" y2="24"/><line x1="112" y1="16" x2="112" y2="32"/><line x1="119" y1="16" x2="119" y2="32"/><line x1="119" y1="24" x2="156" y2="24"/>
+      <!-- 开关 K2 与 R2(1M)-K1 并联 -->
+      <line x1="78" y1="4" x2="108" y2="4"/><line x1="108" y1="4" x2="122" y2="-4"/><line x1="124" y1="4" x2="156" y2="4"/>
+      <line x1="78" y1="42" x2="86" y2="42"/><rect x="86" y="37" width="22" height="10"/><line x1="108" y1="42" x2="124" y2="42"/><line x1="124" y1="42" x2="136" y2="35"/><line x1="138" y1="42" x2="156" y2="42"/>
+      <line x1="76" y1="86" x2="88" y2="86"/><line x1="76" y1="86" x2="76" y2="96"/><rect x="70" y="96" width="12" height="26"/><line x1="76" y1="122" x2="76" y2="132"/><line x1="66" y1="132" x2="86" y2="132"/>
+      <line x1="144" y1="71" x2="178" y2="71"/><circle cx="156" cy="71" r="2" fill="currentColor" stroke="none"/>
+    </g>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="11">
+    <!-- 图1标签 -->
+    <text x="108" y="168" text-anchor="middle" font-weight="bold">图1 反相比例 (μA741 ±12V)</text>
+    <text x="124" y="25" text-anchor="middle">RF 100k</text>
+    <text x="62" y="55" text-anchor="middle">R₁ 10k</text>
+    <text x="66" y="122" text-anchor="end">R₃ 9.1k</text>
+    <text x="18" y="72">uᵢ</text><text x="192" y="86">uₒ</text>
+    <text x="103" y="71">−</text><text x="103" y="100">+</text>
+
+    <!-- 图2标签 -->
+    <text x="335" y="168" text-anchor="middle" font-weight="bold">图2 同相比例</text>
+    <text x="350" y="25" text-anchor="middle">RF 100k</text>
+    <text x="287" y="55" text-anchor="middle">R₁ 10k</text>
+    <text x="287" y="116" text-anchor="middle">R₂ 9.1k</text>
+    <text x="242" y="101">uᵢ</text><text x="417" y="86">uₒ</text>
+    <text x="328" y="71">−</text><text x="328" y="100">+</text>
+
+    <!-- 图3标签 -->
+    <text x="570" y="168" text-anchor="middle" font-weight="bold">图3 电压跟随器</text>
+    <text x="585" y="25" text-anchor="middle">RF 100k</text>
+    <text x="522" y="116" text-anchor="middle">R₁ 10k</text>
+    <text x="477" y="101">uᵢ</text><text x="652" y="86">uₒ</text>
+    <text x="563" y="71">−</text><text x="563" y="100">+</text>
+
+    <!-- 图4标签 -->
+    <text x="108" y="362" text-anchor="middle" font-weight="bold">图4 反相加法器</text>
+    <text x="124" y="208" text-anchor="middle">RF 100k</text>
+    <text x="62" y="236" text-anchor="middle">R₁ 10k</text>
+    <text x="62" y="284" text-anchor="middle">R₂ 10k</text>
+    <text x="66" y="308" text-anchor="end">R₃ 9.1k</text>
+    <text x="12" y="247">uᵢ₁</text><text x="12" y="270">uᵢ₂</text><text x="192" y="270">uₒ</text>
+    <text x="103" y="255">−</text><text x="103" y="284">+</text>
+
+    <!-- 图5标签 -->
+    <text x="335" y="362" text-anchor="middle" font-weight="bold">图5 差分减法器</text>
+    <text x="350" y="208" text-anchor="middle">RF 100k</text>
+    <text x="287" y="239" text-anchor="middle">R₁ 10k</text>
+    <text x="287" y="300" text-anchor="middle">R₂ 10k</text>
+    <text x="292" y="314" text-anchor="end">R₃ 100k</text>
+    <text x="238" y="255">uᵢ₁</text><text x="238" y="286">uᵢ₂</text><text x="417" y="270">uₒ</text>
+    <text x="328" y="255">−</text><text x="328" y="284">+</text>
+
+    <!-- 图6标签 -->
+    <text x="570" y="362" text-anchor="middle" font-weight="bold">图6 反相积分器</text>
+    <text x="585" y="192" text-anchor="middle">K₂</text>
+    <text x="585" y="213" text-anchor="middle">C 2μF</text>
+    <text x="570" y="231" font-size="10">R₂ 1M + K₁</text>
+    <text x="522" y="272" text-anchor="middle">R₁ 100k</text>
+    <text x="526" y="308" text-anchor="end">R₃ 100k</text>
+    <text x="477" y="255">uᵢ</text><text x="652" y="270">uₒ</text>
+    <text x="563" y="255">−</text><text x="563" y="284">+</text>
+  </g>
+</svg>

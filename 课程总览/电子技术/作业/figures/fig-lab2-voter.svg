@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="图 2-1 用 74LS138 译码器与四输入与非门 74LS20 实现三人表决器电路图：A/B/C 接 1/2/3 脚，G1 接 +5V，G2A 与 G2B 接地，输出 Y3 非、Y5 非、Y6 非、Y7 非接 74LS20 四输入与非门输出 Y" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 74LS138 芯片框 -->
+    <rect x="190" y="34" width="160" height="218" rx="3"/>
+    <!-- 输入线 A, B, C -->
+    <line x1="90" y1="62" x2="190" y2="62"/>
+    <line x1="90" y1="90" x2="190" y2="90"/>
+    <line x1="90" y1="118" x2="190" y2="118"/>
+    <!-- 使能端 G1(+5V), G2A(GND), G2B(GND) -->
+    <line x1="110" y1="162" x2="190" y2="162"/>
+    <line x1="110" y1="192" x2="180" y2="192"/>
+    <circle cx="185" cy="192" r="4.5"/>
+    <line x1="110" y1="222" x2="180" y2="222"/>
+    <circle cx="185" cy="222" r="4.5"/>
+    <line x1="110" y1="192" x2="110" y2="244"/>
+    <line x1="98" y1="244" x2="122" y2="244"/>
+    <line x1="103" y1="250" x2="117" y2="250"/>
+
+    <!-- 输出反相泡 Y3, Y5, Y6, Y7 -->
+    <circle cx="355" cy="116" r="4.5"/>
+    <circle cx="355" cy="154" r="4.5"/>
+    <circle cx="355" cy="174" r="4.5"/>
+    <circle cx="355" cy="194" r="4.5"/>
+
+    <!-- 连线至 74LS20 四输入与非门 -->
+    <line x1="360" y1="116" x2="455" y2="116"/>
+    <line x1="360" y1="154" x2="430" y2="154"/>
+    <line x1="430" y1="154" x2="430" y2="136"/>
+    <line x1="430" y1="136" x2="455" y2="136"/>
+
+    <line x1="360" y1="174" x2="442" y2="174"/>
+    <line x1="442" y1="174" x2="442" y2="156"/>
+    <line x1="442" y1="156" x2="455" y2="156"/>
+
+    <line x1="360" y1="194" x2="455" y2="194"/>
+    <line x1="455" y1="194" x2="455" y2="176"/>
+
+    <!-- 74LS20 与非门 -->
+    <rect x="455" y="102" width="70" height="88"/>
+    <circle cx="530" cy="146" r="5"/>
+    <line x1="535" y1="146" x2="590" y2="146"/>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="12">
+    <text x="270" y="25" text-anchor="middle" font-size="13" font-weight="bold">74LS138 (16:VCC, 8:GND)</text>
+    <text x="64" y="66" font-weight="bold">A (高位/C? 见表)</text>
+    <text x="172" y="57" font-size="11">1 (A₀)</text>
+    <text x="172" y="85" font-size="11">2 (A₁)</text>
+    <text x="172" y="113" font-size="11">3 (A₂)</text>
+    <text x="198" y="66">A (1)</text>
+    <text x="198" y="94">B (2)</text>
+    <text x="198" y="122">C (3)</text>
+
+    <text x="72" y="166" font-weight="bold">+5 V (1)</text>
+    <text x="198" y="166">G1 (6)</text>
+    <text x="198" y="196">G2A (4)</text>
+    <text x="198" y="226">G2B (5)</text>
+    <text x="80" y="240" font-size="11">GND</text>
+
+    <!-- 未使用输出标注 -->
+    <text x="342" y="56" text-anchor="end" font-size="11">Y₀(15) Y₁(14) Y₂(13) 空</text>
+    <text x="342" y="76" text-anchor="end" font-size="11">Y₄(11) 空</text>
+
+    <text x="342" y="120" text-anchor="end">Y₃ (12)</text>
+    <text x="342" y="158" text-anchor="end">Y₅ (10)</text>
+    <text x="342" y="178" text-anchor="end">Y₆ (9)</text>
+    <text x="342" y="198" text-anchor="end">Y₇ (7)</text>
+
+    <text x="490" y="152" text-anchor="middle" font-size="20" font-weight="bold">&amp;</text>
+    <text x="490" y="210" text-anchor="middle" font-size="12">74LS20</text>
+    <text x="596" y="150" font-size="14" font-weight="bold">Y</text>
+  </g>
+</svg>

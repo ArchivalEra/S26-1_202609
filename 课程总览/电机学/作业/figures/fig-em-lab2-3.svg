@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 280" role="img" aria-label="图 2-1 伏安法测异步电机冷态直流电阻接线图与图 3-1 三相异步电动机 Y-Δ 起动切换原理图" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 左图：图 2-1 伏安法 (电压表后接法) -->
+    <g transform="translate(12,18)">
+      <rect x="6" y="34" width="38" height="156"/>
+      <!-- S1 双刀开关 -->
+      <line x1="44" y1="60" x2="64" y2="60"/><line x1="64" y1="60" x2="82" y2="48"/><line x1="86" y1="60" x2="106" y2="60"/>
+      <line x1="44" y1="168" x2="64" y2="168"/><line x1="64" y1="168" x2="82" y2="156"/><line x1="86" y1="168" x2="262" y2="168"/>
+      <line x1="73" y1="54" x2="73" y2="162" stroke-dasharray="3 3"/>
+      <!-- A 表 -->
+      <circle cx="120" cy="60" r="14"/><line x1="134" y1="60" x2="152" y2="60"/>
+      <!-- 可调电阻 R (滑动触头) -->
+      <rect x="152" y="54" width="42" height="12"/><line x1="173" y1="42" x2="173" y2="54"/><polyline points="170,49 173,54 176,49"/>
+      <line x1="173" y1="42" x2="262" y2="42"/><line x1="262" y1="42" x2="262" y2="86"/>
+      <!-- 电压表后接支路 S2 + V -->
+      <circle cx="218" cy="42" r="2.2" fill="currentColor" stroke="none"/>
+      <line x1="218" y1="42" x2="218" y2="64"/><line x1="218" y1="64" x2="210" y2="82"/><line x1="218" y1="86" x2="218" y2="104"/>
+      <circle cx="218" cy="118" r="14"/><line x1="218" y1="132" x2="218" y2="168"/>
+      <circle cx="218" cy="168" r="2.2" fill="currentColor" stroke="none"/>
+      <!-- 定子一相绕组 -->
+      <path d="M262,86 C272,86 272,102 262,102 C272,102 272,118 262,118 C272,118 272,134 262,134 L262,168"/>
+    </g>
+
+    <!-- 右图：图 3-1 Y-Delta 起动 -->
+    <g transform="translate(335,18)">
+      <rect x="8" y="28" width="40" height="168"/>
+      <!-- U/V/W 母线 -->
+      <line x1="48" y1="54" x2="96" y2="54"/><circle cx="110" cy="54" r="12"/><line x1="122" y1="54" x2="152" y2="54"/>
+      <line x1="48" y1="112" x2="152" y2="112"/>
+      <line x1="48" y1="170" x2="152" y2="170"/>
+      <!-- 线电压表 V -->
+      <circle cx="84" cy="141" r="12"/><line x1="84" y1="112" x2="84" y2="129"/><line x1="84" y1="153" x2="84" y2="170"/>
+      <circle cx="84" cy="112" r="2.2" fill="currentColor" stroke="none"/><circle cx="84" cy="170" r="2.2" fill="currentColor" stroke="none"/>
+      <!-- 三相绕组 A-X, B-Y, C-Z -->
+      <path d="M152,54 L162,54 C162,46 174,46 174,54 C174,46 186,46 186,54 C186,46 198,46 198,54 L222,54"/>
+      <path d="M152,112 L162,112 C162,104 174,104 174,112 C174,104 186,104 186,112 C186,104 198,104 198,112 L222,112"/>
+      <path d="M152,170 L162,170 C162,162 174,162 174,170 C174,162 186,162 186,170 C186,162 198,162 198,170 L222,170"/>
+      <!-- A-X 绕组并接相电压表 V -->
+      <circle cx="180" cy="24" r="11"/><polyline points="154,54 154,24 169,24"/><polyline points="191,24 210,24 210,54"/>
+      <!-- 三刀双掷开关 S (右合 Y / 左合 Δ) -->
+      <line x1="258" y1="54" x2="274" y2="44"/><line x1="258" y1="112" x2="274" y2="102"/><line x1="258" y1="170" x2="274" y2="160"/>
+      <line x1="222" y1="54" x2="258" y2="54"/><line x1="222" y1="112" x2="258" y2="112"/><line x1="222" y1="170" x2="258" y2="170"/>
+      <line x1="266" y1="49" x2="266" y2="165" stroke-dasharray="3 3"/>
+      <!-- Y 侧星点短接 -->
+      <line x1="274" y1="44" x2="294" y2="44"/><line x1="274" y1="102" x2="294" y2="102"/><line x1="274" y1="160" x2="294" y2="160"/>
+      <line x1="294" y1="44" x2="294" y2="160"/>
+      <!-- Δ 侧回接 B/C/A -->
+      <line x1="238" y1="44" x2="248" y2="44"/><line x1="238" y1="102" x2="248" y2="102"/><line x1="238" y1="160" x2="248" y2="160"/>
+    </g>
+  </g>
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="11">
+    <text x="155" y="256" text-anchor="middle" font-size="12" font-weight="bold">图 2-1 直流电阻伏安法（电压表后接）</text>
+    <text x="36" y="130" text-anchor="middle" font-size="10" transform="rotate(-90 36 130)">40~250V 直流电枢电源</text>
+    <text x="64" y="70">+</text><text x="64" y="176">−</text>
+    <text x="90" y="96">S₁</text><text x="132" y="82" text-anchor="middle">A</text><text x="184" y="92" text-anchor="middle">R (1.8kΩ)</text>
+    <text x="240" y="98">S₂</text><text x="230" y="140" text-anchor="middle">V</text>
+    <text x="282" y="132" font-size="10">定子</text><text x="282" y="146" font-size="10">一相绕组</text>
+
+    <text x="505" y="256" text-anchor="middle" font-size="12" font-weight="bold">图 3-1 异步电机 Y–Δ 换接起动</text>
+    <text x="364" y="130" text-anchor="middle" font-size="10" transform="rotate(-90 364 130)">DD01 调压交流电源</text>
+    <text x="445" y="76" text-anchor="middle">A</text><text x="419" y="163" text-anchor="middle">V</text><text x="515" y="46" text-anchor="middle">V</text>
+    <text x="488" y="86">A</text><text x="546" y="86">X</text>
+    <text x="488" y="144">B</text><text x="546" y="144">Y</text>
+    <text x="488" y="202">C</text><text x="546" y="202">Z</text>
+    <text x="574" y="60">B</text><text x="574" y="118">C</text><text x="574" y="176">A</text>
+    <text x="602" y="205" text-anchor="middle" font-weight="bold">Δ ← S → Y</text>
+  </g>
+</svg>
