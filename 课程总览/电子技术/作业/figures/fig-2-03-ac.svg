@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 212" role="img" aria-label="图 2.03 微变等效电路：输入端口 U̇i 并联 RB1、RB2 与基极-发射极电阻 rbe（发射极 E 因 CE 旁路直接接地）；集电极 C 对地接向下受控电流源 βİb，输出侧并联 RC 与负载 RL，输出电压 U̇o 取自 RL 两端" class="fig-svg">
+  <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 端口端子 -->
+    <circle cx="58" cy="60" r="3.2"/>
+    <circle cx="58" cy="166" r="3.2"/>
+    <circle cx="536" cy="60" r="3.2"/>
+    <circle cx="536" cy="166" r="3.2"/>
+
+    <!-- 上支路连线 -->
+    <line x1="61.2" y1="60" x2="265" y2="60"/>
+    <line x1="360" y1="60" x2="532.8" y2="60"/>
+
+    <!-- 公共地线（发射极 E 经 CE 旁路交流接地） -->
+    <line x1="61.2" y1="166" x2="532.8" y2="166"/>
+    <!-- 接地符号 -->
+    <line x1="305" y1="166" x2="305" y2="180"/>
+    <line x1="291" y1="180" x2="319" y2="180"/>
+    <line x1="296" y1="186" x2="314" y2="186"/>
+    <line x1="301" y1="192" x2="309" y2="192"/>
+
+    <!-- RB1 支路 (x=115) -->
+    <line x1="115" y1="60" x2="115" y2="92"/>
+    <rect x="108" y="92" width="14" height="42" rx="1"/>
+    <line x1="115" y1="134" x2="115" y2="166"/>
+
+    <!-- RB2 支路 (x=175) -->
+    <line x1="175" y1="60" x2="175" y2="92"/>
+    <rect x="168" y="92" width="14" height="42" rx="1"/>
+    <line x1="175" y1="134" x2="175" y2="166"/>
+
+    <!-- rbe 支路 (x=265) -->
+    <line x1="265" y1="60" x2="265" y2="92"/>
+    <rect x="258" y="92" width="14" height="42" rx="1"/>
+    <line x1="265" y1="134" x2="265" y2="166"/>
+
+    <!-- 受控电流源 βIb (x=360) -->
+    <line x1="360" y1="60" x2="360" y2="91"/>
+    <polygon points="360,91 377,113 360,135 343,113"/>
+    <line x1="360" y1="100" x2="360" y2="124"/>
+    <polyline points="355.5,118 360,125 364.5,118"/>
+    <line x1="360" y1="135" x2="360" y2="166"/>
+
+    <!-- RC 支路 (x=428) -->
+    <line x1="428" y1="60" x2="428" y2="92"/>
+    <rect x="421" y="92" width="14" height="42" rx="1"/>
+    <line x1="428" y1="134" x2="428" y2="166"/>
+
+    <!-- RL 支路 (x=492) -->
+    <line x1="492" y1="60" x2="492" y2="92"/>
+    <rect x="485" y="92" width="14" height="42" rx="1"/>
+    <line x1="492" y1="134" x2="492" y2="166"/>
+
+    <!-- 电流/阻抗方向箭头 -->
+    <!-- Ib 箭头 -->
+    <line x1="226" y1="52" x2="252" y2="52"/>
+    <polyline points="246,48.5 253,52 246,55.5"/>
+    <!-- ri 向右箭头 -->
+    <path d="M80 34 H96 V48"/>
+    <polyline points="92,43 96,49 100,43"/>
+    <!-- ro 向左箭头 (在 RC 与 RL 之间看入) -->
+    <path d="M466 34 H450 V48"/>
+    <polyline points="446,43 450,49 454,43"/>
+  </g>
+
+  <!-- 节点实心圆点 -->
+  <g fill="currentColor" stroke="none">
+    <circle cx="115" cy="60" r="2.8"/>
+    <circle cx="115" cy="166" r="2.8"/>
+    <circle cx="175" cy="60" r="2.8"/>
+    <circle cx="175" cy="166" r="2.8"/>
+    <circle cx="212" cy="60" r="2.8"/>
+    <circle cx="265" cy="166" r="2.8"/>
+    <circle cx="305" cy="166" r="2.8"/>
+    <circle cx="360" cy="166" r="2.8"/>
+    <circle cx="390" cy="60" r="2.8"/>
+    <circle cx="428" cy="60" r="2.8"/>
+    <circle cx="428" cy="166" r="2.8"/>
+    <circle cx="492" cy="60" r="2.8"/>
+    <circle cx="492" cy="166" r="2.8"/>
+  </g>
+
+  <!-- 标注文字 -->
+  <g fill="currentColor" stroke="none" font-size="13" font-family="sans-serif">
+    <!-- 端口极性与电压 -->
+    <text x="58" y="80" text-anchor="middle">+</text>
+    <text x="58" y="156" text-anchor="middle">−</text>
+    <text x="42" y="118" text-anchor="end">U̇<tspan baseline-shift="sub" font-size="0.72em">i</tspan></text>
+
+    <text x="536" y="80" text-anchor="middle">+</text>
+    <text x="536" y="156" text-anchor="middle">−</text>
+    <text x="550" y="118" text-anchor="start">U̇<tspan baseline-shift="sub" font-size="0.72em">o</tspan></text>
+
+    <!-- 电极与电流 -->
+    <text x="212" y="48" text-anchor="middle" font-weight="600">B</text>
+    <text x="239" y="44" text-anchor="middle">İ<tspan baseline-shift="sub" font-size="0.72em">b</tspan></text>
+    <text x="390" y="48" text-anchor="middle" font-weight="600">C</text>
+    <text x="265" y="185" text-anchor="middle" font-weight="600">E</text>
+    <text x="305" y="206" text-anchor="middle" font-size="11">（C<tspan baseline-shift="sub" font-size="0.72em">E</tspan> 旁路接地）</text>
+
+    <!-- 阻抗方向标注 -->
+    <text x="76" y="38" text-anchor="end">r<tspan baseline-shift="sub" font-size="0.72em">i</tspan></text>
+    <text x="470" y="38" text-anchor="start">r<tspan baseline-shift="sub" font-size="0.72em">o</tspan></text>
+
+    <!-- 元件标注 -->
+    <text x="103" y="117" text-anchor="end">R<tspan baseline-shift="sub" font-size="0.72em">B1</tspan></text>
+    <text x="163" y="117" text-anchor="end">R<tspan baseline-shift="sub" font-size="0.72em">B2</tspan></text>
+    <text x="277" y="117" text-anchor="start">r<tspan baseline-shift="sub" font-size="0.72em">be</tspan></text>
+    <text x="338" y="117" text-anchor="end">βİ<tspan baseline-shift="sub" font-size="0.72em">b</tspan></text>
+    <text x="416" y="117" text-anchor="end">R<tspan baseline-shift="sub" font-size="0.72em">C</tspan></text>
+    <text x="504" y="117" text-anchor="start">R<tspan baseline-shift="sub" font-size="0.72em">L</tspan></text>
+  </g>
+</svg>
