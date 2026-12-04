@@ -10,23 +10,23 @@
 
 | key | value | measured at | replay cmd |
 |---|---|---|---|
-| `core_seal` | `25fd7fffb15b9fa8...` | 2026-12-02T12:27:13+0800 | `python3 zreflect/registry.py --verify-seal` |
-| `courses` | **9** | 2026-12-02T12:27:02+0800 | `ls -d 课程总览/*/ | wc -l` |
-| `figures` | **174** | 2026-12-02T12:27:02+0800 | `ls 课程总览/电路原理/作业/figures/ | wc -l` |
-| `glossary_entries` | **284** | 2026-12-02T12:27:02+0800 | `awk '/^:::glossary-dict/{f=1;next} /^:::/{f=0} f&&/^sym-/{n++} END{print n}' 符号总览/*.md` |
-| `history_state_claims` | **0** | 2026-12-02T12:27:13+0800 | `grep -cE '\*\*(当前|目前|如今)\*\*|^当前|^目前' HISTORY.md || true` |
-| `homework` | **56** | 2026-12-02T12:27:02+0800 | `find 课程总览 -path '*/作业/*.md' ! -name 'index.md' | wc -l` |
-| `hooktests` | **26** | 2026-12-02T12:27:12+0800 | `python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'` |
-| `lab_tests` | **0** | 2026-12-02T12:27:03+0800 | `echo 0` |
-| `md_files` | **264** | 2026-12-02T12:27:03+0800 | `git ls-files '*.md' | wc -l` |
-| `notes` | **79** | 2026-12-02T12:27:02+0800 | `find 课程总览 -path '*/课堂笔记/*.md' ! -name 'index.md' | wc -l` |
-| `plugin_tests` | **696** | 2026-12-02T12:27:13+0800 | `cd 站点 && node --test plugins/ 2>&1 | awk 'NF==3 && $3 ~ /^[0-9]+$/ && ($2=="tests"||$2=="fail"||$2=="cancelled") {v[$2]=$3} END {t=v["tests"]; f=v["fail"]+0; c=v["cancelled"]+0; if (t=="") {print "plugin_tests：没读到 tests 汇总行（node --test 没跑完？）" > "/dev/stderr"; exit 1} print t; if (f+c>0) {print "plugin_tests：fail=" f " cancelled=" c " (chr(8658)+chr(32)+chr(32418)+chr(27979)+chr(35797)+chr(65292)+chr(38750)+chr(38646)+chr(36864)+chr(20986)) (chr(65288)+chr(105)+chr(115)+chr(115)+chr(117)+chr(101)+chr(32)+chr(35)+chr(49)+chr(56)+chr(32)+chr(20915)+chr(31574)+chr(32)+chr(35)+chr(55)+chr(65289)) " > "/dev/stderr"; exit 1}}'` |
-| `problems` | **278** | 2026-12-02T12:27:02+0800 | `python3 -c "import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) for f in glob.glob('课程总览/电路原理/作业/习题册第*.md') for ln in open(f,encoding='utf-8') if ln.startswith('### ') for s in re.findall(r'(?:选|填|计|判|画图)\s*([0-9][0-9、,\s]*)', re.sub(r'（[^）]*）','',ln[4:]))))"` |
-| `sitepages` | **239** | 2026-12-02T12:27:03+0800 | `sed -n '/^export const TARGET_FILES = \[/,/^\];/p' 站点/页面清单.mjs | grep -c "^  '"` |
-| `symbol_packs` | **6** | 2026-12-02T12:27:03+0800 | `grep -cE "^  '[^']+': '[^']+.md',$" 站点/符号环境.mjs` |
-| `symbols_bubbled` | **29423** | 2026-12-02T12:27:13+0800 | `python3 -c "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_bubbled'])"` |
-| `symbols_uncovered` | **0** | 2026-12-02T12:27:13+0800 | `python3 -c "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_uncovered'])"` |
-| `textbook` | **27** | 2026-12-02T12:27:02+0800 | `find 课程总览 -path '*/教材解析/*.md' ! -name 'index.md' | wc -l` |
+| `core_seal` | `98d70e6876bb424c...` | 2026-12-04T13:04:06+0800 | `python3 zreflect/trust.py --verify-seal` |
+| `courses` | **9** | 2026-12-04T13:03:47+0800 | `test -d 课程总览 && ls -d 课程总览/*/ | wc -l` |
+| `figures` | **174** | 2026-12-04T13:03:47+0800 | `test -d 课程总览/电路原理/作业/figures && ls 课程总览/电路原理/作业/figures/ | wc -l` |
+| `glossary_entries` | **284** | 2026-12-04T13:03:47+0800 | `awk '/^:::glossary-dict/{f=1;next} /^:::/{f=0} f&&/^sym-/{n++} END{print n}' 符号总览/*.md` |
+| `history_state_claims` | **0** | 2026-12-04T13:03:58+0800 | `grep -cE '\*\*(当前|目前|如今)\*\*|^当前|^目前' HISTORY.md || true` |
+| `homework` | **60** | 2026-12-04T13:03:47+0800 | `test -d 课程总览 && find 课程总览 -path '*/作业/*.md' ! -name 'index.md' | wc -l` |
+| `hooktests` | **26** | 2026-12-04T13:03:56+0800 | `test -f .githooks/test-update-readme.py && python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'` |
+| `lab_tests` | **0** | 2026-12-04T13:03:47+0800 | `echo 0` |
+| `md_files` | **269** | 2026-12-04T13:03:47+0800 | `test -d .git && git ls-files '*.md' | wc -l` |
+| `notes` | **79** | 2026-12-04T13:03:47+0800 | `test -d 课程总览 && find 课程总览 -path '*/课堂笔记/*.md' ! -name 'index.md' | wc -l` |
+| `plugin_tests` | **704** | 2026-12-04T13:03:58+0800 | `test -d 站点/plugins && cd 站点 && node --test plugins/ 2>&1 | awk 'NF==3 && $3 ~ /^[0-9]+$/ && ($2=="tests"||$2=="fail"||$2=="cancelled") {v[$2]=$3} END {t=v["tests"]; f=v["fail"]+0; c=v["cancelled"]+0; if (t=="") {print "plugin_tests：没读到 tests 汇总行（node --test 没跑完？）" > "/dev/stderr"; exit 1} print t; if (f+c>0) {print "plugin_tests：fail=" f " cancelled=" c " (chr(8658)+chr(32)+chr(32418)+chr(27979)+chr(35797)+chr(65292)+chr(38750)+chr(38646)+chr(36864)+chr(20986)) (chr(65288)+chr(105)+chr(115)+chr(115)+chr(117)+chr(101)+chr(32)+chr(35)+chr(49)+chr(56)+chr(32)+chr(20915)+chr(31574)+chr(32)+chr(35)+chr(55)+chr(65289)) " > "/dev/stderr"; exit 1}}'` |
+| `problems` | **278** | 2026-12-04T13:03:47+0800 | `python3 -c "import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) for f in glob.glob('课程总览/电路原理/作业/习题册第*.md') for ln in open(f,encoding='utf-8') if ln.startswith('### ') for s in re.findall(r'(?:选|填|计|判|画图)\s*([0-9][0-9、,\s]*)', re.sub(r'（[^）]*）','',ln[4:]))))"` |
+| `sitepages` | **243** | 2026-12-04T13:03:47+0800 | `test -f 站点/页面清单.mjs && sed -n '/^export const TARGET_FILES = \[/,/^\];/p' 站点/页面清单.mjs | grep -c "^  '"` |
+| `symbol_packs` | **6** | 2026-12-04T13:03:47+0800 | `grep -cE "^  '[^']+': '[^']+.md',$" 站点/符号环境.mjs` |
+| `symbols_bubbled` | **31122** | 2026-12-04T13:03:58+0800 | `python3 -c "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_bubbled'])"` |
+| `symbols_uncovered` | **0** | 2026-12-04T13:03:58+0800 | `python3 -c "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_uncovered'])"` |
+| `textbook` | **27** | 2026-12-04T13:03:47+0800 | `test -d 课程总览 && find 课程总览 -path '*/教材解析/*.md' ! -name 'index.md' | wc -l` |
 
 17 facts.
 <!-- /AUTO:FACTS -->
@@ -49,6 +49,7 @@
 | `check_facts_replay.py`（Replay gate） | commit | ledger cmds re-run verbatim (bare-value contract: stdout must equal the value) | `REFLECT_FACTS`, `REFLECT_QUESTIONS`, `REFLECT_REPLAY`, `REFLECT_REPLAY_TIMEOUT` | closes only when REFLECT_REPLAY=off is explicitly set |
 | `check_i18n.py`（language coverage gate） | commit | zero-language core output via M(code) and optional language pack sync/coverage | `REFLECT_I18N_ROOT` | -- |
 | `check_invariants.py`（Invariants gate） | commit | declarative invariants: repo files must / must not contain a snippet (grep level) | `REFLECT_INVARIANTS` | repos that write no declarative invariants do not need it: spec unset => explicitly not enabled (pluggable) |
+| `check_layers.py`（Middle-layer gate） | commit | suite callers invoke target functions directly without pass-through or single-use wrapper middle layers | `REFLECT_LAYERS_ROOT` | -- |
 | `check_lint.py`（Static machine check） | commit | ruff's C901/F/E9/B, criteria in ruff.toml -- the 'all clear' must be re-established by every commit, not handwritten into the ledger from a single manual run (R-004) | `REFLECT_LINT_CONFIG` | ruff not installed on this machine (external tool, not a repo dependency) => explicitly not enabled; CI pip-installs it, and there the gate really runs |
 | `check_locks.py`（Locked-sources gate） | commit | locked-sources list (content fingerprints of URL + file + sha256) | `REFLECT_LOCKS` | repos that do not pin upstream bytes do not need it: spec unset => explicitly not enabled |
 | `check_pins.py`（pin gate） | commit | derived-tree pin consistency (stamp commit / dirty / version string cross-read) | `REFLECT_PINS` | repos without a derived tree do not need it: spec unset => explicitly not enabled |
@@ -58,10 +59,9 @@
 | `check_snapshots.py`（module-level snapshot gate） | commit | a mutable global imported across modules is a value copy (stale snapshot): switch to importing the module and reading the attribute | `REFLECT_SNAPSHOT_ROOT` | -- |
 | `check_stale.py`（Stale-assertion gate） | commit | sha provenance / retired names / age check | `REFLECT_DOCS`, `REFLECT_FACTS`, `REFLECT_HISTORY_SECS`, `REFLECT_RETIRED`, `REFLECT_STALE_DAYS` | -- |
 | `check_world.py`（world gate） | commit | declarative validation target: world reconciliation of a multi-line repo's shared validation environment | `REFLECT_WORLD`, `REFLECT_WORLD_LINE` | a single-line repo does not need it: spec not configured => state it is off |
-| `hook.py`（Hook entry） | start-of-work | the single mouth called by other hook systems: commit re-renders, verifies staged READMEs and runs commit+start-of-work gates; --chain/--uninstall | `REFLECT_DOC` | the hook entry is invoked by git, not attached to the pre-commit phase |
 | `check_explain.py`（Comment discipline） | start-of-work | strict: no docstrings; mismatch: explanation chars within AST complexity budget | `REFLECT_COMMENTS` | only disabled when REFLECT_COMMENTS=off is explicitly set |
 | `check_history.py`（History document） | start-of-work | the one carrier where prose is allowed: single file or fold directory must exist and stay off every scan surface | `REFLECT_HISTORY`, `REFLECT_HISTORY_MODE`, `REFLECT_DOCS`, `REFLECT_READMES`, `REFLECT_QUESTIONS`, `REFLECT_FACTS` | a repo that keeps no history document states so by pointing REFLECT_HISTORY at nothing; the exemption then has no subject |
 | `doctor.py`（start-of-work doctor） | start-of-work | process / port liveness (probes things that can die => runs_at=start-of-work, not in pre-commit) | `REFLECT_DOCTOR`, `REFLECT_DOCTOR_TIMEOUT` | this repo has no doctor.json spec: no process/port liveness is checked => state it is off |
 
-25 gates; 13 may be disabled.
+25 gates; 12 may be disabled.
 <!-- /AUTO:GATES -->

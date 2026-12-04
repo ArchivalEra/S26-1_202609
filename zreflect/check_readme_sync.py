@@ -44,6 +44,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import knobs  # noqa: E402
 from gate import (  # noqa: E402
     fatal,
     finish,
@@ -53,17 +54,6 @@ from gate import (  # noqa: E402
     repo,
 )
 from i18n import M, Message  # noqa: E402
-
-
-def lang_names():
-    """The trilingual README list -- delegates to `knobs.readme_names()` (the
-    single source of truth).
-
-    Empty `REFLECT_READMES` is a deliberate "no README group" and yields `()`;
-    unset yields the registry default. Both criteria here report an empty list.
-    """
-    import knobs  # noqa: PLC0415
-    return tuple(knobs.readme_names())
 
 
 def _structure_sig(body):
@@ -172,7 +162,7 @@ def _push_mode(argv, langs):
 
 
 def run(argv):
-    langs = lang_names()
+    langs = tuple(knobs.readme_names())
     if not langs:
         # `REFLECT_READMES=` (explicitly empty) is a decision, not a mistake:
         # this repo has no README group. Say so and stand down -- reporting a

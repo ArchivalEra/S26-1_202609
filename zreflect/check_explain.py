@@ -16,7 +16,7 @@ import tokenize
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
 import knobs  # noqa: E402
-from gate import fatal, main_selftest_or, meta, module_meta, off  # noqa: E402
+from gate import fatal, main_selftest_or, meta, off  # noqa: E402
 from i18n import M  # noqa: E402
 
 MODES = ("strict", "mismatch")
@@ -136,19 +136,14 @@ def problems(paths, chosen):
     return [p for name, src in paths for p in function_reports(name, src, chosen)]
 
 
-def _suite_sources():
-    """Collect `[(relpath, src)]` across `zreflect/` and `reflect-local/`."""
-    out = []
+def _explain_paths():
     root = gate.tool_repo()
-    for sub in ("zreflect", "reflect-local"):
-        base = os.path.join(root, sub)
-        if not os.path.isdir(base):
-            continue
-        for name in sorted(os.listdir(base)):
-            if name.endswith(".py") and not name.startswith("measure_"):
-                rel = sub + "/" + name
-                out.append((rel, open(os.path.join(base, name), encoding="utf-8").read()))
-    return out
+    return [
+        (sub + "/" + rel, src)
+        for sub in ("zreflect", "reflect-local")
+        for rel, src in gate.py_sources(os.path.join(root, sub))
+        if not os.path.basename(rel).startswith("measure_")
+    ]
 
 
 def run(argv=None):
@@ -158,7 +153,7 @@ def run(argv=None):
         return off(M("comments.off"))
     if chosen not in MODES:
         return fatal(M("comments.bad_mode", mode=chosen, supported=", ".join(MODES)))
-    paths = _suite_sources()
+    paths = _explain_paths()
     probs = problems(paths, chosen)
     return gate.finish(M("comments.title"), probs,
                        M("comments.ok", mode=chosen, files=len(paths), count=len(probs)))
@@ -183,7 +178,7 @@ def _mode_resolution_case():
 
 
 def _suite_scope_case():
-    """`_suite_sources` covers `zreflect/` and `reflect-local/`, skipping `measure_*`."""
+    """`zreflect/` and `reflect-local/` are both covered, skipping `measure_*`."""
     import tempfile  # noqa: PLC0415
     with tempfile.TemporaryDirectory() as root:
         for half in ("zreflect", "reflect-local"):
@@ -195,7 +190,7 @@ def _suite_scope_case():
         saved_tool = gate.tool_repo
         try:
             gate.tool_repo = lambda: root
-            rels = [r for r, _s in _suite_sources()]
+            rels = [r for r, _s in _explain_paths()]
         finally:
             gate.tool_repo = saved_tool
         return sorted(rels) == ["reflect-local/x.py", "zreflect/x.py"]
@@ -251,8 +246,6 @@ GATE = meta("Comment discipline",
             scopes=("*.py",),
             runs_at="start-of-work",
             off_reason="only disabled when REFLECT_COMMENTS=off is explicitly set")
-
-MODULE = module_meta("Comment discipline", "explanation volume proportional to AST complexity")
 
 
 if __name__ == "__main__":

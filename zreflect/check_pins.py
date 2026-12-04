@@ -54,6 +54,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import doc  # noqa: E402
 import gate  # noqa: E402
 from gate import main_selftest_or, meta, repo  # noqa: E402
 from i18n import M, Message  # noqa: E402
@@ -171,7 +172,7 @@ def check(spec, run=_run, root=None):
     pins = spec.get("pins")
     if not isinstance(pins, list) or not pins:
         return [M("pins.empty")], []
-    problems, skips = gate.exec_position_problems(spec, _PINS_JSON), []
+    problems, skips = doc.exec_fields_problems(spec, "pins", ("version_read", "stamp_read"), _PINS_JSON), []
     for p in pins:
         probs, sks = _pin_problems(p, root, run)
         problems += probs
@@ -236,12 +237,7 @@ def _fixture():
 def _cases():
     fx = _fixture()
     d = fx["d"]
-    k_json = "K.json"
     return [
-        ("pins.resolve_spec",
-         lambda: gate.resolve_spec(["--spec", "x.json"], k_json, _PINS_JSON) == ("x.json", True)
-         and gate.resolve_spec([], k_json, _PINS_JSON) == (k_json, True)
-         and gate.resolve_spec([], "", _PINS_JSON) == (_PINS_JSON, False)),
         # (1) compliant input: nothing reported
         ("pins.ok", lambda: check(fx["ok"], run=_run, root=d) == ([], [])),
         # (2) what must be reported is reported

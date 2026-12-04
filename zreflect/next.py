@@ -60,8 +60,16 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doc  # noqa: E402
 import knobs  # noqa: E402
+from gate import main_selftest_or, module_meta  # noqa: E402
 from i18n import M, Message  # noqa: E402
+
+MODULE = module_meta(
+    "pick up from the last turn",
+    "memory-system data collection: unpushed commits / worktree / unresolved open questions => one block of host-agnostic injection lines "
+    "(computed fresh, never persisted; budget lives in the module)",
+    selftest=True)
 
 # How many entries each category may list at most. **The budget is the
 # interface**: enlarging it makes `SECTION_MAX` and `next.section_budget_holds`
@@ -187,10 +195,9 @@ def _open_question_names(repo):
     d = knobs.questions_path(repo)
     if not os.path.isdir(d):
         return []
-    import check_questions  # noqa: PLC0415
-    names = [n for n in sorted(os.listdir(d), key=check_questions.sort_key) if n.endswith(".md")]
-    return [n for n in names if check_questions.status_of(_read_question(d, n))
-            not in check_questions.CLOSED_STATUS]
+    names = [n for n in sorted(os.listdir(d), key=doc.question_sort_key) if n.endswith(".md")]
+    return [n for n in names if doc.status_of(_read_question(d, n))
+            not in doc.CLOSED_STATUS]
 
 
 def _read_question(d, name):
@@ -231,11 +238,7 @@ def _format(last, pending):
 def main(argv=None):
     """`python3 zreflect/next.py [repo]` -> prints the whole section (for human inspection, not for hook assembly).
 
-    The `__main__` block activates the language pack first
-    (`gate.activate_or_fatal`): `REFLECT_LANG=zh` must render zh, and a set
-    but missing pack must FATAL rc 2 -- rc 0 with bare codes was the measured
-    failure (issue #31)."""
-    import sys  # noqa: PLC0415
+    `__main__` enters via `gate.main_selftest_or` so `activate_or_fatal` runs before `main()` (issue #31)."""
     repo = (argv or sys.argv[1:] or ["."])[0]
     sys.stdout.write("\n".join(section(os.path.abspath(repo))) + "\n")
     return 0
@@ -261,8 +264,6 @@ def _cases():
         ("★ next.section_budget_holds", lambda: _section_budget_holds()),
         ("★ next.resolved_question_is_dropped",
          lambda: _resolved_question_dropped()),
-        ("★ next.manual_entry_activates_pack",
-         lambda: _manual_entry_activates_pack()),
         ("★ next.nonexistent_root_is_loud",
          lambda: _nonexistent_root_loud()),
         ("next.unborn_branch_is_empty",
@@ -387,28 +388,6 @@ def _log_command_shape_ok():
     return False
 
 
-def _manual_entry_activates_pack():
-    """The manual (non-`--selftest`) `__main__` branch **must pass through
-    `activate_or_fatal` before `main()`** (issue #31).
-
-    Read the shape from the source (no subprocess): without that pass-through
-    `REFLECT_LANG=zh python3 zreflect/next.py` exited 0 with bare codes --
-    installed but not activated. Both halves are pinned: the call exists in
-    the `__main__` block, and the manual exit actually waits on its rc.
-    """
-    import inspect  # noqa: PLC0415
-    import sys as _sys  # noqa: PLC0415
-    src = inspect.getsource(_sys.modules[__name__])
-    lines = src.splitlines()
-    try:
-        start = lines.index('if __name__ == "__main__":')
-    except ValueError:
-        return False
-    block = "\n".join(lines[start:])
-    return ("activate_or_fatal" in block
-            and "sys.exit(rc or main())" in block)
-
-
 def _section_budget_holds():
     """Many commits + many open questions + dirty worktree => pending items present and the section <= `SECTION_MAX`."""
     import shutil
@@ -455,34 +434,5 @@ def _section_budget_holds():
         shutil.rmtree(d, True)
 
 
-def _selftest():
-    import sys  # noqa: PLC0415
-
-    from gate import main_selftest_or  # noqa: PLC0415
-    from i18n import M  # noqa: PLC0415
-    return main_selftest_or(sys.argv[1:], M("gate.title.next"), _cases,
-                            lambda a: 0)
-
-
 if __name__ == "__main__":
-    import sys
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    if "--selftest" in sys.argv:
-        import next as _mod  # noqa: PLC0415
-        sys.exit(_mod._selftest())
-    # The manual branch must activate the pack itself: AGENTS.md documents
-    # `REFLECT_LANG=zh python3 zreflect/next.py` as an interface, and without
-    # this point it exited 0 with bare codes (issue #31) -- "no error, wrong
-    # answer". `main_selftest_or` already covers the --selftest branch; the
-    # other branch takes the harness.py entry shape.
-    from gate import activate_or_fatal  # noqa: PLC0415
-    rc = activate_or_fatal()
-    sys.exit(rc or main())
-
-from gate import module_meta  # noqa: E402
-
-MODULE = module_meta(
-    "pick up from the last turn",
-    "memory-system data collection: unpushed commits / worktree / unresolved open questions => one block of host-agnostic injection lines "
-    "(computed fresh, never persisted; budget lives in the module)",
-    selftest=True)
+    sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.next"), _cases, main))

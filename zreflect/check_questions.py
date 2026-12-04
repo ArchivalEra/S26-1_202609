@@ -39,94 +39,29 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import doc  # noqa: E402
 import gate  # noqa: E402
 import knobs  # noqa: E402
+import trust_core  # noqa: E402
 from gate import fatal, finish, main_selftest_or, meta  # noqa: E402
 from i18n import M  # noqa: E402
 
-VALID_STATUS = ("ready-for-agent", "ready-for-human", "resolved")
-# Terminal states: once a question carries one of these, consumers stop listing
-# it as pending. **Single origin** (issue #38): consumers import
-# CLOSED_STATUS / is_resolved; nobody re-lists the states.
-CLOSED_STATUS = ("resolved",)
-# Domain words that must appear in a question body (vocabulary of the convention
-# docs -- data, not user-visible messages, hence **not** in the language pack).
-# Assembled from code points: this file sits inside check_i18n's scan surface, so
-# writing the literals directly would be judged as "the subject speaks a human
-# language" (that criterion cannot tell messages from data). For the meanings see
-# the question-ledger section of the trilingual READMEs.
-_NOT_EXISTS = "".join(chr(c) for c in (0x4E0D, 0x5B58, 0x5728))       # "does not exist"
 _FIRST_DELIVERABLE = "".join(chr(c) for c in
                              (0x7B2C, 0x4E00, 0x4EA4, 0x4ED8, 0x7269))  # "first deliverable"
 _PARTICLE = chr(0x7684)                                               # possessive particle
-NONE_LIKE = (_NOT_EXISTS, "none", "None", "n/a", "N/A")
 PATHISH = (".py", ".sh", ".mjs", ".js", ".md", "/")
-
-
-_NONE_RE = re.compile(
-    r"(?i)^(?:%s)(?:\s|$|--|—)" % "|".join(re.escape(w) for w in NONE_LIKE)
-)
-
-
-def _is_none_like(sv):
-    return bool(_NONE_RE.match((sv or "").strip()))
-
-
-def _field_count(text, name):
-    pat = re.compile(r"(?i)^\*{0,2}%s\*{0,2}\s*:\s*\*{0,2}\s*(.*?)\s*$" % re.escape(name))
-    return sum(1 for ln in text.splitlines() if pat.match(ln))
-
-
-def field(text, name):
-    """Read `**Name:** value` / `**Name**: value` / `Name: value` (three spellings;
-    anchored at line start, first match wins).
-    """
-    lines = text.splitlines()
-    for i, ln in enumerate(lines):
-        m = re.match(r"(?i)^\*{0,2}%s\*{0,2}\s*:\s*\*{0,2}\s*(.*?)\s*$"
-                     % re.escape(name), ln)
-        if not m:
-            continue
-        val = [m.group(1).strip()]
-        for nxt in lines[i + 1:]:
-            if (not nxt.strip() or nxt.lstrip().startswith("#")
-                    or re.match(r"^\s*(?:\*\*)?(?!https?:)[A-Za-z][A-Za-z0-9_-]*(?:\*\*)?\s*:", nxt)):
-                break                    # blank line, heading, or next field stops continuation
-            val.append(nxt.strip())
-        return " ".join(v for v in val if v) or None
-    return None
-
-
-def status_of(text):
-    """The **normalized** `Status` value (lowercased, first word) -- the single
-    yardstick for "is this question closed".
-
-    `field()`'s continuation-line semantics (there for Settling) are truncated
-    here: Status is one word. Callers must use this origin, never re-normalize.
-    """
-    raw = (field(text, "Status") or "").strip().lower()
-    return raw.split()[0] if raw else ""
-
-
-def is_resolved(text):
-    """Terminal-state check (`CLOSED_STATUS` single origin).
-
-    `resolved` is the sole legal terminal state (`CLOSED_STATUS` member); callers
-    ask via `is_resolved`, never by re-listing states.
-    """
-    return status_of(text) in CLOSED_STATUS
 
 
 def _status_problems(name, text):
     """`Status` field: must exist, be unique, and be a known value."""
-    if _field_count(text, "Status") > 1:
+    if doc.question_field_count(text, "Status") > 1:
         return [M("questions.duplicate_field", name=name, field="Status")]
-    st = status_of(text)
+    st = doc.status_of(text)
     if not st:
         return [M("questions.missing_status", name=name)]
-    if st not in VALID_STATUS:
+    if st not in doc.VALID_STATUS:
         return [M("questions.bad_status", name=name, actual=st,
-                  expected=", ".join(VALID_STATUS))]
+                  expected=", ".join(doc.VALID_STATUS))]
     return []
 
 
@@ -140,13 +75,6 @@ def _none_like_problems(name, sv):
     if _FIRST_DELIVERABLE in sv.replace(_PARTICLE, ""):
         return []
     return [M("questions.none_without_first_deliverable", name=name)]
-
-
-def _settling_cmd(sv):
-    cmd = gate._OUTCOME_SEP.split(sv, 1)[0].strip()
-    if cmd.startswith("`") and cmd.endswith("`") and len(cmd) >= 2:
-        cmd = cmd[1:-1].strip()
-    return cmd
 
 
 def _missing_settler_path(cmd, chk):
@@ -172,42 +100,42 @@ def _missing_settler_path(cmd, chk):
 
 
 def _check_settler_exec(name, sv, chk):
-    out = []
+    out: list = []
     if not any(t in sv for t in ("rc=", "\u21d2", "=>")):
         out.append(M("questions.no_distinct_outcomes", name=name))
-    cmd = _settling_cmd(sv)
+    cmd = doc.settling_cmd(sv)
     bad_tok = _missing_settler_path(cmd, chk)
     if bad_tok:
         out.append(M("questions.settler_missing", name=name, target=bad_tok))
-    return out + gate.prose_in_exec_problems(name, "Settling", sv)
+    return out + doc.prose_in_exec_problems(name, "Settling", sv)
 
 
-def _settling_problems(name, text, chk, runner=None, verify_resolved=False, cache=None):
+def _settling_problems(name, text, chk, runner=None, verify_resolved=False):
     """`Settling` field: exists / unique / two distinguishable outcomes / settler actually runs."""
-    if _field_count(text, "Settling") > 1:
+    if doc.question_field_count(text, "Settling") > 1:
         return [M("questions.duplicate_field", name=name, field="Settling")]
-    sv = field(text, "Settling")
+    sv = doc.question_field(text, "Settling")
     if not sv:
         return [M("questions.missing_settling", name=name)]
-    st = status_of(text)
-    if _is_none_like(sv):
+    st = doc.status_of(text)
+    if trust_core.is_none_like(sv):
         if st == "resolved":
             return [M("questions.resolved_cannot_be_none", name=name)]
         return _none_like_problems(name, sv)
     out = _check_settler_exec(name, sv, chk)
     if out or st != "resolved" or not (verify_resolved or runner is not None):
         return out
-    cmd = _settling_cmd(sv)
-    rc, cmd_out = _run_cached(cmd, runner, cache)
+    cmd = doc.settling_cmd(sv)
+    rc, cmd_out = _run_cached(cmd, runner)
     if rc != 0:
         out.append(_settler_failed(name, cmd, rc, cmd_out))
     return out
 
 
 def _parallel_problems(name, text):
-    if _field_count(text, "Parallel") > 1:
+    if doc.question_field_count(text, "Parallel") > 1:
         return [M("questions.duplicate_field", name=name, field="Parallel")]
-    raw = field(text, "Parallel")
+    raw = doc.question_field(text, "Parallel")
     if raw is None:
         return []
     val = raw.strip().lower()
@@ -218,7 +146,7 @@ def _parallel_problems(name, text):
 
 def is_parallel(text):
     """Whether a question explicitly opts into parallel settler replay (`Parallel: true`)."""
-    raw = field(text, "Parallel")
+    raw = doc.question_field(text, "Parallel")
     return (raw or "").strip().lower() == "true"
 
 
@@ -246,29 +174,12 @@ def _split_and_chain(cmd):
     return parts
 
 
-def _run_one_cached(sub, cache, cache_lock):
-    if cache_lock is not None:
-        with cache_lock:
-            if sub in cache:
-                return cache[sub]
-    elif cache is not None and sub in cache:
-        return cache[sub]
-    res = gate.run_cmd_cached(sub)
-    if cache is not None:
-        if cache_lock is not None:
-            with cache_lock:
-                cache[sub] = res
-        else:
-            cache[sub] = res
-    return res
-
-
-def _run_cached(cmd, runner, cache, cache_lock=None):
+def _run_cached(cmd, runner):
     if runner is not None:
         return runner(cmd)
     last = (0, "")
     for sub in _split_and_chain(cmd):
-        last = _run_one_cached(sub, cache, cache_lock)
+        last = gate.run_cmd_cached(sub)
         if last[0] != 0:
             return last
     return last
@@ -287,101 +198,83 @@ def _settler_failed(name, cmd, rc, out):
              cmd=cmd[:60], detail=detail)
 
 
-def _check_one_question(name, text, chk, runner, verify, cache, cache_lock):
+def _check_one_question(name, text, chk, runner, verify):
     out = _status_problems(name, text) + _parallel_problems(name, text)
-    if out or not verify:
-        return out + _settling_problems(name, text, chk, runner=runner, verify_resolved=False, cache=cache)
-    sv = field(text, "Settling")
-    if not sv or _is_none_like(sv) or status_of(text) != "resolved":
-        return _settling_problems(name, text, chk, runner=runner, verify_resolved=False, cache=cache)
-    pre = _check_settler_exec(name, sv, chk)
-    if pre:
-        return pre
-    cmd = _settling_cmd(sv)
-    rc, cmd_out = _run_cached(cmd, runner, cache, cache_lock)
-    if rc != 0:
-        return [_settler_failed(name, cmd, rc, cmd_out)]
-    return []
+    return out + _settling_problems(name, text, chk, runner=runner, verify_resolved=verify and not out)
+
+
+_REENTRANT_SUB = ("check_questions", "registry.py", "harness.py", "examples.py --")
+
+
+def _collect_prewarm_subs(ordered, targets, chk):
+    subs = []
+    for name, text in ordered:
+        sv = doc.question_field(text, "Settling") if (name in targets and doc.status_of(text) == "resolved") else ""
+        bad = _status_problems(name, text) or _parallel_problems(name, text) or doc.question_field(text, "Parallel") == "false"
+        if not sv or trust_core.is_none_like(sv) or bad or _check_settler_exec(name, sv, chk):
+            continue
+        for sub in _split_and_chain(doc.settling_cmd(sv)):
+            if not any(tok in sub for tok in _REENTRANT_SUB):
+                subs.append(sub)
+    return subs
+
+
+def _problems_inner(files, chk, runner, targets):
+    import concurrent.futures  # noqa: PLC0415
+    ordered = sorted(files.items())
+    if runner is None and len(targets) > 1:
+        gate.prewarm_cmds(_collect_prewarm_subs(ordered, targets, chk))
+    par_items = [(n, t) for n, t in ordered if is_parallel(t) and runner is None and n in targets
+                 and not any(tok in doc.settling_cmd(doc.question_field(t, "Settling") or "") for tok in _REENTRANT_SUB)]
+    par_results: dict[str, list] = {}
+    if par_items:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(par_items))) as pool:
+            futs = {n: pool.submit(_check_one_question, n, t, chk, runner, True) for n, t in par_items}
+            for n, fut in futs.items():
+                par_results[n] = fut.result()
+    out: list = []
+    for name, text in ordered:
+        out += par_results[name] if name in par_results else _check_one_question(name, text, chk, runner, name in targets)
+    return out
 
 
 def problems(files, exists=None, runner=None, verify_resolved=False):
     """Return the problem list (pure function: the selftest needs that)."""
-    import concurrent.futures  # noqa: PLC0415
-    import threading  # noqa: PLC0415
     if not files:
         return [M("questions.empty")]
     chk = exists or (lambda p: os.path.exists(os.path.join(gate.GATE_REPO, p)))
     targets = _verify_set(verify_resolved, files)
-    cache: dict[str, tuple[int | None, str]] = {}
-    cache_lock = threading.Lock()
-    ordered = sorted(files.items())
-    par_items = [(n, t) for n, t in ordered if is_parallel(t) and runner is None and n in targets]
-    par_results: dict[str, list] = {}
-    if par_items:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(par_items))) as pool:
-            futs = {
-                n: pool.submit(_check_one_question, n, t, chk, runner, True, cache, cache_lock)
-                for n, t in par_items
-            }
-            for n, fut in futs.items():
-                par_results[n] = fut.result()
-    out = []
-    for name, text in ordered:
-        if name in par_results:
-            out += par_results[name]
-        else:
-            out += _check_one_question(name, text, chk, runner, name in targets, cache, cache_lock)
-    return out
-
-
-def _replay_depth():
-    return gate.trusted_replay_depth()
+    if runner is None:
+        return gate.with_run_cache(lambda: _problems_inner(files, chk, None, targets))
+    return _problems_inner(files, chk, runner, targets)
 
 
 def _resolved_targets_to_verify(_qdir, files, _all_resolved, depth=0):
-    targets = {k for k, v in files.items() if status_of(v) == "resolved"}
+    targets = {k for k, v in files.items() if doc.status_of(v) == "resolved"}
     if depth <= 0:
         return targets
-    reentrant = ("check_questions.py", "registry.py --run", "harness.py", "check_retractions.py")
-    return {k for k in targets if not any(tok in _settling_cmd(field(files[k], "Settling") or "") for tok in reentrant)}
-
-
-def sort_key(name):
-    """Numeric-prefix sort key so `100-foo.md` sorts after `99-bar.md`."""
-    base = os.path.basename(name)
-    m = re.match(r"^(\d+)(.*)$", base)
-    return (0, int(m.group(1)), m.group(2)) if m else (1, 0, base)
-
-
-def collect(d=None, root=None):
-    # The directory name is configurable via `knobs.questions_dir()`.
-    d = d or knobs.get("REFLECT_QUESTIONS", root).strip().rstrip("/") or "questions"
-    base = os.path.join(root or gate.GATE_REPO, d)
-    files = {}
-    if os.path.isdir(base):
-        for f in sorted(os.listdir(base), key=sort_key):
-            if f.endswith(".md"):
-                with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
-                    files["%s/%s" % (d, f)] = fh.read()
-    return files
+    reentrant = ("check_questions.py", "registry.py --run", "harness.py")
+    return {k for k in targets if not any(tok in doc.settling_cmd(doc.question_field(files[k], "Settling") or "") for tok in reentrant)}
 
 
 def run(argv):
-    depth = _replay_depth()
+    depth = gate.trusted_replay_depth()
     if depth < 0 or depth >= 3:
         return fatal(M("replay.too_deep", depth=depth, limit=3))
-    all_res = "--all-resolved" in argv
     pos = [a for a in argv if a != "--all-resolved"]
     qdir = pos[0] if pos else knobs.questions_dir()
-    files = collect(pos[0] if pos else None)
+    files = doc.collect_questions(pos[0] if pos else None)
     if not files:
         return fatal(M("questions.guard_empty", count=0))
     import trust  # noqa: PLC0415
-    targets = _resolved_targets_to_verify(qdir, files, all_res, depth=depth)
-    probs = gate.with_run_cache(lambda: problems(files, verify_resolved=targets))
+    probs = trust.check_questions_against_anchor(files, qdir=qdir)
     if not probs:
-        probs += trust.check_questions_against_anchor(files, qdir=qdir)
-    n_open = sum(1 for t in files.values() if not is_resolved(t))
+        probs = problems(files, verify_resolved=set())
+    if not probs:
+        targets = _resolved_targets_to_verify(qdir, files, "--all-resolved" in argv, depth=depth)
+        if targets:
+            probs = problems(files, verify_resolved=targets)
+    n_open = sum(1 for t in files.values() if not doc.is_resolved(t))
     return finish(M("questions.title"), probs,
                   M("questions.ok", count=len(files), open=n_open))
 
@@ -399,17 +292,17 @@ def _cases():
         ("questions.ok",
          lambda: problems(ok, exists=lambda p: True) == []),
         ("questions.numeric_sort_beyond_two_digits",
-         lambda: sorted(["100-z.md", "20-a.md", "09-b.md"], key=sort_key)
+         lambda: sorted(["100-z.md", "20-a.md", "09-b.md"], key=doc.question_sort_key)
          == ["09-b.md", "20-a.md", "100-z.md"]),
         ("questions.none_first_deliverable",
          lambda: problems({"questions/02.md": _q(
-             settling=_NOT_EXISTS + " -- the " + _FIRST_DELIVERABLE + " is to build it")},
+             settling=trust_core._NOT_EXISTS + " -- the " + _FIRST_DELIVERABLE + " is to build it")},
              exists=lambda p: False) == []),
         ("questions.resolved_also_compliant", lambda: problems(
             {q3: _q(status="resolved")}, exists=lambda p: True,
             runner=lambda _c: (0, "ok")) == []),
         ("★ questions.resolved_cannot_be_none", lambda: [p.code for p in problems(
-            {"questions/10.md": _q(status="resolved", settling=_NOT_EXISTS + " -- " + _FIRST_DELIVERABLE)},
+            {"questions/10.md": _q(status="resolved", settling=trust_core._NOT_EXISTS + " -- " + _FIRST_DELIVERABLE)},
             exists=lambda p: False)] == ["questions.resolved_cannot_be_none"]),
         ("★ questions.resolved_settler_failed", lambda: [p.code for p in problems(
             {"questions/11.md": _q(status="resolved")}, exists=lambda p: True,
@@ -425,12 +318,12 @@ def _cases():
                 False, depth=1)
             and q5 not in _resolved_targets_to_verify(
                 "questions",
-                {q5: _q(status="resolved", settling="python3 zreflect/check_retractions.py -- rc=0 => ok; rc=1 => bad")},
+                {q5: _q(status="resolved", settling="python3 zreflect/harness.py -- rc=0 => ok; rc=1 => bad")},
                 False, depth=1))),
         ("★ questions.closed_status_table", lambda:
-            is_resolved(_q(status="resolved")) is True
-            and is_resolved(_q(status="ready-for-human")) is False
-            and is_resolved(_q(status="ready-for-agent")) is False),
+            doc.is_resolved(_q(status="resolved")) is True
+            and doc.is_resolved(_q(status="ready-for-human")) is False
+            and doc.is_resolved(_q(status="ready-for-agent")) is False),
         ("★ questions.missing_settling",
          lambda: [p.code for p in problems(
              {q4: _q(settling="")}, exists=lambda p: True)]
@@ -454,19 +347,19 @@ def _cases():
          == ["questions.bad_status"]),
         ("★ questions.none_without_first_deliverable",
          lambda: [p.code for p in problems(
-             {"questions/08.md": _q(settling=_NOT_EXISTS)}, exists=lambda p: False)]
+             {"questions/08.md": _q(settling=trust_core._NOT_EXISTS)}, exists=lambda p: False)]
          == ["questions.none_without_first_deliverable"]),
         ("\u2605 questions.missing_status",
          lambda: [p.code for p in problems(
              {"questions/07.md": "**Settling:** python3 x.py ---- rc=0 => a; rc=1 => b"},
              exists=lambda p: True)] == ["questions.missing_status"]),
         ("questions.settling_wrapped",
-         lambda: "rc=7" in (field("**Status:** x\n**Settling:** run:\nrc=0 => A；"
-                                 "rc=7 => B\n", "Settling") or "")),
+         lambda: "rc=7" in (doc.question_field("**Status:** x\n**Settling:** run:\nrc=0 => A；"
+                                             "rc=7 => B\n", "Settling") or "")),
         ("★ questions.field_stops_at_blank_or_heading",
-         lambda: field("**Status:** open\n**Settling:** python3 x\n\n## Conclusion\nprose\n", "Settling") == "python3 x"
-         and field("**Status:** open\n**Settling:** python3 x\n## Conclusion\nprose\n", "Settling") == "python3 x"
-         and field("  Status: spoof\n**Status:** ready-for-human\n", "Status") == "ready-for-human"
+         lambda: doc.question_field("**Status:** open\n**Settling:** python3 x\n\n## Conclusion\nprose\n", "Settling") == "python3 x"
+         and doc.question_field("**Status:** open\n**Settling:** python3 x\n## Conclusion\nprose\n", "Settling") == "python3 x"
+         and doc.question_field("  Status: spoof\n**Status:** ready-for-human\n", "Status") == "ready-for-human"
          and not problems({"questions/14.md": _q(status="ready-for-human") + "**Parallel:** false\n"},
                           exists=lambda p: True)
          and [p.code for p in problems({"questions/15.md": _q() + "**Status:** ready-for-human\n"},
@@ -481,7 +374,29 @@ def _cases():
         ("questions.parallel_and_and_chain_split",
          lambda: is_parallel(_q() + "**Parallel:** true\n")
          and _split_and_chain("python3 a.py && python3 b.py") == ["python3 a.py", "python3 b.py"]),
+        ("★ questions.anchor_checked_before_resolved_exec", _anchor_before_exec_case),
     ]
+
+
+def _anchor_before_exec_case():
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    rt = tempfile.mkdtemp()
+    old_repo = gate.GATE_REPO
+    try:
+        os.makedirs(os.path.join(rt, "questions"))
+        os.makedirs(os.path.join(rt, "zreflect"))
+        marker = os.path.join(rt, "ran.txt")
+        cmd = f'python3 -c "open({marker!r},\'w\').write(\'x\')"'
+        with open(os.path.join(rt, "questions", "01.md"), "w", encoding="utf-8") as fh:
+            fh.write(_q(status="resolved", settling=f"{cmd} -- rc=0 => ok; rc=1 => bad"))
+        with open(os.path.join(rt, "ANCHORS.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"schema":2,"repo":"o/r","approver_pub":"PUB","lock_core":true,"revoked_ids":[],"suite_seq":1,"knobs_sha256":"NONE","questions_dir":"questions","local_scripts":{},"off_gates":[],"principles":{},"questions":{}}\n')
+        gate.GATE_REPO = rt
+        return run(["questions"]) == 1 and not os.path.exists(marker)
+    finally:
+        gate.GATE_REPO = old_repo
+        shutil.rmtree(rt, True)
 
 
 GATE = meta("Question ledger gate", "an unresolved question must carry a runnable settler",

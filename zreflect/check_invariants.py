@@ -45,7 +45,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
-from gate import finish, main_selftest_or, meta, repo  # noqa: E402
+from gate import main_selftest_or, meta, repo  # noqa: E402
 from i18n import M  # noqa: E402
 
 
@@ -158,19 +158,23 @@ def _check_one_problems(c, read):
 
 def run(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    spec, spec_name, rc = gate.load_gate_spec(
+
+    def _shape_rc(spec, spec_name):
+        checks = spec.get("checks") if isinstance(spec, dict) else None
+        if not isinstance(checks, list):
+            return gate.fatal(M("invariants.bad_shape", path=repo(spec_name)))
+        return None
+
+    return gate.run_spec_gate(
         argv, "REFLECT_INVARIANTS",
         off_msg=lambda _n: M("invariants.off"),
         missing_msg=lambda n: M("invariants.spec_missing", name=n),
         broken_msg=lambda n, err: M("invariants.spec_broken", name=repo(n), error=err),
+        title=M("invariants.title"),
+        check_shape=_shape_rc,
+        judge=lambda spec: (problems(spec["checks"]), []),
+        ok_msg=lambda spec: M("invariants.ok", count=len(spec["checks"])),
     )
-    if rc is not None:
-        return rc
-    checks = spec.get("checks") if isinstance(spec, dict) else None
-    if not isinstance(checks, list):
-        return gate.fatal(M("invariants.bad_shape", path=repo(spec_name)))
-    return finish(M("invariants.title"), problems(checks),
-                  M("invariants.ok", count=len(checks)))
 
 
 def _fake_read(files):

@@ -48,22 +48,14 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import doc  # noqa: E402
 import knobs  # noqa: E402
-from facts import (  # noqa: E402
-    CITE_RE,
-    DATED_RECORD,
-    age_days,
-    facts_of,
-    living_lines,
-    load_or_fatal,
-    value_of,
-)
+from doc import CITE_RE, DATED_RECORD, living_lines  # noqa: E402
+from facts import age_days, facts_of, load_or_fatal, value_of  # noqa: E402
 from gate import fatal, finish, guard_nonempty, main_selftest_or, meta, repo  # noqa: E402
 from i18n import M, Message  # noqa: E402
 
-# **Resolved via the knob helper**: the parse lives in `knobs.history_secs()`
-# (single origin shared with `check_retractions`).
-HIST_SECS = knobs.history_secs()
+_ = doc  # noqa: F841 (explicit doc usage)
 
 
 def _retired():
@@ -229,10 +221,10 @@ def _problem_layers(f, docs, hist_secs, stale_days, retired):
     """The three criterion layers in report order: R1 sha provenance, age check,
     R2 retired names. One layer = one function, concatenated.
 
-    `hist_secs=None` => `HIST_SECS`; `stale_days=None` => off (`_UNSET` => `_stale_days()`);
+    `hist_secs=None` => `knobs.history_secs()`; `stale_days=None` => off (`_UNSET` => `_stale_days()`);
     `retired=()` => off (`_UNSET` => `_retired()`).
     """
-    hist = HIST_SECS if hist_secs is None else hist_secs
+    hist = knobs.history_secs() if hist_secs is None else hist_secs
     sd = _stale_days() if stale_days is _UNSET else stale_days
     retired_names = _retired() if retired is _UNSET else retired
     return (_sha_assertion_problems(f, docs, hist)
@@ -251,18 +243,11 @@ def _load_docs(names):
     return docs
 
 
-def scanned_docs():
-    """The **list of files** this gate scans (`knobs.docs_names()`, the single
-    source of truth). Returns a list of names, not a {name: body} dict.
-    """
-    return knobs.docs_names()
-
-
 def run(argv):
     days, bad_days = _stale_days_status()
     if bad_days is not None:
         return fatal(M("stale.bad_days", value=bad_days))
-    docs = _load_docs(scanned_docs())
+    docs = _load_docs(knobs.docs_names())
     rc = guard_nonempty("check_stale", docs, M("stale.scanned_docs"))
     if rc:
         return rc
@@ -392,15 +377,15 @@ def _cases_empty(fx):
     ("stale.ok",
      lambda: problems(led_sha,
                       {"A.md": "deployed sha256 %s... (truncated)\n" % ("a" * 16)},
-                      hist_secs=HIST_SECS, stale_days=None, retired=()) == []),
+                      hist_secs=(), stale_days=None, retired=()) == []),
     # (3) Empty input must be reported
     ("★ stale.ledger_empty",
      lambda: [p.code for p in problems({"facts": {}}, {"A.md": "x\n"},
-                                       hist_secs=HIST_SECS, stale_days=None, retired=())]
+                                       hist_secs=(), stale_days=None, retired=())]
      == ["stale.ledger_empty"]),
     ("★ stale.no_docs",
      lambda: [p.code for p in problems(led_plain, {},
-                                       hist_secs=HIST_SECS, stale_days=None, retired=())] == ["stale.no_docs"]),
+                                       hist_secs=(), stale_days=None, retired=())] == ["stale.no_docs"]),
     ]
 
 

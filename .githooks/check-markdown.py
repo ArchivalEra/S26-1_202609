@@ -50,6 +50,10 @@ COLLAPSE_CLOSE_RE = re.compile(r'^[\t ]{0,3}:{3,}[\t ]*$')
 PANEL_ITEM_RE = re.compile(r'^[-*+][\t ]+(.*)$')
 PANEL_LABELS = ('完整解答', '解答', '答案', '提示', '复盘')
 PANEL_DECOR_RE = re.compile(r'[\t ]*(?:[：:][+-]|\{#[A-Za-z_][A-Za-z0-9_-]*\})[\t ]*$')
+DEP_HEADING_RE = re.compile(
+    r'^(?:(?:\d+\.|[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+[、.])\s*)?依赖(?:$|[\s：:(（])'
+)
+NUMBERED_H2_RE = re.compile(r'^(\d+)\.\s+(.+)$')
 
 
 def masked_for_math(lines: list[str]) -> str:
@@ -151,6 +155,7 @@ class Checker:
         self.lines = text.splitlines()
         self.issues: list[tuple[int, str, str]] = []
         self.headings: dict[tuple[int, str], int] = {}
+        self.next_h2_num = 1
 
     def error(self, line_no: int, message: str) -> None:
         self.issues.append((line_no, '错误', message))
@@ -257,6 +262,25 @@ class Checker:
             self.error(line_no, f'标题层级从 H{prev_level} 跳到 H{level}')
         if prev_kind not in ('blank', 'start'):
             self.warn(line_no, '标题前缺少空行')
+        if '做之前该会的事' in title:
+            self.error(line_no, f'「依赖」标题不得出现「做之前该会的事」：`{"#" * level} {title}` —— 直接改为 `## 依赖`')
+        elif DEP_HEADING_RE.match(title) and not (level == 2 and title == '依赖'):
+            self.error(line_no, f'全站「依赖」节标题必须严格锚定为 `## 依赖`：`{"#" * level} {title}`')
+        if level == 2:
+            num_hit = NUMBERED_H2_RE.match(title)
+            if num_hit:
+                num = int(num_hit.group(1))
+                if self.next_h2_num == 1 and num != 1:
+                    self.error(
+                        line_no,
+                        f'第一个带数字的二级标题只允许是 `1.`，不能从 `{num}.` 开始：`## {title}`',
+                    )
+                elif num != self.next_h2_num:
+                    self.error(
+                        line_no,
+                        f'二级标题编号不连续：期望 `{self.next_h2_num}.`，实际为 `{num}.`（`## {title}`）',
+                    )
+                self.next_h2_num = num + 1
         key = (level, title)
         if key in self.headings and title not in STRUCTURAL_HEADINGS:
             self.warn(line_no, f'标题重复（与第 {self.headings[key]} 行相同）')

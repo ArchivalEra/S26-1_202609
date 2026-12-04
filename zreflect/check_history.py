@@ -13,7 +13,7 @@ is deliberately **outside the measured surface**.
 repo exists to eliminate. So the exception is guarded from the other side: this
 module proves the history document is **not on any scan surface** --
 
-  * not in `REFLECT_DOCS` (the documents `check_stale` / `check_retractions`
+  * not in `REFLECT_DOCS` (the documents `check_stale` / `check_facts`
     read as living state),
   * not in `REFLECT_READMES` (the trilingual trio),
   * not inside `REFLECT_QUESTIONS` (the question ledger),
@@ -40,7 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
 import knobs  # noqa: E402
-from gate import main_selftest_or, meta, module_meta, off  # noqa: E402
+from gate import main_selftest_or, meta, off  # noqa: E402
 from i18n import M  # noqa: E402
 
 
@@ -138,12 +138,22 @@ def _folder_problems(target):
     return out
 
 
+def _folder_stray_md_problem(target, root=None):
+    base_root = root or (gate.GATE_REPO if target == location() else os.path.dirname(os.path.abspath(target)))
+    stray = os.path.join(base_root, knobs.REGISTRY["REFLECT_HISTORY"][1])
+    if os.path.normcase(os.path.abspath(stray)) != os.path.normcase(os.path.abspath(target)) and os.path.exists(stray):
+        return [M("history.md_forbidden_in_folder_mode", path=stray)]
+    return []
+
+
 def problems(known=None, path=None, mode=None):
     """The exemption's own criterion: history must exist, match format, and stay unscanned."""
     known = surfaces() if known is None else known
     target = location() if path is None else path
     resolved_mode = knobs.history_mode() if mode is None else mode
     out = _folder_problems(target) if resolved_mode == "folder" else _file_problems(target)
+    if resolved_mode == "folder":
+        out += _folder_stray_md_problem(target)
     if not is_exempt(target, known):
         out.append(M("history.on_scan_surface", path=target))
     return out
@@ -178,7 +188,7 @@ def _empty_case(empty_code):
         fh.write("# HISTORY\n")
         p = fh.name
     try:
-        return [c.code for c in problems({}, path=p)] == [empty_code]
+        return [c.code for c in problems({}, path=p, mode="file")] == [empty_code]
     finally:
         os.unlink(p)
 
@@ -211,6 +221,17 @@ def _fold_mode_case(empty_code, wrong_kind_code):
         return [p.code for p in problems({}, path=hdir, mode="folder")] == [empty_code]
 
 
+def _fold_stray_md_case():
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as td:
+        hdir = os.path.join(td, "HISTORY")
+        os.makedirs(hdir)
+        open(os.path.join(hdir, "01-init.md"), "w", encoding="utf-8").write("# Init\n\n> why\n")
+        stray_md = os.path.join(td, "HISTORY.md")
+        open(stray_md, "w", encoding="utf-8").write("# Stray\n\ntext\n")
+        return [p.code for p in problems({}, path=hdir, mode="folder")] == ["history.md_forbidden_in_folder_mode"]
+
+
 def _cases():
     surfaces_a = {"REFLECT_DOCS": ["STATE.md", "PRINCIPLES.md"],
                   "REFLECT_QUESTIONS": ["questions"]}
@@ -233,6 +254,7 @@ def _cases():
         ("\u2605 history.empty_or_malformed", lambda: _empty_case(empty_code)),
         ("\u2605 history.fold_mode_folder_exemption_and_format",
          lambda: _fold_mode_case(empty_code, wrong_kind)),
+        ("\u2605 history.fold_mode_forbids_history_md", _fold_stray_md_case),
         ("history.this_repo_is_exempt",
          lambda: problems() == []),
     ]
@@ -246,8 +268,6 @@ GATE = meta("History document",
             off_reason="a repo that keeps no history document states so by "
                        "pointing REFLECT_HISTORY at nothing; the exemption then "
                        "has no subject")
-
-MODULE = module_meta("History document", "the prose carrier and its exemption guard")
 
 
 if __name__ == "__main__":

@@ -51,13 +51,6 @@ from gate import main_selftest_or, meta, repo  # noqa: E402
 from i18n import M, Message  # noqa: E402
 
 
-def _load(path):
-    try:
-        return json.load(open(path, encoding="utf-8")), None
-    except (OSError, ValueError) as e:
-        return None, str(e)
-
-
 def _dig(obj, dotted):
     cur = obj
     for k in dotted.split("."):
@@ -131,7 +124,7 @@ def _pair_problems(pr, root, loader):
 _AB_JSON = "ab.json"
 
 
-def check(spec, root, loader=_load):
+def check(spec, root, loader=gate.load_spec):
     """Pure logic (the selftest injects `loader`). Returns (problems, skips)."""
     if not isinstance(spec, dict):
         return [M("ab.spec_broken", name=_AB_JSON, error="spec must be an object")], []
@@ -172,7 +165,7 @@ def _cases():
         os.makedirs(os.path.dirname(p), exist_ok=True)
         json.dump(obj, open(p, "w", encoding="utf-8"))
         return rel
-    a_json, b_json, nk_json, k_json = "a.json", "b.json", "nokey.json", "K.json"
+    a_json, b_json, nk_json = "a.json", "b.json", "nokey.json"
     spec = {"pairs": [
         {"name": "allocator A/B", "a": a_json, "b": b_json, "key": "declared",
          "allow": ["malloc"]}]}
@@ -186,11 +179,6 @@ def _cases():
     confound_spec = {"pairs": [{"name": "m", "a": "mut-a.json", "b": "mut-b.json",
                                 "key": "declared", "allow": ["malloc"]}]}
     return [
-        ("ab.resolve_spec",
-         lambda: gate.resolve_spec(["--spec", "x.json"], k_json, _AB_JSON) == ("x.json", True)
-         and gate.resolve_spec([], k_json, _AB_JSON) == (k_json, True)
-         and gate.resolve_spec([], "", _AB_JSON) == (_AB_JSON, False)
-         and gate.resolve_spec([], "  ", _AB_JSON) == (_AB_JSON, False)),
         # (1) compliant input: nothing reported
         ("ab.ok", lambda: check(spec, d)[0] == []),
         # (2) what must be reported is reported

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discovered gate/module/plugin rosters, phase runner CLI, and SEAL.json CLI."""
+"""Discovered gate/module/plugin rosters, phase runner CLI, and rule-enforcer dispatch."""
 from __future__ import annotations
 
 import ast
@@ -17,16 +17,6 @@ from i18n import M  # noqa: E402
 GATES_BEGIN = "<!-- AUTO:GATES -->"
 GATES_END = "<!-- /AUTO:GATES -->"
 
-FIXTURE_RENAMES = {
-    "FACTS.json": "LEDGER.json",
-    "STATE.md": "NOTES.md",
-    "questions": "cases",
-    "README.md": "R1.md",
-    "README.zh.md": "R2.md",
-    "README.de.md": "R3.md",
-    "HISTORY.md": "PAST.md",
-}
-RENAMED_DEFAULTS = tuple(FIXTURE_RENAMES)
 BUILTIN_PHASES = ("commit", "start-of-work")
 
 
@@ -87,43 +77,23 @@ def _eval_call_decl(call, func, rel):
             "scopes": tuple(kw.get("scopes", ()))}
 
 
-def _declaration(path, rel, attr="GATE", func="meta"):
+def _inspect_py(path, rel):
     try:
         with open(path, encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
     except (OSError, SyntaxError):
-        return None
+        return None, None, None
+    gate_decl, mod_decl = None, None
     for node in tree.body:
-        res = _parse_decl_node(node, attr, func, rel)
-        if res is not None:
-            return res
-    return None
+        if gate_decl is None:
+            gate_decl = _parse_decl_node(node, "GATE", "meta", rel)
+        if mod_decl is None:
+            mod_decl = _parse_decl_node(node, "MODULE", "module_meta", rel)
+    return gate_decl, mod_decl, tree
 
 
-def modules(zdir=None):
-    """Discover `MODULE` declarations under `zdir`; return `(declared, undeclared)`."""
-    d = zdir if zdir is not None else gate.zdir()
-    declared, undeclared = [], []
-    try:
-        names = sorted(os.listdir(d))
-    except OSError:
-        return [], []
-    for n in names:
-        if not n.endswith(".py") or n == "__init__.py" or n.startswith("measure_"):
-            continue
-        rel = "zreflect/" + n
-        mod = _declaration(os.path.join(d, n), rel, attr="MODULE", func="module_meta")
-        if mod:
-            declared.append(mod)
-        elif _declaration(os.path.join(d, n), rel) is None:
-            undeclared.append(rel)
-    return declared, undeclared
-
-
-def _has_selftest_code(text):
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
+def _has_selftest_ast(tree):
+    if tree is None:
         return False
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and node.value == "--selftest":
@@ -133,75 +103,71 @@ def _has_selftest_code(text):
     return False
 
 
-def selftest_modules(zdir=None):
-    """Return `(runnable_module_files, missing_selftest_entry_files)`."""
-    declared, _und = modules(zdir)
-    d = zdir if zdir is not None else gate.zdir()
-    mods, missing = [], []
-    for m in declared:
-        if not m.get("selftest"):
-            continue
-        with open(os.path.join(d, os.path.basename(m["file"])), encoding="utf-8") as fh:
-            text = fh.read()
-        if _has_selftest_code(text):
-            mods.append(m["file"])
-        else:
-            missing.append(m["file"])
-    return mods, missing
+def _record_module(m_decl, g_decl, rel, tree, res):
+    if m_decl:
+        res["mods"].append(m_decl)
+        if m_decl.get("selftest"):
+            target = "st_ok" if _has_selftest_ast(tree) else "st_miss"
+            res[target].append(rel)
+    elif g_decl is None:
+        res["undecl"].append(rel)
 
 
-def _scan_gates_dir(dir_path, prefix):
-    out: list[dict] = []
-    missing: list[str] = []
+def _discover_dir(dir_path, prefix, *, check_modules=False):
+    res: dict[str, list] = {"gs": [], "missing": [], "mods": [], "undecl": [], "st_ok": [], "st_miss": []}
     try:
         names = sorted(os.listdir(dir_path))
     except OSError:
-        return out, missing
+        return res
     for n in names:
         if not n.endswith(".py") or n == "__init__.py":
             continue
         rel = prefix + "/" + n
-        meta = _declaration(os.path.join(dir_path, n), rel)
-        if meta:
-            out.append(meta)
+        g_decl, m_decl, tree = _inspect_py(os.path.join(dir_path, n), rel)
+        if g_decl:
+            res["gs"].append(g_decl)
         elif n.startswith("check_"):
-            missing.append(rel)
-    return out, missing
+            res["missing"].append(rel)
+        if check_modules and not n.startswith("measure_"):
+            _record_module(m_decl, g_decl, rel, tree, res)
+    return res
 
 
-def gates(zdir=None):
-    """Discover `GATE = meta(...)` declarations in `zreflect/` and `reflect-local/`; return `(gates, missing)`."""
+def _discover_all(zdir=None):
     d = zdir if zdir is not None else gate.zdir()
-    out, missing = _scan_gates_dir(d, "zreflect")
+    res = _discover_dir(d, "zreflect", check_modules=True)
     if zdir is None:
         ldir_name = knobs.get("REFLECT_LOCAL_DIR") or "reflect-local"
         ldir = repo(ldir_name)
         if os.path.isdir(ldir):
-            l_out, l_miss = _scan_gates_dir(ldir, ldir_name)
-            out.extend(l_out)
-            missing.extend(l_miss)
-    return out, missing
+            local_res = _discover_dir(ldir, ldir_name, check_modules=False)
+            res["gs"].extend(local_res["gs"])
+            res["missing"].extend(local_res["missing"])
+    return res
+
+
+def modules(zdir=None):
+    """Discover `MODULE` declarations under `zdir`; return `(declared, undeclared)`."""
+    res = _discover_all(zdir)
+    return res["mods"], res["undecl"]
+
+
+def selftest_modules(zdir=None):
+    """Return `(runnable_module_files, missing_selftest_entry_files)`."""
+    res = _discover_all(zdir)
+    return res["st_ok"], res["st_miss"]
+
+
+def gates(zdir=None):
+    """Discover `GATE = meta(...)` declarations in `zreflect/` and `reflect-local/`; return `(gates, missing)`."""
+    res = _discover_all(zdir)
+    return res["gs"], res["missing"]
 
 
 def runnable(phase="commit", zdir=None):
     """Return discovered gates whose `runs_at` matches `phase`."""
     gs, _missing = gates(zdir)
     return [g for g in gs if g.get("runs_at", "commit") == phase]
-
-
-def _knob_default_set(kind, dflt):
-    if kind == "list":
-        return {x.strip() for x in dflt.split(",")}
-    return {dflt} if dflt else set()
-
-
-def _touches_renamed(g):
-    renamed = set(RENAMED_DEFAULTS)
-    for k in g["knobs"]:
-        kind, dflt, _ = knobs.REGISTRY.get(k, ("", "", ""))
-        if _knob_default_set(kind, dflt) & renamed:
-            return True
-    return False
 
 
 def _gate_problems(gs, missing):
@@ -213,8 +179,6 @@ def _gate_problems(gs, missing):
         if g.get("runs_at", "commit") not in known:
             out.append(M("registry.unknown_phase", file=g["file"],
                          runs_at=g.get("runs_at"), phases=" | ".join(known)))
-        if g["name_dependent"] and not _touches_renamed(g):
-            out.append(M("registry.name_dependent_wrong", file=g["file"]))
     if not gs and not missing:
         out.append(M("registry.empty_roster"))
     return out
@@ -224,7 +188,12 @@ def problems(gs, missing, mods=None, mods_missing=None, knob_problems=None, unde
     """Reconcile declarations, phases, `knobs.json`, and `SEAL.json`."""
     out = phases_problems() + _gate_problems(gs, missing)
     auto = mods is None
-    if mods is None or mods_missing is None:
+    if auto and (mods_missing is None or undeclared is None):
+        disc = _discover_dir(gate.zdir(), "zreflect", check_modules=True)
+        mods, mods_missing = disc["st_ok"], disc["st_miss"]
+        if undeclared is None:
+            undeclared = disc["undecl"]
+    elif mods is None or mods_missing is None:
         mods, mods_missing = selftest_modules()
     if mods_missing:
         out.append(M("registry.selftest_no_entry", files=", ".join(mods_missing)))
@@ -234,19 +203,37 @@ def problems(gs, missing, mods=None, mods_missing=None, knob_problems=None, unde
     if undecl:
         out.append(M("registry.undeclared_module", files=", ".join(undecl)))
     out += list(knobs.config_problems() if knob_problems is None else knob_problems)
-    if auto:
-        out += knobs.direct_environ_problems()
     if auto and (trust.seal_exists() or os.path.isfile(os.path.join(gate.zdir(), "trust.py"))):
         out += trust.verify_problems()
     return out
 
 
-def red_need(gs=None):
-    """Return basenames of gates that must fail under default filenames when renamed."""
-    if gs is None:
-        gs, _ = gates()
-    return sorted(os.path.basename(g["file"]) for g in gs
-                  if g["name_dependent"] and _touches_renamed(g))
+def _has_selftest_code(text):
+    try:
+        return _has_selftest_ast(ast.parse(text))
+    except SyntaxError:
+        return False
+
+
+def enforced_by(script):
+    """Run enforcing gate `script` and verify it is active (not OFF) and passes."""
+    gs, _m = gates()
+    hits = [g["file"] for g in gs if os.path.basename(g["file"]) == script]
+    if not hits:
+        print("missing_gate=%s" % script)
+        return 1
+    res = gate.run_phase("commit", [{"file": hits[0], "runs_at": None}], repo_root=gate.GATE_REPO)
+    if res["off"]:
+        print("off_gate=%s" % script)
+        return 1
+    if res["skipped"]:
+        print("skipped_gate=%s" % script)
+        return 1
+    if res["failed"] or res["fatal"] or res["error"]:
+        print("failed_gate=%s" % script)
+        return 1
+    print("enforced_by=%s" % hits[0])
+    return 0
 
 
 def plugins(hooks_dir=None):
@@ -361,23 +348,6 @@ def _select_affected(gs, argv):
     return plan["selected"]
 
 
-def _run_with_cache(phase, gs):
-    import time  # noqa: PLC0415
-    total, idx = len(gs), 0
-
-    def _step(f):
-        nonlocal idx
-        idx += 1
-        t0 = time.monotonic()
-        rc, out = gate.default_runner(f)
-        print("  [%d/%d] %s (%.1fs)" % (idx, total, f, time.monotonic() - t0),
-              file=sys.stderr, flush=True)
-        return rc, out
-
-    runner = _step if gate._INPROC_CACHE is None else None
-    return gate.with_run_cache(lambda: gate.run_phase(phase, gs, runner=runner))
-
-
 def _emit_run_result(phase, res):
     print(M("registry.phase_summary", phase=phase, ran=res["ran"], off=res["off"],
             failed=res["failed"], fatal=res.get("fatal", 0), error=res.get("error", 0)))
@@ -399,48 +369,39 @@ def _emit_run_result(phase, res):
     return 1 if (res["failed"] or res.get("fatal") or res.get("error")) else 0
 
 
-_RESEAL_PREFIX = "--reseal="
-
-
 def _main_run(argv):
     phase = _arg_after(argv, "--run")
     if phase not in phases():
         return fatal(M("registry.empty_phase", phase=phase))
-    gs, missing = gates()
-    reg_probs = problems(gs, missing) + trust.check_knobs_anchor()
-    if reg_probs:
-        for p in reg_probs:
-            print("  · %s" % p, file=sys.stderr)
-        return 1
-    gs = runnable(phase)
-    if not gs:
-        return fatal(M("registry.empty_phase", phase=phase))
-    gs = _select_affected(gs, argv)
-    if not gs:
-        return 0
-    return _emit_run_result(phase, _run_with_cache(phase, gs))
 
-
-def _main_seal(argv):
-    if "--verify-seal" in argv:
-        if not trust.seal_exists():
-            return fatal(M("seal.missing", path=trust.seal_path()))
-        probs = trust.verify_problems()
-        if probs:
-            for p in probs:
+    def _run_all():
+        disc = _discover_all()
+        gs, missing = disc["gs"], disc["missing"]
+        reg_probs = problems(
+            gs, missing, mods=disc["st_ok"], mods_missing=disc["st_miss"], undeclared=disc["undecl"]
+        ) + trust.check_knobs_anchor()
+        if reg_probs:
+            for p in reg_probs:
                 print("  · %s" % p, file=sys.stderr)
             return 1
-        print(trust.current_tree_sha(verified=True) or "")
-        return 0
-    hit = [a for a in argv if a.startswith(_RESEAL_PREFIX)]
-    if hit:
-        targets = [t.strip() for t in hit[0][len(_RESEAL_PREFIX):].split(",") if t.strip()]
-        tree, err = trust.reseal(targets, force_all="--force" in argv, bump_seq="--bump-seq" in argv)
-        if err:
-            return fatal(err)
-        print(M("seal.resealed", tree=tree, count=len(targets)))
-        return 0
-    return None
+        phase_gs = [g for g in gs if g.get("runs_at", "commit") == phase]
+        if not phase_gs:
+            return fatal(M("registry.empty_phase", phase=phase))
+        selected = _select_affected(phase_gs, argv)
+        if not selected:
+            return 0
+        return _emit_run_result(phase, gate.run_phase(phase, selected))
+
+    return gate.with_run_cache(_run_all)
+
+
+def _main_affected_plan():
+    plan = impact.affected_plan(impact.git_changed_files(), runnable("commit"))
+    print(M("registry.affected_plan", selected=len(plan["selected"]),
+            total=plan["total"], reason=plan["reason"]))
+    for g in plan["selected"]:
+        print("  · %s" % g["file"])
+    return 0
 
 
 def cli_selftest_missing_lines(missing):
@@ -450,12 +411,9 @@ def cli_selftest_missing_lines(missing):
 
 def _main_lists(argv):
     simple = {
-        "--red-need": lambda: print(" ".join(red_need())),
         "--runnable": lambda: [print(g["file"]) for g in runnable(_arg_after(argv, "--runnable"))],
         "--all-runnable": lambda: [print(g["file"]) for g in gates()[0]],
         "--plugins": lambda: print("\n".join(plugins())),
-        "--fixture-renames": lambda: [print("%s=%s" % item)
-                                      for item in sorted(FIXTURE_RENAMES.items())],
     }
     for flag, fn in simple.items():
         if flag in argv:
@@ -465,8 +423,9 @@ def _main_lists(argv):
 
 
 def _main_gates():
-    gs, missing = gates()
-    probs = problems(gs, missing)
+    disc = _discover_all()
+    gs, missing = disc["gs"], disc["missing"]
+    probs = problems(gs, missing, mods=disc["st_ok"], mods_missing=disc["st_miss"], undeclared=disc["undecl"])
     for x in probs:
         print("  · %s" % x, file=sys.stderr)
     if probs:
@@ -487,15 +446,14 @@ def _main_selftest_mods():
 
 
 _KNOWN_FLAGS = frozenset({
-    "--red-need", "--runnable", "--all-runnable", "--plugins", "--fixture-renames",
-    "--verify-seal", "--force", "--bump-seq", "--run", "--affected", "--all",
-    "--selftest-modules", "--gates", "--selftest",
+    "--runnable", "--all-runnable", "--plugins", "--enforce", "--affected-plan",
+    "--run", "--affected", "--all", "--selftest-modules", "--gates", "--selftest",
 })
 
 
 def _unknown_flag(argv):
     for a in argv:
-        if a.startswith("-") and not a.startswith(_RESEAL_PREFIX) and a not in _KNOWN_FLAGS:
+        if a.startswith("-") and a not in _KNOWN_FLAGS:
             return a
     return None
 
@@ -504,9 +462,13 @@ def main(argv):
     bad = _unknown_flag(argv)
     if bad is not None:
         return fatal(M("registry.unknown_flag", flag=bad))
-    for rc in (_main_lists(argv), _main_seal(argv)):
-        if rc is not None:
-            return rc
+    rc = _main_lists(argv)
+    if rc is not None:
+        return rc
+    if "--enforce" in argv:
+        return enforced_by(_arg_after(argv, "--enforce") or "")
+    if "--affected-plan" in argv:
+        return _main_affected_plan()
     if "--run" in argv:
         return _main_run(argv)
     if "--selftest-modules" in argv:
@@ -515,6 +477,32 @@ def main(argv):
         return _main_gates()
     print(M("registry.usage"), file=sys.stderr)
     return 2
+
+
+def _enforced_by_off_ok():
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    saved = os.environ.get("REFLECT_COMMENTS")
+    os.environ["REFLECT_COMMENTS"] = "off"
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return enforced_by("check_explain.py") == 1
+    finally:
+        if saved is None:
+            os.environ.pop("REFLECT_COMMENTS", None)
+        else:
+            os.environ["REFLECT_COMMENTS"] = saved
+
+
+def _enforced_by_skipped_ok():
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    from unittest.mock import patch  # noqa: PLC0415
+    buf = io.StringIO()
+    skipped = {"ran": 0, "off": 0, "skipped": 1, "failed": 0, "fatal": 0, "error": 0,
+               "off_list": [], "skip_list": ["check_facts.py"], "fail_list": [], "fatal_list": [], "error_list": [], "fail_out": {}}
+    with patch.object(gate, "run_phase", return_value=skipped), contextlib.redirect_stdout(buf):
+        return enforced_by("check_facts.py") == 1 and "skipped_gate=" in buf.getvalue()
 
 
 def _cases():
@@ -532,10 +520,6 @@ def _cases():
          lambda: any(p.code == "registry.unknown_phase"
                      for p in problems([dict(fake_g[0], runs_at="bogus", name_dependent=False)], [],
                                        mods=["m.py"], mods_missing=[], knob_problems=[], undeclared=[]))),
-        ("★ registry.name_dependent_wrong",
-         lambda: any(p.code == "registry.name_dependent_wrong"
-                     for p in problems(fake_g, [], mods=["m.py"], mods_missing=[],
-                                       knob_problems=[], undeclared=[]))),
         ("★ registry.empty_roster",
          lambda: any(p.code == "registry.empty_roster"
                      for p in problems([], [], mods=["m.py"], mods_missing=[],
@@ -557,7 +541,17 @@ def _cases():
         ("★ registry.off_policy_rejects_core_and_undeclared", lambda: _off_policy_ok()),
         ("★ registry.bad_flags_and_missing_run_phase_fail",
          lambda: main(["--run"]) == 2 and main(["--runnable", "--badflag"]) == 2),
+        ("★ registry.enforced_by_missing_fails", lambda: _quiet_call(lambda: enforced_by("check_nope_xyz.py") == 1)),
+        ("★ registry.enforced_by_off_fails", lambda: _enforced_by_off_ok()),
+        ("★ registry.enforced_by_skipped_fails", lambda: _enforced_by_skipped_ok()),
     ]
+
+
+def _quiet_call(fn):
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    with contextlib.redirect_stdout(io.StringIO()):
+        return fn()
 
 
 def _off_policy_ok():
@@ -573,7 +567,7 @@ def _emit_bullets_ok():
     return "  \u00b7 p1" in joined and "  \u00b7 p5" in joined and "  \u00b7 p6" not in joined and "2" in joined
 
 
-MODULE = module_meta("Roster registry", "discovered rosters, phase runner, and seal CLI",
+MODULE = module_meta("Roster registry", "discovered rosters, phase runner, and rule enforcer",
                      selftest=True)
 
 if __name__ == "__main__":

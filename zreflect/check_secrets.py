@@ -25,11 +25,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
-import knobs  # noqa: E402
-from gate import finish, main_selftest_or, meta, repo  # noqa: E402
+from gate import main_selftest_or, meta, repo  # noqa: E402
 from i18n import M, Message  # noqa: E402
 
-DEFAULT_SPEC = knobs.REGISTRY["REFLECT_SECRETS"][1]
 SKIP_DIRS = {".git", ".mypy_cache", ".ruff_cache", "__pycache__"}
 RULES = (
     ("private-key", re.compile(
@@ -269,24 +267,35 @@ def scan(root, spec, tracked=None):
     return problems, stats
 
 
+def _check_secrets_shape(spec, _name):
+    shape = spec_problems(spec)
+    if not shape:
+        return None
+    for problem in shape:
+        print("  · " + str(problem), file=sys.stderr)
+    return 2
+
+
 def run(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    spec, _name, rc = gate.load_gate_spec(
+    stats: dict[str, int] = {}
+
+    def _judge(spec):
+        problems, st = scan(repo(), spec)
+        stats.update(st)
+        return problems, []
+
+    return gate.run_spec_gate(
         argv, "REFLECT_SECRETS",
         off_msg=lambda n: M("secrets.off", name=n),
         missing_msg=lambda n: M("secrets.spec_missing", name=n),
+        title=M("secrets.title"),
+        check_shape=_check_secrets_shape,
+        judge=_judge,
+        ok_msg=lambda spec: M(
+            "secrets.ok", scanned=stats["scanned"], binary=stats["binary"],
+            symlinks=stats["symlinks"], allowed=len(spec.get("allow") or [])),
     )
-    if rc is not None:
-        return rc
-    shape = spec_problems(spec)
-    if shape:
-        for problem in shape:
-            print("  · " + str(problem), file=sys.stderr)
-        return 2
-    problems, stats = scan(repo(), spec)
-    return finish(M("secrets.title"), problems, M(
-        "secrets.ok", scanned=stats["scanned"], binary=stats["binary"],
-        symlinks=stats["symlinks"], allowed=len(spec.get("allow") or [])))
 
 
 def _cases():

@@ -351,6 +351,110 @@ def _loaded_names(tree):
             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
 
 
+def _env_imports(tree):
+    env_names, getenv_names = set(), set()
+    for stmt in tree.body:
+        if isinstance(stmt, ast.ImportFrom) and stmt.module == "os":
+            for alias in stmt.names:
+                asname = alias.asname or alias.name
+                if alias.name == "environ":
+                    env_names.add(asname)
+                elif alias.name == "getenv":
+                    getenv_names.add(asname)
+    return env_names, getenv_names
+
+
+def _is_env_target(tgt, env_names):
+    return ((isinstance(tgt, ast.Attribute) and tgt.attr == "environ"
+             and isinstance(tgt.value, ast.Name) and tgt.value.id == "os")
+            or (isinstance(tgt, ast.Name) and tgt.id in env_names))
+
+
+def _environ_read_key(node, env_names=(), getenv_names=()):
+    """Return `REFLECT_*` key if AST node reads `os.environ` / `getenv` / `.pop()`."""
+    key_node, is_env = None, False
+    if isinstance(node, ast.Call):
+        fn = node.func
+        key_node = node.args[0] if node.args else None
+        if isinstance(fn, ast.Name) and fn.id in getenv_names:
+            is_env = True
+        elif isinstance(fn, ast.Attribute) and fn.attr == "getenv":
+            is_env = isinstance(fn.value, ast.Name) and fn.value.id == "os"
+        elif isinstance(fn, ast.Attribute) and fn.attr in ("get", "pop"):
+            is_env = _is_env_target(fn.value, env_names)
+    elif isinstance(node, ast.Subscript):
+        key_node = node.slice
+        is_env = _is_env_target(node.value, env_names)
+    if (is_env and isinstance(key_node, ast.Constant)
+            and isinstance(key_node.value, str) and key_node.value.startswith("REFLECT_")):
+        return key_node.value
+    return None
+
+
+def _cases_called_names(tree):
+    funcs = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
+    seeds = [n for n in funcs if n == "_cases" or n.startswith(("_cases_", "_case_", "test_"))]
+    seen = set(seeds)
+    stack = list(seeds)
+    while stack:
+        fn = funcs.get(stack.pop())
+        if fn is None:
+            continue
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Name) and node.id in funcs and node.id not in seen:
+                seen.add(node.id)
+                stack.append(node.id)
+    return seen
+
+
+def _is_test_node(stmt, called_in_cases=()):
+    """Exempt test/selftest functions referenced by `_cases` and `__main__` blocks."""
+    if isinstance(stmt, ast.FunctionDef):
+        return (stmt.name == "_cases"
+                or stmt.name.startswith(("_cases_", "_case_", "test_"))
+                or stmt.name in called_in_cases)
+    return (isinstance(stmt, ast.If) and isinstance(stmt.test, ast.Compare)
+            and isinstance(stmt.test.left, ast.Name) and stmt.test.left.id == "__name__")
+
+
+def _tree_environ_problems(rel, tree):
+    base = os.path.basename(rel)
+    if base in ("knobs", "knobs.py", "harness", "harness.py"):
+        return []
+    env_names, getenv_names = _env_imports(tree)
+    called_in_cases = _cases_called_names(tree)
+    out = []
+    for stmt in tree.body:
+        if _is_test_node(stmt, called_in_cases):
+            continue
+        for node in ast.walk(stmt):
+            key = _environ_read_key(node, env_names, getenv_names)
+            if key:
+                out.append(M("knobs.inline_default_literal", file=rel,
+                             lineno=getattr(node, "lineno", 0),
+                             literal="os.environ", knob=key))
+    return out
+
+
+def direct_environ_problems(sources):
+    """Report non-knobs production sources reading `REFLECT_*` directly via `os.environ`."""
+    out = []
+    for rel, text in sources:
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            continue
+        out += _tree_environ_problems(rel, tree)
+    return out
+
+
+def _direct_environ_problems(ix):
+    out = []
+    for mod, tree in sorted(ix["trees"].items()):
+        out += _tree_environ_problems(ix["rels"].get(mod, mod + ".py"), tree)
+    return out
+
+
 def _index(sources):
     """Build the index: ASTs / module-level assigns / names reassigned elsewhere / loaded names / call graph / reader sets.
 
@@ -360,7 +464,13 @@ def _index(sources):
     single module (or a single `(src_mod, name)` pair), never on the caller.
     """
     trees = {}
+    rels = {}
     for mod, src in sources.items():
+        if isinstance(src, tuple):
+            rel, src = src
+        else:
+            rel = mod + ".py"
+        rels[mod] = rel
         try:
             trees[mod] = ast.parse(src)
         except SyntaxError:
@@ -371,6 +481,7 @@ def _index(sources):
                if (m, n) in mutated}
     return {
         "trees": trees,
+        "rels": rels,
         "assigned": assigned,
         "mutable": mutable,
         "loaded": {mod: _loaded_names(tree) for mod, tree in trees.items()},
@@ -466,11 +577,12 @@ def problems(paths=None, sources=None):
             return [M("snapshot.empty_scan")]
         sources = {}
         for name, src in paths:
-            sources[name[:-3] if name.endswith(".py") else name] = src
+            mod = name[:-3] if name.endswith(".py") else name
+            sources[mod] = (name, src)
     if not sources:
         return [M("snapshot.empty_scan")]
     ix = _index(sources)
-    return _derived_copy_problems(ix) + _mutable_copy_problems(ix)
+    return _derived_copy_problems(ix) + _mutable_copy_problems(ix) + _direct_environ_problems(ix)
 
 
 def run(argv=None):
@@ -483,7 +595,12 @@ def run(argv=None):
     paths = gate.py_sources(root)
     if not paths:
         return fatal(M("snapshot.scan_empty_dir", root=root))
-    return finish(M("snapshot.title"), problems(paths),
+    probs = problems(paths)
+    if not configured:
+        local_dir = os.path.join(gate.tool_repo(), knobs.get("REFLECT_LOCAL_DIR"))
+        if os.path.isdir(local_dir):
+            probs += direct_environ_problems(gate.py_sources(local_dir))
+    return finish(M("snapshot.title"), probs,
                   M("snapshot.ok", files=len(paths)))
 
 
@@ -604,7 +721,14 @@ def _cases():
     strings made up nearly a third, interleaved with assertions).
     """
     return (_cases_value_copy(_fixtures()) + _cases_derived()
-            + [("\u2605 snapshot.empty_scan",
+            + [("\u2605 snapshot.direct_environ_bypass_caught",
+                lambda: [p.code for p in direct_environ_problems(
+                    [("zreflect/bad.py", 'import os\nX = os.environ.get("REFLECT_FACTS")\n')])]
+                == ["knobs.inline_default_literal"]
+                and [p.code for p in direct_environ_problems(
+                    [("zreflect/bad2.py", 'from os import environ, getenv\ndef sneaky_ok():\n    return environ.pop("REFLECT_FACTS", None) or getenv("REFLECT_DOC")\n')])]
+                == ["knobs.inline_default_literal", "knobs.inline_default_literal"]),
+               ("\u2605 snapshot.empty_scan",
                 lambda: problems(sources={}) != []),
                ("★ snapshot.default_root_is_cwd_free",
                 lambda: _default_root_case())])

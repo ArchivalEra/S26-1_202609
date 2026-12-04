@@ -14,15 +14,6 @@ import knobs  # noqa: E402
 
 BUILTIN_PACKS = "zreflect/lang"
 CJK_LO, CJK_HI = 0x4E00, 0x9FFF
-PROSE_MARKS = ("\u2605", "\u00b7", "\u2139", "\u26a0", "\ufe0f",
-               "\u2192", "\u2190", "\u2194", "\u2026", "\u00a7")
-PROSE_EXEMPT = (
-    "历史|退役|留档|曾经的|当年的|当时的|之前那份|此前|当时|收口前",
-    "|已翻案|更正|是错的|误读|推翻|曾写|已作废|不再成立",
-    'heading.startswith("## 附")',
-    "sha|hash|校验|指纹",
-    "for sep in (" + chr(0x3002),
-)
 _MAX_VALUE = 40
 
 LINE_BREAKS = ("\r\n", "\n", "\r", "\x0b", "\x0c",
@@ -133,17 +124,6 @@ def han(text):
     return any(CJK_LO <= ord(c) <= CJK_HI for c in (text or ""))
 
 
-def non_ascii_prose(text):
-    """Return `[(char, offset)]` for non-ASCII chars excluding protocol `PROSE_MARKS`."""
-    return [(c, i) for i, c in enumerate(text or "")
-            if ord(c) > 127 and c not in PROSE_MARKS]
-
-
-def prose_exempt(line):
-    """Return True if `line` contains a declared criterion-vocabulary exemption."""
-    return any(mark in line for mark in PROSE_EXEMPT)
-
-
 class MissingPack(Exception):
     """Raised when a requested language pack is missing, corrupt, or invalid."""
 
@@ -205,7 +185,7 @@ def pack_dir():
         return os.path.join(tool_root, BUILTIN_PACKS)
     if os.path.isabs(val):
         return val
-    return os.path.join(knobs._repo_root(), val)
+    return os.path.join(knobs.repo_root(), val)
 
 
 def _load_json_dict(filepath, code, **params):

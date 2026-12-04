@@ -28,7 +28,7 @@ More concrete damage (see `retractions.json` R-004 / R-005):
 installed should not go red over this gate -- so when ruff is absent the gate
 says so explicitly (`OFF:`), and the execution surface lists it as its own
 disposition instead of passing it off as a success. But **if installed, it must
-pass**: in CI, after `pip install 'ruff==0.17.3'`, this gate really runs.
+pass**: in CI, after `pip install 'ruff==0.17.6'`, this gate really runs.
 
 ## Honesty boundaries
 
@@ -49,21 +49,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
+import knobs  # noqa: E402
 from gate import fatal, finish, main_selftest_or, meta, off  # noqa: E402
 from i18n import M  # noqa: E402
 
-CONFIG = "ruff.toml"
-
 
 def suite_files():
-    """Paths of the **suite's own** `.py` files (those for which `declares_itself()`
-    is true), sorted.
-
-    The criterion for "suite code" is a **declaration** (`MODULE = ...` /
-    `GATE = ...`), not a directory name -- discovery-based, the same yardstick as
-    `registry.modules()` / `gates()`. Only `zreflect/` and `reflect-local/` under
-    `GATE_REPO` are walked.
-    """
+    """Sorted `.py` paths under `zreflect/` and `reflect-local/` collected by `gate.py_sources()`."""
     out = []
     for sub in ("zreflect", "reflect-local"):
         base = os.path.join(gate.GATE_REPO, sub)
@@ -74,15 +66,16 @@ def suite_files():
     return sorted(out)
 
 
-def ruff_argv():
+def ruff_argv(conf=None):
     """Ruff argv targeting `suite_files()` only (empty => caller goes `off`)."""
     import importlib.util  # noqa: PLC0415
+    cfg_arg = ["--config", conf or os.path.join(gate.GATE_REPO, knobs.get("REFLECT_LINT_CONFIG"))]
     targets = suite_files()
     if importlib.util.find_spec("ruff") is not None:
-        return [sys.executable, "-m", "ruff", "check", "--output-format=concise",
+        return [sys.executable, "-m", "ruff", "check", *cfg_arg, "--output-format=concise",
                 *targets]
     exe = shutil.which("ruff") or "ruff"
-    return [exe, "check", "--output-format=concise", *targets]
+    return [exe, "check", *cfg_arg, "--output-format=concise", *targets]
 
 
 def _has_located_finding(out):
@@ -125,10 +118,11 @@ def run(argv=None):
     dependency); config present, tool present, ruff errors out => **fatal**
     (a config incident must not stay silent).
     """
-    conf = os.path.join(gate.GATE_REPO, CONFIG)
+    cfg = knobs.get("REFLECT_LINT_CONFIG")
+    conf = os.path.join(gate.GATE_REPO, cfg)
     _ = argv
     if not os.path.isfile(conf):
-        return off(M("lint.off_config", path=CONFIG))
+        return off(M("lint.off_config", path=cfg))
     if shutil.which("ruff") is None:
         rc, _out = subprocess_ruff_probe()
         if rc != 0:
@@ -139,7 +133,7 @@ def run(argv=None):
         # recorded in `suite_files` (149 host findings on a real integration).
         return off(M("lint.off_no_targets"))
     try:
-        p = subprocess.run(ruff_argv(), cwd=gate.GATE_REPO,
+        p = subprocess.run(ruff_argv(conf), cwd=gate.GATE_REPO,
                            capture_output=True, text=True, timeout=300,
                            encoding="utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError) as e:
@@ -153,10 +147,10 @@ def run(argv=None):
         # the caller would go fix code when the actual problem was the criteria
         # file itself.
         detail = [ln for ln in out.splitlines() if ln.strip()]
-        return fatal(M("lint.config_broken", path=CONFIG,
+        return fatal(M("lint.config_broken", path=cfg,
                        detail=(detail[-1][:200] if detail else "")))
     probs = problems(out, p.returncode)
-    return finish(M("lint.title"), probs, M("lint.ok", config=CONFIG))
+    return finish(M("lint.title"), probs, M("lint.ok", config=cfg))
 
 
 def subprocess_ruff_probe():

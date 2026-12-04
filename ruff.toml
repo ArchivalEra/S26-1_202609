@@ -48,8 +48,8 @@
 # CI（.github/workflows/gates.yml）读同一份配置 —— 判据只有一处产地。
 
 line-length = 100
-# 目标版本与 CI 的 setup-python 一致。
-target-version = "py313"
+# 目标版本与 CI 的 setup-python 一致（支持 3.11+）。
+target-version = "py311"
 
 [lint]
 select = ["C901", "F", "E9", "B", "SIM", "RET",

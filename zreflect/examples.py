@@ -126,7 +126,7 @@ def coverage_problems(manifests, gates, modules=()):
             for name in sorted(expected - set(manifests))]
 
 
-def _copy_suite(suite_root, target):
+def _copy_suite(suite_root, target, *, minimal=False):
     """Seed the temp repo with the suite **and the repo-level files gates read**.
 
     `ruff.toml` is the static criterion. `HISTORY.md` is the prose carrier: a
@@ -134,7 +134,8 @@ def _copy_suite(suite_root, target):
     repo without one makes that gate red for a reason the example never asked
     about. Copying it keeps each example about its own subject.
     """
-    for name in ("zreflect", "reflect-local"):
+    dirs = ("zreflect",) if minimal else ("zreflect", "reflect-local")
+    for name in dirs:
         shutil.copytree(os.path.join(suite_root, name), os.path.join(target, name),
                         ignore=IGNORE)
     for name in ("ruff.toml", "HISTORY.md"):
@@ -263,7 +264,7 @@ def run_example(name, root=DEFAULT_ROOT):
         return [], True
     with tempfile.TemporaryDirectory(prefix="einfacht-example-") as target:
         try:
-            _copy_suite(suite_root, target)
+            _copy_suite(suite_root, target, minimal=bool(manifest.get("minimal_suite")))
             if manifest.get("init", True):
                 bootstrap = {"argv": ["{python}", "zreflect/facts.py", "--init"]}
                 output, problems = _run_step(bootstrap, target, manifest)

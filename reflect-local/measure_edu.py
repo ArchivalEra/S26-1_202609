@@ -64,11 +64,11 @@ LAB_TESTS_CMD = "echo 0"
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 SITEPAGES_CMD = (
-    ("sed -n '/^export const TARGET_FILES = \\[/,/^\\];/p' "+chr(31449)+chr(28857)+'/'+chr(39029)+chr(38754)+chr(28165)+chr(21333)+'.mjs | grep -c "^  \'"')
+    ("test -f "+chr(31449)+chr(28857)+'/'+chr(39029)+chr(38754)+chr(28165)+chr(21333)+".mjs && sed -n '/^export const TARGET_FILES = \\[/,/^\\];/p' "+chr(31449)+chr(28857)+'/'+chr(39029)+chr(38754)+chr(28165)+chr(21333)+'.mjs | grep -c "^  \'"')
 )
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 HOOKTESTS_CMD = (
-    "python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'"
+    "test -f .githooks/test-update-readme.py && python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'"
 )
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
@@ -86,7 +86,7 @@ HOOKTESTS_CMD = (
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 PLUGIN_TESTS_CMD = (
-    "" + "cd 站点 && node --test plugins/ 2>&1 | awk "
+    "" + "test -d 站点/plugins && cd 站点 && node --test plugins/ 2>&1 | awk "
     "'NF==3 && $3 ~ /^[0-9]+$/ && ($2==\"tests\"||$2==\"fail\"||$2==\"cancelled\") "
     "{v[$2]=$3} "
     "END {t=v[\"tests\"]; f=v[\"fail\"]+0; c=v[\"cancelled\"]+0; "
@@ -136,16 +136,16 @@ HOOKTESTS_WITNESS = (
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 TABLE = [
-    ("courses", ('ls -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/*/ | wc -l'), ((chr(35838)+chr(31243)+chr(24635)+chr(35272)+"/")), "course count"),
-    ("notes", ('find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(35838)+chr(22530)+chr(31508)+chr(35760)+"/*.md' ! -name 'index.md' | wc -l"),
+    ("courses", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && ls -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/*/ | wc -l'), ((chr(35838)+chr(31243)+chr(24635)+chr(35272)+"/")), "course count"),
+    ("notes", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(35838)+chr(22530)+chr(31508)+chr(35760)+"/*.md' ! -name 'index.md' | wc -l"),
      (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: classroom notes (index excluded)"),
-    ("homework", ('find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(20316)+chr(19994)+"/*.md' ! -name 'index.md' | wc -l"),
+    ("homework", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(20316)+chr(19994)+"/*.md' ! -name 'index.md' | wc -l"),
      (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: homework pages (index excluded)"),
-    ("textbook", ('find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(25945)+chr(26448)+chr(35299)+chr(26512)+"/*.md' ! -name 'index.md' | wc -l"),
+    ("textbook", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(25945)+chr(26448)+chr(35299)+chr(26512)+"/*.md' ! -name 'index.md' | wc -l"),
      (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: textbook analyses (index excluded)"),
     ("problems", PROBLEMS_CMD, (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/'),
      (chr(20064)+chr(39064)+chr(20876)+chr(39064)+chr(25968)+chr(65288)+chr(21512)+chr(24182)+chr(39064)+chr(21495)+chr(30340)+chr(26631)+chr(39064)+chr(25353)+chr(39064)+chr(21495)+chr(23637)+chr(24320)+chr(35745)+chr(25968)+chr(65289))),
-    ("figures", ('ls '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures/ | wc -l'),
+    ("figures", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures && ls '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures/ | wc -l'),
      (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures/'), "note: exercise-book figure count"),
     ("glossary_entries", GLOSSARY_CMD, (chr(31449)+chr(28857)+'/'+chr(31526)+chr(21495)+chr(21253)+'/'+chr(36890)+chr(29992)+'.md + '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/*/'+chr(25945)+chr(26448)+chr(35299)+chr(26512)+'/'+chr(31526)+chr(21495)+chr(20837)+chr(38376)+'.md'),
      (chr(20840)+chr(37096)+chr(31526)+chr(21495)+chr(21253)+chr(30340)+chr(35789)+chr(26465)+chr(21512)+chr(35745)+chr(65288)+chr(36890)+chr(29992)+' + '+chr(30005)+chr(26426)+chr(23398)+' / '+chr(30005)+chr(36335)+chr(21407)+chr(29702)+' / '+chr(24037)+chr(31243)+chr(25968)+chr(23398)+' / '+chr(30005)+chr(23376)+chr(25216)+chr(26415)+chr(65289))),
@@ -157,7 +157,7 @@ TABLE = [
     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    ("md_files", "git ls-files '*.md' | wc -l", "repo",
+    ("md_files", "test -d .git && git ls-files '*.md' | wc -l", "repo",
      (chr(21463)+chr(31649)+' Markdown '+chr(31687)+chr(25968))),
     ("hooktests", HOOKTESTS_CMD, ".githooks/test-update-readme.py", (chr(38057)+chr(23376)+chr(38598)+chr(25104)+chr(27979)+chr(35797)+chr(39033)+chr(25968)),
      # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md

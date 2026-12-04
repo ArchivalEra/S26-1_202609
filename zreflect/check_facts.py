@@ -7,6 +7,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doc  # noqa: E402
 import facts as ledger  # noqa: E402
 import gate  # noqa: E402
 import i18n  # noqa: E402
@@ -24,12 +25,6 @@ _SHAPE_PATTERNS = (
     r"\bHTTP\s+[1-5]\d{2}\b",
     r"https?://[^\s)]+",
 )
-
-
-def rendered_docs():
-    """Docs that are 100% machine-rendered (`STATE.md` and `PRINCIPLES.md` if active)."""
-    import doc  # noqa: PLC0415
-    return [doc.state_name()] + ([doc.PRINCIPLES] if doc.accepts_principles() else [])
 
 
 def _bare_min():
@@ -51,7 +46,7 @@ def _number_lines(doc_text):
 
 def _line_unaccounted(line, lineno, f, bm, known, strip_re, doc_name=_STATE_DOC):
     cleaned = strip_re.sub(" ", line)
-    cites = ledger.CITE_RE.findall(cleaned)
+    cites = doc.CITE_RE.findall(cleaned)
     cited_vals = {
         v for k in cites
         if k in f and isinstance((v := ledger.value_of(f[k])), int) and not isinstance(v, bool)
@@ -70,7 +65,7 @@ def _unaccounted_numbers(f, bm, nlines, doc_name=_STATE_DOC):
     strip_re = re.compile("|".join(_SHAPE_PATTERNS))
     out = []
     for lineno, line in nlines:
-        stripped = ledger.DATED_RECORD.sub(" ", line)
+        stripped = doc.DATED_RECORD.sub(" ", line)
         out.extend(_line_unaccounted(stripped, lineno, f, bm, known, strip_re, doc_name))
     return out
 
@@ -79,7 +74,7 @@ def _cite_problems(doc_or_nlines, f, doc_name=_STATE_DOC):
     nlines = _number_lines(doc_or_nlines) if isinstance(doc_or_nlines, str) else doc_or_nlines
     return [M("facts.missing_key_cite", file=doc_name, line=i, key=k)
             for i, line in nlines
-            for k in ledger.CITE_RE.findall(re.sub(r"`[^`]*`", "", line)) if k not in f]
+            for k in doc.CITE_RE.findall(re.sub(r"`[^`]*`", "", line)) if k not in f]
 
 
 def _copied_fact_problems(f, nlines, bm, doc_name=_STATE_DOC):
@@ -120,40 +115,24 @@ def problems(led, doc_text, bare_min=None, doc_name=_STATE_DOC):
         return [M("facts.empty_ledger")]
     if ledger.BLOCK_BEGIN not in doc_text or ledger.BLOCK_END not in doc_text:
         return [M("facts.no_block_markers", begin=ledger.BLOCK_BEGIN, end=ledger.BLOCK_END)]
-    out = []
-    if ledger.body_of(doc_text).strip() != ledger.body_of(ledger.render_block(led)).strip():
-        out.append(M("facts.block_mismatch"))
+    out = ledger.doc_block_problems(
+        doc_name, doc_text, [(ledger.BLOCK_BEGIN, ledger.BLOCK_END, ledger.render_block(led))])
     nlines = _number_lines(doc_text)
     out += _cite_problems(nlines, f, doc_name)
     return (out + _copied_fact_problems(f, nlines, bm, doc_name)
             + _unaccounted_numbers(f, bm, nlines, doc_name))
 
 
-def extra_block_problems(docs_by_name, homes):
-    """Compare non-`AUTO:FACTS` owned blocks (`AUTO:GATES`, `AUTO:RULES`) against `homes`."""
-    out = []
-    for name, blocks in homes:
-        doc_key = name if name in docs_by_name else next(
-            (k for k in docs_by_name if os.path.basename(k) == name), None)
-        if doc_key is None:
-            out.append(M("facts.doc_missing", path=name))
-            continue
-        rest = [(b, e, exp) for b, e, exp in blocks if b != ledger.BLOCK_BEGIN]
-        out += ledger.doc_block_problems(doc_key, docs_by_name[doc_key], rest)
-    return out
-
-
 def _docs_to_scan(argv):
     if argv:
         return [argv[0]]
-    import doc  # noqa: PLC0415
     names = knobs.docs_names()
     if doc.accepts_principles() and doc.PRINCIPLES not in names:
         names.append(doc.PRINCIPLES)
     return names
 
 
-def _scan_doc_item(doc_name, argv, f, single_doc):
+def _scan_doc_item(doc_name, argv, f, single_doc, homes=()):
     p = gate.repo_path(doc_name)
     if not os.path.exists(p):
         if single_doc and argv:
@@ -162,19 +141,18 @@ def _scan_doc_item(doc_name, argv, f, single_doc):
     text = open(p, encoding="utf-8").read()
     probs = []
     if ledger.BLOCK_BEGIN in text and ledger.BLOCK_END in text:
-        probs += problems(ledger_wrap(f), text, doc_name=doc_name)
+        probs += problems({"facts": f}, text, doc_name=doc_name)
     else:
         nlines = _number_lines(text)
         probs += _cite_problems(nlines, f, doc_name)
         probs += _copied_fact_problems(f, nlines, _bare_min(), doc_name)
         probs += _unaccounted_numbers(f, _bare_min(), nlines, doc_name)
-    if os.path.basename(doc_name) in rendered_docs():
+    if doc_name in ledger.doc_names() or os.path.basename(doc_name) in ledger.doc_names():
         probs += hand_written_problems(ledger.prose_of(text), doc_name)
+    for name, blocks in homes:
+        if name in (doc_name, os.path.basename(doc_name)):
+            probs += ledger.doc_block_problems(doc_name, text, [b for b in blocks if b[0] != ledger.BLOCK_BEGIN])
     return probs, text, None
-
-
-def ledger_wrap(f):
-    return {"facts": f}
 
 
 def run(argv):
@@ -187,10 +165,13 @@ def run(argv):
     if not os.path.exists(led_path):
         return fatal(M("facts.ledger_missing", name=facts_name))
     led = ledger.load_or_fatal(led_path)
+    homes, err = ledger.block_homes(led)
+    if err:
+        return fatal(err)
     f = ledger.facts_of(led)
     probs, loaded, scanned = [], {}, 0
     for doc_name in docs:
-        dprobs, text, err_rc = _scan_doc_item(doc_name, argv, f, len(docs) == 1)
+        dprobs, text, err_rc = _scan_doc_item(doc_name, argv, f, len(docs) == 1, homes)
         if err_rc is not None:
             return err_rc
         if text is None:
@@ -199,11 +180,9 @@ def run(argv):
         scanned += 1
         loaded[doc_name] = text
         probs += dprobs
-    homes, err = ledger.block_homes(led)
-    if err:
-        return fatal(err)
     import trust  # noqa: PLC0415
-    probs += extra_block_problems(loaded, homes)
+    seen_names = set(loaded) | {os.path.basename(k) for k in loaded}
+    probs += [M("facts.doc_missing", path=name) for name, _ in homes if name not in seen_names]
     probs += trust.check_principles_repo(repo())
     probs += trust.check_knobs_anchor(repo())
     return finish(M("facts.title"), probs, M("facts.ok", count=len(f), docs=scanned))
@@ -255,10 +234,10 @@ def _cases():
          lambda: [p.code for p in problems(fifty, "is 50\n" + ledger.render_block(fifty), bare_min=10)]
          == ["facts.copied_value"]),
         ("★ facts.stale_gates_and_rules_block",
-         lambda: [p.code for p in extra_block_problems(
-             {_STATE_DOC: "<!-- AUTO:GATES -->\nstale\n<!-- /AUTO:GATES -->"},
-             [(_STATE_DOC, [("<!-- AUTO:GATES -->", "<!-- /AUTO:GATES -->",
-                            "<!-- AUTO:GATES -->\nfresh\n<!-- /AUTO:GATES -->")])])]
+         lambda: [p.code for p in ledger.doc_block_problems(
+             _STATE_DOC, "<!-- AUTO:GATES -->\nstale\n<!-- /AUTO:GATES -->",
+             [("<!-- AUTO:GATES -->", "<!-- /AUTO:GATES -->",
+               "<!-- AUTO:GATES -->\nfresh\n<!-- /AUTO:GATES -->")])]
          == ["facts.block_stale"]),
         ("facts.pack_entry_wired",
          lambda: not i18n.a_pack_lang()

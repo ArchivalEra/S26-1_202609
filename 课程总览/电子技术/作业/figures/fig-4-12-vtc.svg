@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 280" role="img" aria-label="图 4.12 滞回电压传输特性曲线：非对称反相滞回比较器，下门限 U_T- = -6 V，上门限 U_T+ = 0 V，饱和输出电平 +12.7 V 与 -12.7 V" class="fig-svg">
+  <defs>
+    <marker id="axis-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="currentColor"/>
+    </marker>
+    <marker id="loop-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <!-- 坐标轴：原点在 (270, 140)，u_I 每 1V = 22px，u_O 上下饱和在 y=52 (+12.7V) 和 y=228 (-12.7V) -->
+  <!-- -6V 在 x = 270 - 6*22 = 138 -->
+  <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- u_I 横轴 -->
+    <line x1="40" y1="140" x2="418" y2="140" marker-end="url(#axis-arrow)"/>
+    <!-- u_O 纵轴 -->
+    <line x1="270" y1="256" x2="270" y2="24" marker-end="url(#axis-arrow)"/>
+    <!-- 刻度线 -->
+    <line x1="138" y1="136" x2="138" y2="144"/>
+    <line x1="266" y1="52" x2="274" y2="52"/>
+    <line x1="266" y1="228" x2="274" y2="228"/>
+  </g>
+
+  <!-- 传输特性曲线（蓝色加粗） -->
+  <g fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 上饱和段 u_O = +12.7V (u_I <= 0) -->
+    <line x1="60" y1="52" x2="180" y2="52" marker-end="url(#loop-arrow)"/>
+    <line x1="180" y1="52" x2="270" y2="52"/>
+    <!-- u_I = 0 向下跳变 -->
+    <line x1="270" y1="52" x2="270" y2="148" marker-end="url(#loop-arrow)"/>
+    <line x1="270" y1="148" x2="270" y2="228"/>
+    <!-- 下饱和段 u_O = -12.7V (u_I >= -6V) -->
+    <line x1="395" y1="228" x2="330" y2="228" marker-end="url(#loop-arrow)"/>
+    <line x1="330" y1="228" x2="210" y2="228" marker-end="url(#loop-arrow)"/>
+    <line x1="210" y1="228" x2="138" y2="228"/>
+    <!-- u_I = -6V 向上跳变 -->
+    <line x1="138" y1="228" x2="138" y2="132" marker-end="url(#loop-arrow)"/>
+    <line x1="138" y1="132" x2="138" y2="52"/>
+  </g>
+
+  <!-- 转折点空/实心标记与虚线 -->
+  <g fill="#2563eb" stroke="none">
+    <circle cx="138" cy="52" r="3"/>
+    <circle cx="270" cy="52" r="3"/>
+    <circle cx="138" cy="228" r="3"/>
+    <circle cx="270" cy="228" r="3"/>
+  </g>
+
+  <!-- 标注文字 -->
+  <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="13">
+    <text x="424" y="145" font-style="italic">u<tspan font-size="10" dy="3">I</tspan><tspan dy="-3"> / V</tspan></text>
+    <text x="278" y="28" font-style="italic">u<tspan font-size="10" dy="3">O</tspan><tspan dy="-3"> / V</tspan></text>
+    <text x="282" y="156">O</text>
+    <text x="138" y="158" text-anchor="middle">−6</text>
+    <text x="280" y="48">+12.7</text>
+    <text x="280" y="242">−12.7</text>
+    <text x="138" y="264" text-anchor="middle" font-size="12">U<tspan font-size="9" dy="2">T−</tspan><tspan dy="-2"> = −6 V</tspan></text>
+    <text x="270" y="264" text-anchor="middle" font-size="12">U<tspan font-size="9" dy="2">T+</tspan><tspan dy="-2"> = 0 V</tspan></text>
+    <text x="204" y="38" text-anchor="middle" font-size="12" fill="#2563eb">ΔU<tspan font-size="9" dy="2">T</tspan><tspan dy="-2"> = 6 V</tspan></text>
+  </g>
+</svg>

@@ -2,11 +2,9 @@
 """Gate platform: rc contract, zero-trust guards, spec helpers, verbatim command runner, phase executor."""
 from __future__ import annotations
 
-import ast
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -21,13 +19,6 @@ import knobs  # noqa: E402
 
 GATE_REPO = os.environ.get("GATE_REPO") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-EXEC_PREFIXES = (
-    "python3", "python", "sh", "bash", "node", "deno", "ruby", "perl",
-    "echo", "printf", "cat", "grep", "test", "true", "false", "env", "make", "git",
-    "npm", "pnpm", "yarn", "cargo", "go", "gcc", "cc", "cmake", "docker",
-)
-_OUTCOME_SEP = re.compile(r"\s+(?:——|—|----|--)\s+")
-_PROSE_CHARS = re.compile(r"[\u4e00-\u9fff（）【】；：，。]")
 _QUOTED = re.compile(r'"([^"]*)"|(\S+)')
 _QUOTED_SPAN = re.compile(r"('[^']*'|\"(?:\\.|[^\"\\])*\")")
 _PY_CMD = re.compile(r"(?:^|(?<=[\s;&]))python3?(?=\s)")
@@ -99,51 +90,6 @@ def fatal_exit(msg):
     """Abort with `FATAL:` SystemExit(2)."""
     print(i18n.emit("fatal", msg), file=sys.stderr)
     raise SystemExit(2)
-
-
-def declares_itself(path):
-    """Check whether `path` declares top-level `GATE =` or `MODULE =`."""
-    try:
-        tree = ast.parse(open(path, encoding="utf-8", errors="replace").read())
-    except (OSError, SyntaxError, UnicodeError):
-        return False
-    for stmt in tree.body:
-        if isinstance(stmt, ast.Assign):
-            names = {t.id for t in stmt.targets if isinstance(t, ast.Name)}
-            if names & {"GATE", "MODULE"}:
-                return True
-    return False
-
-
-def suite_sources(sub="zreflect"):
-    """Collect `[(relpath, src)]` for undeclared/unskipped `.py` files in `zreflect/`."""
-    d = zdir()
-    out: list[tuple[str, str]] = []
-    if not os.path.isdir(d):
-        return out
-    for n in sorted(os.listdir(d)):
-        if n.endswith(".py") and n != "__init__.py" and not n.startswith("measure_"):
-            p = os.path.join(d, n)
-            if os.path.isfile(p) and declares_itself(p):
-                out.append((sub + "/" + n, open(p, encoding="utf-8", errors="replace").read()))
-    return out
-
-
-def scanned_sources(d, configured=False):
-    """Collect `[(relpath, src)]` from `d` (filtered by declaration only when unconfigured)."""
-    out: list[tuple[str, str]] = []
-    if not os.path.isdir(d):
-        return out
-    for dirpath, dirnames, filenames in os.walk(d):
-        dirnames[:] = sorted(x for x in dirnames if x not in ("__pycache__", ".git"))
-        for n in sorted(filenames):
-            if not n.endswith(".py") or n == "__init__.py":
-                continue
-            p = os.path.join(dirpath, n)
-            if configured or declares_itself(p):
-                rel = os.path.relpath(p, d).replace(os.sep, "/")
-                out.append((rel, open(p, encoding="utf-8", errors="replace").read()))
-    return out
 
 
 def py_sources(base):
@@ -223,13 +169,17 @@ def load_gate_spec(argv, knob_name, *, off_msg, missing_msg, broken_msg=None):
 
 
 def run_spec_gate(argv, knob_name, *, off_msg, missing_msg, broken_msg=None,
-                  title, judge, ok_msg):
-    """Run a standard spec gate end-to-end (load -> judge -> emit skips -> finish)."""
-    spec, _name, rc = load_gate_spec(
+                  title, judge, ok_msg, check_shape=None):
+    """Run a standard spec gate end-to-end (load -> shape -> judge -> emit skips -> finish)."""
+    spec, spec_name, rc = load_gate_spec(
         argv, knob_name, off_msg=off_msg, missing_msg=missing_msg, broken_msg=broken_msg,
     )
     if rc is not None:
         return rc
+    if check_shape is not None:
+        shape_rc = check_shape(spec, spec_name)
+        if shape_rc is not None:
+            return shape_rc
     problems, skips = judge(spec)
     all_problems = list(problems) + list(skips)
     return finish(title, all_problems, ok_msg(spec))
@@ -248,83 +198,6 @@ def finish(name, problems, ok):
         return 1
     print(ok)
     return 0
-
-
-def _bad_exec_shell_or_prose(s, first, parts):
-    if "\n" in s or "\r" in s or "$(" in s or "`" in s or "||" in s:
-        return True
-    if first.startswith("/") and not (os.path.exists(first) or shutil.which(first)):
-        return True
-    if first in ("echo", "make", "grep") and len(parts) > 1:
-        rest = parts[1].strip()
-        if re.fullmatch(r"[A-Za-z]+(?:\s+[A-Za-z]+)+", rest):
-            return True
-    stripped = re.sub(r"'[^']*'", "", re.sub(r'"[^"]*"', "", s))
-    if _PROSE_CHARS.search(stripped) or ";" in stripped:
-        return True
-    return bool(re.search(r"(?<![&>])&(?![&>])", stripped))
-
-
-def starts_with_interpreter(value, field_name="cmd"):
-    """Verify `value` starts with a command token and has no trailing prose or shell escapes."""
-    s = str(value or "").strip()
-    if field_name == "Settling":
-        s = _OUTCOME_SEP.split(s, 1)[0].strip()
-    if s.startswith("`") and s.endswith("`") and len(s) >= 2:
-        s = s[1:-1].strip()
-    if not s:
-        return False
-    parts = s.split(None, 1)
-    first = parts[0].strip("`\"'")
-    if not (first in EXEC_PREFIXES or first.startswith("/")):
-        return False
-    if first == "test" and (len(parts) < 2 or not parts[1].lstrip().startswith(("-", "!", "("))):
-        return False
-    if _bad_exec_shell_or_prose(s, first, parts):
-        return False
-    try:
-        return bool(shlex.split(s))
-    except ValueError:
-        return False
-
-
-def prose_in_exec_problems(where, field_name, value):
-    """Report when a non-empty execution field contains prose instead of a runnable command."""
-    if not str(value or "").strip() or starts_with_interpreter(value, field_name):
-        return []
-    return [i18n.M("criteria.exec_position_is_prose",
-                   where=where, field=field_name, value=str(value)[:60])]
-
-
-EXEC_POSITIONS = {
-    "world.json": ("stamps", "cmd"),
-    "pins.json": ("pins", ("version_read", "stamp_read")),
-}
-
-
-def _entry_pairs(raw):
-    if isinstance(raw, list):
-        return [(str(i), e) for i, e in enumerate(raw)]
-    if isinstance(raw, dict):
-        return list(raw.items())
-    return []
-
-
-def exec_position_problems(spec, name):
-    """Validate declared command fields in `world.json` or `pins.json`."""
-    entry_key, fields = EXEC_POSITIONS.get(name, (None, ()))
-    if entry_key is None or not isinstance(spec, dict):
-        return []
-    fields = (fields,) if isinstance(fields, str) else fields
-    pairs = _entry_pairs(spec.get(entry_key) or {})
-    out = []
-    for key, entry in pairs:
-        if not isinstance(entry, dict):
-            continue
-        for field_name in fields:
-            out += prose_in_exec_problems(
-                "%s/%s" % (name, entry.get("name") or key), field_name, entry.get(field_name))
-    return out
 
 
 def timeout_with_status():
@@ -465,58 +338,95 @@ def trusted_replay_depth():
 
 
 _INPROC_CACHE: dict[str, tuple[int | None, str]] | None = None
+_INPROC_DATA: dict[str, Any] | None = None
 _INPROC_DEPTH = 0
 _INPROC_LOCK = threading.RLock()
 _CACHE_MUTEX = threading.Lock()
+_MEMO_LOCK = threading.RLock()
 _INFLIGHT: dict[str, threading.Event] = {}
 _RO_REGISTRY_ARGS = (["--run", "commit"], ["--run", "commit", "--all"],
-                     ["--verify-seal"], ["--gates"], ["--all-runnable"])
+                     ["--gates"], ["--all-runnable"], ["--affected-plan"])
 _SHELL_META = frozenset("&|;><$`\n")
-_ENFORCED_RE = re.compile(
-    r"^python3 -c \"import sys;sys\.path\.insert\(0,'zreflect'\);import doc;sys\.exit\(doc\.enforced_by\('([a-z0-9_]+\.py)'\)\)\"$",
-)
+_HEAVY_TOKENS = ("--selftest", "harness.py", "examples.py", "-m mypy")
+_GATE_DECL_RE = re.compile(r"^GATE\s*=\s*(?:gate\.)?meta\(", re.M)
 
 
 def with_run_cache(fn):
     """Run `fn()` with a pure in-process single-invocation command cache (never trusts external env)."""
-    global _INPROC_CACHE
+    global _INPROC_CACHE, _INPROC_DATA
     if _INPROC_CACHE is not None:
         return fn()
     _INPROC_CACHE = {}
+    _INPROC_DATA = {}
     try:
         return fn()
     finally:
         _INPROC_CACHE = None
+        _INPROC_DATA = None
+
+
+def inproc_memo(key, fn):
+    """Memoize zero-arg `fn()` in `_INPROC_DATA` when active under `with_run_cache`."""
+    with _MEMO_LOCK:
+        if _INPROC_DATA is None:
+            return fn()
+        if key not in _INPROC_DATA:
+            _INPROC_DATA[key] = fn()
+        return _INPROC_DATA[key]
+
+
+def _sealed_files(root, zdir_p=None):
+    zd = zdir_p or zdir()
+    rt = os.path.realpath(root or tool_repo())
+    seal_p = os.path.join(zd, "SEAL.json")
+
+    def _load():
+        try:
+            with open(seal_p, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return ()
+        files = data.get("files") if isinstance(data, dict) else None
+        if not isinstance(files, dict):
+            return ()
+        return frozenset(os.path.realpath(os.path.join(rt, rel)) for rel in files)
+
+    return inproc_memo(f"sealed_files|{rt}|{os.path.realpath(seal_p)}", _load)
+
+
+def is_gate_file(path):
+    """True iff `.py` file declares `GATE = meta(...)`."""
+    if not os.path.isfile(path) or not path.endswith(".py"):
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return bool(_GATE_DECL_RE.search(fh.read()))
+    except OSError:
+        return False
 
 
 def _is_ro_suite_call(rel, extra):
-    import trust  # noqa: PLC0415
     full = os.path.join(GATE_REPO, rel)
-    if not trust.is_sealed_target(full, root=GATE_REPO, zdir=zdir()):
+    if os.path.realpath(full) not in _sealed_files(GATE_REPO, zdir()):
         return False
     base = os.path.basename(rel)
     if extra == ["--selftest"]:
         return base not in ("harness.py", "examples.py", "facts.py")
     if not extra:
-        return base.startswith("check_")
+        return is_gate_file(full)
     if base == "facts.py":
         return extra[:1] in (["--check"], ["--count"])
-    return base == "registry.py" and extra in _RO_REGISTRY_ARGS
-
-
-def _inproc_enforced_target(cmd):
-    m = _ENFORCED_RE.match(cmd.strip())
-    if not m or not _is_ro_suite_call("zreflect/doc.py", ["--selftest"]):
-        return None
-    return ("@enforced", [m.group(1)])
+    if base == "trust.py":
+        return extra == ["--verify-seal"]
+    return base == "registry.py" and (
+        extra in _RO_REGISTRY_ARGS or (len(extra) == 2 and extra[0] == "--enforce")
+    )
 
 
 def _inproc_suite_argv(cmd):
     if (threading.current_thread() is not threading.main_thread()
             or os.path.abspath(GATE_REPO) != os.path.abspath(tool_repo())):
         return None
-    if cmd.lstrip().startswith("python3 -c "):
-        return _inproc_enforced_target(cmd)
     if set(cmd) & _SHELL_META:
         return None
     parts = cmd.strip().split()
@@ -536,9 +446,6 @@ def _exit_code_value(code):
 
 
 def _exec_inproc_target(script_path, extra_args):
-    if script_path == "@enforced":
-        import doc  # noqa: PLC0415
-        return doc.enforced_by(extra_args[0])
     import runpy  # noqa: PLC0415
     old_argv = sys.argv
     sys.argv = [script_path, *extra_args]
@@ -555,21 +462,21 @@ def _run_inproc_script(script_path, extra_args, bump_depth=True):
     import contextlib  # noqa: PLC0415
     import io  # noqa: PLC0415
     global _INPROC_DEPTH
-    prev_depth = _INPROC_DEPTH
-    if bump_depth:
-        _INPROC_DEPTH = prev_depth + 1
-    try:
-        with _INPROC_LOCK:
+    with _INPROC_LOCK:
+        prev_depth = _INPROC_DEPTH
+        if bump_depth:
+            _INPROC_DEPTH = prev_depth + 1
+        try:
             buf = io.StringIO()
-            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            with i18n.bind(i18n._DEFAULT[0]), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
                 rc = _exec_inproc_target(script_path, extra_args)
             return rc, buf.getvalue()
-    finally:
-        _INPROC_DEPTH = prev_depth
+        finally:
+            _INPROC_DEPTH = prev_depth
 
 
 def _cache_key(cmd):
-    depth_sensitive = any(s in cmd for s in ("check_questions", "check_retractions", "registry.py"))
+    depth_sensitive = any(s in cmd for s in ("check_questions", "registry.py"))
     d = trusted_replay_depth() if depth_sensitive else 0
     r_env = tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("REFLECT_")))
     return "%s|%s|%r|%s" % (os.path.abspath(GATE_REPO), d, r_env, cmd)
@@ -601,8 +508,11 @@ def run_cmd_cached(cmd, timeout=None, bump_depth=True):
         return hit
     try:
         target = _inproc_suite_argv(cmd) if timeout is None else None
+        eff_t = timeout
+        if target is None and timeout is None and any(tok in cmd for tok in _HEAVY_TOKENS):
+            eff_t = max(default_timeout(), 30.0)
         res = (_run_inproc_script(target[0], target[1], bump_depth=bump_depth)
-               if target else run_cmd(cmd, timeout=timeout))
+               if target else run_cmd(cmd, timeout=eff_t))
         with _CACHE_MUTEX:
             if _INPROC_CACHE is not None:
                 _INPROC_CACHE[key] = res
@@ -611,6 +521,27 @@ def run_cmd_cached(cmd, timeout=None, bump_depth=True):
         with _CACHE_MUTEX:
             _INFLIGHT.pop(key, None)
         ev.set()
+
+
+def prewarm_cmds(cmds, max_workers=4):
+    """Concurrently prewarm independent external commands into `run_cmd_cached`."""
+    if _INPROC_CACHE is None:
+        return
+    import concurrent.futures  # noqa: PLC0415
+    pending, seen = [], set()
+    for raw_cmd in cmds:
+        cmd = str(raw_cmd or "").strip()
+        if not cmd or cmd in seen or _inproc_suite_argv(cmd) is not None:
+            continue
+        seen.add(cmd)
+        if _cache_key(cmd) not in _INPROC_CACHE:
+            pending.append(cmd)
+    if len(pending) <= 1:
+        return
+    workers = min(max_workers, os.cpu_count() or 4, len(pending))
+    t_out = max(default_timeout(), 30.0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(lambda c: run_cmd_cached(c, timeout=t_out), pending))
 
 
 def meta(name, desc, knobs=(), name_dependent=False, runs_at="commit", off_reason=None, scopes=()):
@@ -662,14 +593,9 @@ def _run_selftest_case(label, fn):
 
 
 def selftest(name, cases):
-    """Execute `(label, callable)` cases (with `SEAL.json` check) and print summary."""
+    """Execute `(label, callable)` cases and print summary."""
     if not cases:
         fatal_exit(i18n.M("gate.selftest_empty_cases", name=name))
-    import trust  # noqa: PLC0415
-    if trust.seal_exists() or os.path.isfile(os.path.join(zdir(), "trust.py")):
-        probs = trust.verify_problems()
-        if probs:
-            fatal_exit(probs[0])
     bad = sum(_run_selftest_case(label, fn) for label, fn in cases)
     print(i18n.emit_summary(len(cases) - bad, bad))
     return 1 if bad else 0
@@ -693,7 +619,6 @@ def activate_or_fatal(lang=None):
     except Exception as e:                               # noqa: BLE001
         print(i18n.emit("fatal", i18n.M("gate.pack_assembly_failed", error=e)), file=sys.stderr)
         return 2
-    import knobs  # noqa: PLC0415
     cfg_probs = knobs.config_problems()
     if cfg_probs:
         for p in cfg_probs:
@@ -714,13 +639,12 @@ def main_selftest_or(args, name, cases, run):
 
 def default_runner(f, repo_root=None):
     """Execute gate file `f` in `repo_root or GATE_REPO`; return `(rc, merged_output)`."""
-    import trust  # noqa: PLC0415
     root = repo_root or GATE_REPO
     full = f if os.path.isabs(f) else os.path.join(root, f)
     if (_INPROC_CACHE is not None
             and os.path.abspath(root) == os.path.abspath(tool_repo())
             and os.path.realpath(full).startswith(os.path.realpath(zdir()) + os.sep)
-            and trust.is_sealed_target(full, root=root, zdir=zdir())):
+            and os.path.realpath(full) in _sealed_files(root, zdir())):
         return run_cmd_cached("python3 zreflect/" + os.path.basename(full), bump_depth=False)
     p = subprocess.run([sys.executable, f], capture_output=True, text=True,
                        cwd=root, encoding="utf-8", errors="replace")
@@ -775,39 +699,12 @@ def run_phase(phase, gates, runner=None, repo_root=None):
     return res
 
 
-def _restore_cache_env(old_c, old_t):
-    if old_c is None:
-        os.environ.pop("EINFACHT_RUN_CACHE", None)
-    else:
-        os.environ["EINFACHT_RUN_CACHE"] = old_c
-    if old_t is None:
-        os.environ.pop("EINFACHT_RUN_CACHE_KEY", None)
-    else:
-        os.environ["EINFACHT_RUN_CACHE_KEY"] = old_t
-    os.environ.pop("EINFACHT_RC_FD", None)
-
-
-def _case_forged_cache_and_depth():
-    import hashlib  # noqa: PLC0415
-    import json  # noqa: PLC0415
+def _case_detached_replay_depth():
     import tempfile  # noqa: PLC0415
     import time as _time  # noqa: PLC0415
+    if _is_suite_argv(["zreflect/fake", "-c", "pass"]) or _is_suite_argv(["python3", "-c", "# zreflect/"]):
+        return False
     with tempfile.TemporaryDirectory() as tmp:
-        raw_key = "%s|0|echo real_ok" % os.path.abspath(GATE_REPO)
-        k = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
-        with open(os.path.join(tmp, k + ".json"), "w", encoding="utf-8") as fh:
-            json.dump({"rc": 0, "out": "FORGED"}, fh)
-        old_c, old_t = os.environ.get("EINFACHT_RUN_CACHE"), os.environ.get("EINFACHT_RUN_CACHE_KEY")
-        os.environ["EINFACHT_RUN_CACHE"], os.environ["EINFACHT_RUN_CACHE_KEY"] = tmp, "0" * 64
-        try:
-            if with_run_cache(lambda: run_cmd_cached("echo real_ok")) != (0, "real_ok\n"):
-                return False
-            if run_cmd_cached("echo real_ok") != (0, "real_ok\n"):
-                return False
-        finally:
-            _restore_cache_env(old_c, old_t)
-        if _is_suite_argv(["zreflect/fake", "-c", "pass"]) or _is_suite_argv(["python3", "-c", "# zreflect/"]):
-            return False
         out_f = os.path.join(tmp, "depth.txt")
         tmp_f = os.path.join(tmp, "depth.tmp")
         child = (
@@ -849,7 +746,14 @@ def _case_inproc_selftest_and_hmac():
     def _inner():
         a = run_cmd_cached("echo inproc_once")
         b = run_cmd_cached("echo inproc_once")
-        return a == (0, "inproc_once\n") and a == b
+        n = 0
+
+        def _bump():
+            nonlocal n
+            n += 1
+            return n
+
+        return a == (0, "inproc_once\n") and a == b and inproc_memo("k", _bump) == 1 and inproc_memo("k", _bump) == 1
 
     return with_run_cache(_inner)
 
@@ -884,27 +788,18 @@ def _cases():
          lambda: (lambda ph: ph["skipped"] == 1 and ph["ran"] == 0 and ph["skip_list"] == ["s.py"])(
              run_phase("commit", ["s.py"],
                        runner=lambda _f: (0, "ok line\nSKIP: hidden on stderr\n")))),
-        ("★ gate.prose_in_exec_rejected",
-         lambda: [p.code for p in prose_in_exec_problems("w", "cmd", "not a command")]
-         == ["criteria.exec_position_is_prose"]),
-        ("gate.valid_exec_accepted",
-         lambda: exec_position_problems({"pins": [{"name": "a", "version_read": "python3 -V"}]},
-                                        "pins.json") == []),
         ("gate.runner_echo_and_pipefail",
          lambda: run_cmd("echo hello") == (0, "hello\n") and run_cmd("false | cat")[0] != 0),
         ("★ gate.runner_timeout_is_none", lambda: run_cmd("sleep 2", timeout=0.2)[0] is None),
         ("gate.quote_formats", lambda: quote("ok") == "'ok'" and quote("a" * 80).endswith("...'")),
         ("gate.windows_argv_splits",
          lambda: _windows_argv('"C:\\Py\\python.exe" a\\b') == ["C:\\Py\\python.exe", "a\\b"]),
-        ("★ gate.prose_test_if_rejected",
-         lambda: not starts_with_interpreter("test if this works")
-         and not starts_with_interpreter("python3 a.py || true")
-         and not starts_with_interpreter("echo this is prose")
-         and not starts_with_interpreter("/fake/path prose")
-         and not starts_with_interpreter("false\ntrue")),
-        ("gate.spec_equals_syntax",
-         lambda: resolve_spec(["--spec=foo.json"], "", "d.json") == ("foo.json", True)),
-        ("★ gate.forged_run_cache_and_depth_ignored", _case_forged_cache_and_depth),
+        ("gate.resolve_spec_precedence",
+         lambda: resolve_spec(["--spec", "x.json"], "K.json", "d.json") == ("x.json", True)
+         and resolve_spec(["--spec=foo.json"], "K.json", "d.json") == ("foo.json", True)
+         and resolve_spec([], "K.json", "d.json") == ("K.json", True)
+         and resolve_spec([], "  ", "d.json") == ("d.json", False)),
+        ("★ gate.detached_replay_depth_reset", _case_detached_replay_depth),
         ("★ gate.inproc_selftest_and_hmac_cache", _case_inproc_selftest_and_hmac),
         ("★ gate.python_of_preserves_quoted_strings", _case_python_of_quoted),
     ]
