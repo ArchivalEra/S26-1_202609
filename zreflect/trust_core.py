@@ -567,14 +567,8 @@ def _local_map(anc):
     return None
 
 
-def _suite_principles_synced(c_pr, suite_principles_md_sha):
-    if suite_principles_md_sha and c_pr.get("principles_md_sha256") == suite_principles_md_sha:
-        return True
-    return bool(c_pr.get("no_principles") and not c_pr.get("principles_md_sha256"))
-
-
 def _eval_principles_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revoked, verify_sig_fn,
-                            pq_pub=None, suite_principles_md_sha=None):
+                            pq_pub=None):
     h_pr = head_anc.get("principles") or {}
     c_pr = cur_anc.get("principles") or {}
     if not h_pr:
@@ -585,7 +579,7 @@ def _eval_principles_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revok
             receipt, repo_name=repo_name, action="principles.disable", target="REFLECT_NO_PRINCIPLES",
             prev_sha256="false", target_sha256="true", pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked,
             verify_sig_fn=verify_sig_fn)
-    if _suite_principles_synced(c_pr, suite_principles_md_sha):
+    if c_pr.get("no_principles") and not c_pr.get("principles_md_sha256"):
         return probs
     if c_pr.get("principles_md_sha256") != h_pr.get("principles_md_sha256"):
         probs += verify_receipt(
@@ -755,7 +749,7 @@ def eval_key_rotation(head_anchors, cur_anchors, *, receipt, repo_name, pub, pq_
 
 
 def eval_anchors_integrity(head_anchors, cur_anchors, *, receipt, repo_name, verify_sig_fn=None,
-                           suite_principles_md_sha=None, disk_questions=None):
+                           disk_questions=None):
     """Verify `ANCHORS.json` was not weakened relative to `HEAD:ANCHORS.json`."""
     if head_anchors is None:
         return []
@@ -787,8 +781,7 @@ def eval_anchors_integrity(head_anchors, cur_anchors, *, receipt, repo_name, ver
         out += eval_local_scripts(hl, cl or {}, lock_core=True, receipt=receipt, repo_name=repo_name,
                                   pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     out += _eval_principles_anchor(head_anchors, cur_anchors, receipt=receipt, repo_name=repo_name,
-                                   pub=pub, pq_pub=pq_pub, revoked=revoked, verify_sig_fn=verify_sig_fn,
-                                   suite_principles_md_sha=suite_principles_md_sha)
+                                   pub=pub, pq_pub=pq_pub, revoked=revoked, verify_sig_fn=verify_sig_fn)
     if "policy_files" in head_anchors or "policy_files" in cur_anchors:
         out += eval_policy_files(head_anchors.get("policy_files"), cur_anchors.get("policy_files"),
                                  receipt=receipt, repo_name=repo_name, pub_b64=pub, pq_pub=pq_pub,

@@ -315,7 +315,7 @@ def verify_gh_attestation(seal_file, *, repo, workflow, source_ref, bundle_path=
 
 
 def load_suite_attestation(zdir=None, *, bundle_path=None):
-    """Load `zreflect/SUITE.sig.jsonl` bundle text (or explicit `bundle_path`) if present, else `None`."""
+    """Load `--upgrade` offline `zreflect/SUITE.sig.jsonl` bundle text (or explicit `bundle_path`), else `None`."""
     p = bundle_path or os.path.join(zdir or gate.zdir(), ATTEST_BUNDLE_NAME)
     if not os.path.isfile(p):
         return None
@@ -324,28 +324,6 @@ def load_suite_attestation(zdir=None, *, bundle_path=None):
             return fh.read()
     except OSError:
         return None
-
-
-def _save_attestation_bundle(verified_out, out_path):
-    entries = trust_core.parse_attest_entries(verified_out)
-    lines = []
-    for entry in entries:
-        att = entry.get("attestation") if isinstance(entry.get("attestation"), dict) else entry
-        obj = att.get("bundle") if isinstance(att.get("bundle"), dict) else att
-        lines.append(json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
-    if not lines:
-        return
-    out_dir = os.path.dirname(os.path.abspath(out_path))
-    os.makedirs(out_dir, exist_ok=True)
-    fd, tmp_p = tempfile.mkstemp(prefix=".einfacht-jsonl-", suffix=".tmp", dir=out_dir)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("\n".join(lines) + "\n")
-        os.replace(tmp_p, out_path)
-    except Exception:
-        if os.path.exists(tmp_p):
-            os.remove(tmp_p)
-        raise
 
 
 def _collect_suite_relpaths(root, zdir):
@@ -909,7 +887,8 @@ def _suite_unsafe_files(root, zdir):
     return probs
 
 
-def _load_verified_seal(base, zd=None):
+def load_verified_seal(base, zd=None):
+    """Load `zreflect/SEAL.json`, check file hashes and unsafe entries on disk, and return `(zdir, data, probs)`."""
     zdir = zd or os.path.join(base, "zreflect")
     sp = seal_path(zdir)
     data, err = load_seal(sp)
@@ -956,40 +935,21 @@ def _require_anchors_or_head(base):
 
 
 def _verify_seal_attestation(zd, seal_d, contract, *, bundle_path=None, verify_attest_fn=None):
-    captured: list[object] = []
     seal_p = seal_path(zd)
     bundle_data = load_suite_attestation(zd, bundle_path=bundle_path) if bundle_path else None
 
     def _run_attest(seal_data, contract_tuple, bundle_raw):
         if verify_attest_fn is not None:
-            ok, out = verify_attest_fn(seal_data, contract_tuple, bundle_raw)
-        else:
-            exp_repo, exp_wf, exp_ref = contract_tuple
-            ok, out = verify_gh_attestation(
-                seal_p, repo=exp_repo, workflow=exp_wf, source_ref=exp_ref, bundle_path=bundle_path,
-            )
-        if ok:
-            captured.append(out)
-        return ok, out
+            return verify_attest_fn(seal_data, contract_tuple, bundle_raw)
+        exp_repo, exp_wf, exp_ref = contract_tuple
+        return verify_gh_attestation(
+            seal_p, repo=exp_repo, workflow=exp_wf, source_ref=exp_ref, bundle_path=bundle_path,
+        )
 
-    probs = trust_core.verify_suite_attestation(
+    return trust_core.verify_suite_attestation(
         seal_d, contract, bundle_data=bundle_data, verify_attest_fn=_run_attest,
         seal_sha256=_sha256_norm_file(seal_p),
     )
-    return probs, (captured[0] if captured else None)
-
-
-def _try_attest_bundle_lock(zd, data, anchors, seal_seq, anc_seq, *, verify_attest_fn=None):
-    bundle_p = os.path.join(zd, ATTEST_BUNDLE_NAME)
-    if not os.path.isfile(bundle_p):
-        return False, []
-    contract = trust_core.upstream_static_contract(anchors)
-    probs, _ = _verify_seal_attestation(zd, data, contract, bundle_path=bundle_p, verify_attest_fn=verify_attest_fn)
-    if not probs:
-        return True, []
-    if seal_seq > anc_seq:
-        return True, probs
-    return False, []
 
 
 def verify_suite_switch(head_anc, seal_d, *, root=None, receipt=None,
@@ -1021,7 +981,7 @@ def verify_suite_switch(head_anc, seal_d, *, root=None, receipt=None,
     return probs
 
 
-def _verify_anchor_lock(rt, zd, data, anchors, receipt, *, auto_sync=False, ref="HEAD", verify_attest_fn=None):
+def _verify_anchor_lock(rt, zd, data, anchors, receipt, *, auto_sync=False, ref="HEAD"):
     anc_seq = trust_core.safe_int(anchors.get("suite_seq"), 0)
     seal_seq = trust_core.safe_int(data.get("suite_seq"), 0)
     if anc_seq is None or seal_seq is None:
@@ -1029,27 +989,33 @@ def _verify_anchor_lock(rt, zd, data, anchors, receipt, *, auto_sync=False, ref=
     up_repo, _up_wf, _up_ref = trust_core.upstream_static_contract(anchors)
     seal_up = data.get("upstream_repo") or up_repo
     if seal_seq < anc_seq or seal_up != up_repo:
-        sw_probs = verify_suite_switch(anchors, data, root=rt, receipt=receipt)
-        if sw_probs:
-            return sw_probs
-    handled, attest_probs = _try_attest_bundle_lock(zd, data, anchors, seal_seq, anc_seq, verify_attest_fn=verify_attest_fn)
-    if handled:
-        return attest_probs
+        return verify_suite_switch(anchors, data, root=rt, receipt=receipt)
+    head_anc, err = _baseline_anchors(rt, ref=ref)
+    if err:
+        return [M("approval.anchors_broken")]
+    tree_sha = data.get("tree_sha256") or trust_core.compute_tree_sha(data.get("files") or {})
+    anc_tree = anchors.get("suite_tree_sha256")
+    if head_anc and _is_suite_switch_target(head_anc, anchors) is not None and not (anc_tree and tree_sha != anc_tree):
+        return verify_suite_switch(
+            head_anc, data, root=rt, receipt=receipt,
+            target_upstream_workflow=anchors.get("upstream_workflow"),
+            target_upstream_ref=anchors.get("upstream_ref"),
+        )
     cur_file_sha = _sha256_norm_file(seal_path(zd)) or "DELETED"
     head_file_sha = _head_seal_file_sha(rt, ref=ref)
     if head_file_sha and cur_file_sha != head_file_sha:
         return _verify_suite_receipt(rt, anchors, head_file_sha, cur_file_sha, receipt, auto_sync=auto_sync)
-    tree_sha = data.get("tree_sha256") or trust_core.compute_tree_sha(data.get("files") or {})
-    anc_tree = anchors.get("suite_tree_sha256")
-    if anc_tree and tree_sha != anc_tree:
-        return _verify_suite_receipt(rt, anchors, anc_tree, tree_sha, receipt, auto_sync=auto_sync)
+    base_tree = (head_anc or {}).get("suite_tree_sha256")
+    prev_tree = base_tree if (base_tree and tree_sha != base_tree) else anc_tree
+    if prev_tree and tree_sha != prev_tree:
+        return _verify_suite_receipt(rt, anchors, prev_tree, tree_sha, receipt, auto_sync=auto_sync)
     return []
 
 
-def verify_problems(root=None, zdir=None, receipt=None, *, auto_sync=False, verify_attest_fn=None):
-    """Verify `zreflect/SEAL.json`, v2 OIDC bundle / anti-downgrade, and `lock_core` receipt if changed."""
+def verify_problems(root=None, zdir=None, receipt=None, *, auto_sync=False):
+    """Verify `zreflect/SEAL.json`, anti-downgrade switch, and `lock_core` receipt if changed."""
     zd, rt = zdir or gate.zdir(), root or gate.tool_repo()
-    zd, data, probs = _load_verified_seal(rt, zd)
+    zd, data, probs = load_verified_seal(rt, zd)
     if probs or not data:
         return probs
     anchors, anc_err = _require_anchors_or_head(rt)
@@ -1057,7 +1023,7 @@ def verify_problems(root=None, zdir=None, receipt=None, *, auto_sync=False, veri
         return anc_err
     if not anchors or not anchors.get("lock_core"):
         return []
-    return _verify_anchor_lock(rt, zd, data, anchors, receipt, auto_sync=auto_sync, verify_attest_fn=verify_attest_fn)
+    return _verify_anchor_lock(rt, zd, data, anchors, receipt, auto_sync=auto_sync)
 
 
 def _updated_seal_files(rt, rels, old_files, norm_targets, force_all):
@@ -1107,33 +1073,6 @@ def _load_target_doc(base):
     return mod
 
 
-def _verified_suite_principles_md(base, anchors, *, verify_attest_fn=None):
-    """Return rendered `PRINCIPLES.md` sha256 iff valid `SUITE.sig.jsonl` backs `SEAL.json` + `doc.py`."""
-    zd = os.path.join(base, "zreflect")
-    if not os.path.isdir(zd):
-        zd = gate.zdir()
-    data, err = load_seal(seal_path(zd))
-    bundle_p = os.path.join(zd, ATTEST_BUNDLE_NAME)
-    if err or not data or not os.path.isfile(bundle_p):
-        return None
-    probs, _ = _verify_seal_attestation(
-        zd, data, trust_core.upstream_static_contract(anchors),
-        bundle_path=bundle_p, verify_attest_fn=verify_attest_fn,
-    )
-    if probs:
-        return None
-    doc_sha = _sha256_norm_file(os.path.join(zd, _DOC_NAME))
-    files_map = data.get("files") or {}
-    sealed_doc = (files_map.get(_DOC_REL) or {}).get("file_sha256")
-    if (not doc_sha or doc_sha != sealed_doc
-            or trust_core.compute_tree_sha(files_map) != data.get("tree_sha256")):
-        return None
-    md_p = os.path.join(base, _PRINCIPLES_MD)
-    if not os.path.isfile(md_p):
-        return None
-    return _sha256_norm_file(md_p) if _principles_md_clean(base, md_p) else None
-
-
 def _principles_md_clean(base, md_p):
     doc_mod = _load_target_doc(base)
     try:
@@ -1170,7 +1109,7 @@ def _disk_question_snapshots(root, keys=()):
 def verify_pr_base(base_ref, root=None, receipt=None):
     """Verify PR `ANCHORS.json` and `zreflect/SEAL.json` against `base_ref` (fail-closed)."""
     rt = root or gate.GATE_REPO
-    zd, data, disk_probs = _load_verified_seal(rt, os.path.join(rt, "zreflect"))
+    zd, data, disk_probs = load_verified_seal(rt, os.path.join(rt, "zreflect"))
     if disk_probs or not data:
         return disk_probs
     safe_ref = isinstance(base_ref, str) and bool(base_ref.strip()) and not base_ref.startswith("-")
@@ -1192,7 +1131,7 @@ def verify_pr_base(base_ref, root=None, receipt=None):
     return _verify_anchor_lock(rt, zd, data, cur_anc, rec, ref=base_ref) if head_anc.get("lock_core") else []
 
 
-def _check_integrity(anchors, root, rec, *, baseline=None, verify_attest_fn=None):
+def _check_integrity(anchors, root, rec, *, baseline=None):
     head, err = (baseline, None) if baseline is not None else _baseline_anchors(root)
     if err:
         return [M("approval.anchors_broken")]
@@ -1205,7 +1144,6 @@ def _check_integrity(anchors, root, rec, *, baseline=None, verify_attest_fn=None
         )
         if rot_probs:
             return rot_probs
-    s_md = _verified_suite_principles_md(root, anchors, verify_attest_fn=verify_attest_fn)
     disk_q = None
     if trust_core.is_suite_upgraded(head, anchors):
         keys = set((head or {}).get("questions") or ()) | set(anchors.get("questions") or ())
@@ -1213,10 +1151,10 @@ def _check_integrity(anchors, root, rec, *, baseline=None, verify_attest_fn=None
     return trust_core.eval_anchors_integrity(
         head, anchors, receipt=rec,
         repo_name=rname, verify_sig_fn=verify_signature,
-        suite_principles_md_sha=s_md, disk_questions=disk_q)
+        disk_questions=disk_q)
 
 
-def _run_anchor_gate(root, receipt, auto_sync, eval_fn, *, verify_attest_fn=None):
+def _run_anchor_gate(root, receipt, auto_sync, eval_fn):
     base = root or gate.GATE_REPO
     anchors, anc_err = _require_anchors_or_head(base)
     if anc_err or anchors is None:
@@ -1227,13 +1165,13 @@ def _run_anchor_gate(root, receipt, auto_sync, eval_fn, *, verify_attest_fn=None
         anchors.get("revoked_ids") or [],
     )
     rec = receipt if receipt is not None else load_receipt(root=base)
-    int_probs = _check_integrity(anchors, base, rec, verify_attest_fn=verify_attest_fn)
+    int_probs = _check_integrity(anchors, base, rec)
     if any(getattr(p, "code", "") in ("approval.anchors_broken", "trust.suite_downgrade") for p in int_probs):
         return int_probs
     out = int_probs + eval_fn(base, anchors, rec, ctx)
     if auto_sync and receipt is None and out and _auto_sync_for_probs(base, anchors, out):
         rec2 = load_receipt(root=base)
-        out = _check_integrity(anchors, base, rec2, verify_attest_fn=verify_attest_fn) + eval_fn(base, anchors, rec2, ctx)
+        out = _check_integrity(anchors, base, rec2) + eval_fn(base, anchors, rec2, ctx)
     return out
 
 
@@ -1275,32 +1213,30 @@ def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
     return _run_anchor_gate(root, receipt, auto_sync, _eval)
 
 
-def check_principles_repo(root=None, receipt=None, *, auto_sync=False, verify_attest_fn=None):
+def check_principles_repo(root=None, receipt=None, *, auto_sync=False):
     """Verify `PRINCIPLES.md` and `REFLECT_NO_PRINCIPLES` against `ANCHORS.json` (`doc.py` covered by `SEAL.json`)."""
     def _eval(base, anchors, rec, ctx):
         rname, pub, revoked = ctx
         pq_pub = anchors.get("pq_pub")
         md_sha = _sha256_norm_file(os.path.join(base, _PRINCIPLES_MD))
         no_pr = knobs.flag("REFLECT_NO_PRINCIPLES") is True
-        s_md = _verified_suite_principles_md(base, anchors, verify_attest_fn=verify_attest_fn)
         pr = anchors.get("principles") or {}
-        suite_sync = bool((s_md is not None and md_sha == s_md) or (no_pr and not md_sha and pr.get("no_principles")))
         probs = []
         if no_pr and not pr.get("no_principles", False):
             probs += trust_core.verify_receipt(
                 rec, repo_name=rname, action="principles.disable", target="REFLECT_NO_PRINCIPLES",
                 prev_sha256="false", target_sha256="true", pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked,
                 verify_sig_fn=verify_signature)
-        if not suite_sync and md_sha != pr.get("principles_md_sha256"):
+        if not (no_pr and not md_sha and pr.get("no_principles")) and md_sha != pr.get("principles_md_sha256"):
             probs += trust_core.verify_receipt(
                 rec, repo_name=rname, action="principles.edit", target=_PRINCIPLES_MD,
                 prev_sha256=pr.get("principles_md_sha256", ""), target_sha256=md_sha or "DELETED",
                 pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_signature)
         return probs
 
-    if receipt is None and not auto_sync and verify_attest_fn is None:
-        return gate.inproc_memo(_anchor_memo_key("principles_repo", root), lambda: _run_anchor_gate(root, receipt, auto_sync, _eval, verify_attest_fn=verify_attest_fn))
-    return _run_anchor_gate(root, receipt, auto_sync, _eval, verify_attest_fn=verify_attest_fn)
+    if receipt is None and not auto_sync:
+        return gate.inproc_memo(_anchor_memo_key("principles_repo", root), lambda: _run_anchor_gate(root, receipt, auto_sync, _eval))
+    return _run_anchor_gate(root, receipt, auto_sync, _eval)
 
 
 def check_off_gates_anchor(off_list, root=None, receipt=None, now=None, *, auto_sync=False):
@@ -1495,7 +1431,7 @@ def _check_upgrade_lock(dst_anc, seal_d, src_z, *, dst=None, src=None, receipt=N
     switched = (new_seq < old_seq) or (t_repo, t_wf, t_ref) != (h_repo, h_wf, h_ref)
     has_tree = bool(dst_anc.get("suite_tree_sha256") or (trust_core.safe_int(dst_anc.get("schema"), 1) or 1) >= 2)
     tree_changed = has_tree and seal_d.get("tree_sha256") != dst_anc.get("suite_tree_sha256")
-    up_meta = (t_repo, t_wf, t_ref, switched, None)
+    up_meta = (t_repo, t_wf, t_ref, switched)
     if not dst_anc.get("lock_core"):
         return None, up_meta
     if switched:
@@ -1507,28 +1443,24 @@ def _check_upgrade_lock(dst_anc, seal_d, src_z, *, dst=None, src=None, receipt=N
             return sw_probs[0], up_meta
     if new_seq != old_seq or tree_changed or switched:
         bundle_p = os.path.join(src_z, ATTEST_BUNDLE_NAME)
-        probs, verified_out = _verify_seal_attestation(
+        probs = _verify_seal_attestation(
             src_z, seal_d, (t_repo, t_wf, t_ref),
             bundle_path=bundle_p if os.path.isfile(bundle_p) else None,
             verify_attest_fn=verify_attest_fn,
         )
         if probs:
             return probs[0], up_meta
-        return None, (t_repo, t_wf, t_ref, switched, verified_out)
     return None, up_meta
 
 
 def _validate_upgrade_source(src, dst_anc, *, dst=None, receipt=None,
                              verify_attest_fn=None, target_workflow=None, target_ref=None):
     src_z = os.path.join(src, "zreflect")
-    seal_d, err = load_seal(seal_path(src_z))
-    if err or not seal_d:
-        return None, (), err or M("seal.broken", path=seal_path(src_z))
-    probs = verify_problems(root=src, zdir=src_z, verify_attest_fn=verify_attest_fn)
-    if probs:
-        return None, (), probs[0]
+    _zd, seal_d, probs = load_verified_seal(src, src_z)
+    if probs or not seal_d:
+        return None, (), probs[0] if probs else M("seal.broken", path=seal_path(src_z))
     t_repo, t_wf, t_ref = trust_core.upstream_static_contract(seal_d)
-    up_meta = (t_repo, t_wf, t_ref, False, None)
+    up_meta = (t_repo, t_wf, t_ref, False)
     if dst_anc:
         lock_err, up_meta = _check_upgrade_lock(
             dst_anc, seal_d, src_z, dst=dst, src=src, receipt=receipt,
@@ -1652,7 +1584,7 @@ def format_compat_hints(rep):
 def _prepare_upgrade(src, dst, *, rep=None, verify_attest_fn=None, target_workflow=None, target_ref=None):
     dst_anc, anc_err = _require_anchors_or_head(dst)
     if anc_err:
-        return None, None, None, anc_err[0]
+        return None, None, anc_err[0]
     head_anc, _ = _baseline_anchors(dst)
     base_anc = head_anc or dst_anc
     seal_d, up_meta, err = _validate_upgrade_source(
@@ -1660,14 +1592,13 @@ def _prepare_upgrade(src, dst, *, rep=None, verify_attest_fn=None, target_workfl
         target_workflow=target_workflow, target_ref=target_ref,
     )
     if err or not seal_d:
-        return None, None, None, err
+        return None, None, err
     report = rep if rep is not None else compat_report(src, dst)
     if report["retired_knobs"]:
         items = ", ".join(report["retired_carriers"] or report["retired_knobs"])
-        return None, None, None, M("trust.compat_hint", kind="retired_knobs", items=items)
-    bundle_out = up_meta[4] if len(up_meta) > 4 else None
+        return None, None, M("trust.compat_hint", kind="retired_knobs", items=items)
     if not dst_anc:
-        return seal_d, None, bundle_out, None
+        return seal_d, None, None
     t_repo, t_wf, t_ref, switched = up_meta[0], up_meta[1], up_meta[2], up_meta[3]
     base_keys = ("repo", "approver_pub", "pq_pub", "lock_core", "upstream_repo", "upstream_workflow", "upstream_ref", "suite_seq")
     mig_src = dst_anc if not head_anc else dict(dst_anc, **{k: v for k, v in head_anc.items() if k in base_keys})
@@ -1678,11 +1609,11 @@ def _prepare_upgrade(src, dst, *, rep=None, verify_attest_fn=None, target_workfl
         allow_switch=bool(switched),
     )
     if mprobs or not migrated:
-        return None, None, None, mprobs[0] if mprobs else M("approval.anchors_broken")
-    return seal_d, migrated, bundle_out, None
+        return None, None, mprobs[0] if mprobs else M("approval.anchors_broken")
+    return seal_d, migrated, None
 
 
-def _refresh_upgraded_principles(dst, had_anchors, *, verify_attest_fn=None):
+def _refresh_upgraded_principles(dst, had_anchors):
     if not had_anchors:
         return
     migrated = load_anchors(dst)
@@ -1691,14 +1622,11 @@ def _refresh_upgraded_principles(dst, had_anchors, *, verify_attest_fn=None):
     pr = trust_core.clean_principles(migrated.get("principles"))
     md_p = os.path.join(dst, _PRINCIPLES_MD)
     no_pr = bool(pr.get("no_principles") or knobs.flag("REFLECT_NO_PRINCIPLES", root=dst) is True) and not os.path.isfile(md_p)
-    s_md = _verified_suite_principles_md(dst, migrated, verify_attest_fn=verify_attest_fn)
-    if not s_md and not migrated.get("lock_core") and os.path.isfile(md_p) and _principles_md_clean(dst, md_p):
-        s_md = _sha256_norm_file(md_p)
     if no_pr:
         pr["no_principles"] = True
         pr["principles_md_sha256"] = ""
-    elif s_md:
-        pr["principles_md_sha256"] = s_md
+    elif (not migrated.get("lock_core") or _baseline_anchors(dst)[0] is None) and os.path.isfile(md_p) and _principles_md_clean(dst, md_p):
+        pr["principles_md_sha256"] = _sha256_norm_file(md_p)
     if pr != migrated.get("principles"):
         migrated["principles"] = pr
         write_anchors(dst, migrated)
@@ -1720,7 +1648,7 @@ def _rollback_upgrade(dst, dst_z, bak_z, bak_ruff, had_ruff, old_anc_bytes):
             fh.write(old_anc_bytes)
 
 
-def _atomic_swap_upgrade(src, dst, migrated, bundle_out, _mid_hook):
+def _atomic_swap_upgrade(src, dst, migrated, _mid_hook):
     dst_z = os.path.join(dst, "zreflect")
     stage = tempfile.mkdtemp(prefix=".zreflect-stage-", dir=dst)
     staged_z, bak_z, bak_ruff = os.path.join(stage, "zreflect"), os.path.join(stage, "bak_zreflect"), os.path.join(stage, "bak_ruff.toml")
@@ -1733,8 +1661,6 @@ def _atomic_swap_upgrade(src, dst, migrated, bundle_out, _mid_hook):
             os.path.join(src, "zreflect"), staged_z, symlinks=True,
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ATTEST_BUNDLE_NAME),
         )
-        if bundle_out is not None:
-            _save_attestation_bundle(bundle_out, os.path.join(staged_z, ATTEST_BUNDLE_NAME))
         if os.path.isdir(dst_z):
             shutil.move(dst_z, bak_z)
         if had_ruff:
@@ -1758,7 +1684,7 @@ def _run_upgrade(src, dst, *, _mid_hook=None, verify_attest_fn=None, target_work
     if os.path.realpath(src) == os.path.realpath(dst):
         return fatal(M("trust.unknown_command"))
     rep = compat_report(src, dst)
-    seal_d, migrated, bundle_out, err = _prepare_upgrade(
+    seal_d, migrated, err = _prepare_upgrade(
         src, dst, rep=rep, verify_attest_fn=verify_attest_fn,
         target_workflow=target_workflow, target_ref=target_ref,
     )
@@ -1767,11 +1693,11 @@ def _run_upgrade(src, dst, *, _mid_hook=None, verify_attest_fn=None, target_work
     unsafe = _suite_unsafe_files(src, os.path.join(src, "zreflect"))
     if unsafe:
         return fatal(unsafe[0])
-    _atomic_swap_upgrade(src, dst, migrated, bundle_out, _mid_hook)
+    _atomic_swap_upgrade(src, dst, migrated, _mid_hook)
     rc = _post_upgrade_refresh(dst, migrated)
     if rc != 0:
         return rc
-    _refresh_upgraded_principles(dst, migrated is not None, verify_attest_fn=verify_attest_fn)
+    _refresh_upgraded_principles(dst, migrated is not None)
     hint_msgs = format_compat_hints(rep)
     if len(hint_msgs) > 1 or rep.get("direction") in ("downgrade", "switch"):
         for msg in hint_msgs:
@@ -1996,7 +1922,7 @@ def _build_synced_anchors(root, anchors, head):
 
 
 def _head_converge_probs(root, head_anc, synced, rec):
-    zd, data, disk_probs = _load_verified_seal(root, os.path.join(root, "zreflect"))
+    zd, data, disk_probs = load_verified_seal(root, os.path.join(root, "zreflect"))
     if disk_probs or not data:
         return disk_probs
     seal_probs = _verify_anchor_lock(root, zd, data, head_anc, rec, auto_sync=False) if head_anc.get("lock_core") else []
@@ -2074,8 +2000,9 @@ def _write_stub_oidc_bundle(zd, repo=trust_core.TRUSTED_UPSTREAM_REPO, wf=None,
                             ref=trust_core.DEFAULT_UPSTREAM_REF, runner="github-hosted"):
     digest = _sha256_norm_file(seal_path(zd)) or ""
     wf_val = wf or f"{repo}/.github/workflows/attest-suite.yml"
-    meta = {"repo": repo, "wf": wf_val, "ref": ref, "runner": runner, "digest": digest}
-    _save_attestation_bundle([_stub_entry_from_meta(meta)], os.path.join(zd, ATTEST_BUNDLE_NAME))
+    bundle_obj = _stub_entry_from_meta({"repo": repo, "wf": wf_val, "ref": ref, "runner": runner, "digest": digest})["attestation"]["bundle"]
+    with open(os.path.join(zd, ATTEST_BUNDLE_NAME), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(bundle_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
 
 
 def _offline_oidc_stub(_seal_d, _contract, bundle_data):
@@ -2389,24 +2316,27 @@ def _selftest_worktree_and_baseline():
         return len(reqs) == 1 and reqs[0]["prev_sha256"] == "anchored_prev_sha"
 
 
-def _selftest_oidc_principles_doc_upgrade():
+def _selftest_runtime_ignores_oidc_bundle():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
     except ImportError:
         return True
+    genv = _clean_git_env()
     priv = Ed25519PrivateKey.generate()
     local_pub = priv.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
     ).decode("ascii")
     with tempfile.TemporaryDirectory() as rt:
+        subprocess.run(["git", "init", "-q", rt], check=True, env=genv)
+        subprocess.run(["git", "-C", rt, "config", "user.email", "t@e.com"], check=True, env=genv)
+        subprocess.run(["git", "-C", rt, "config", "user.name", "t"], check=True, env=genv)
         zd = os.path.join(rt, "zreflect")
         os.makedirs(zd)
         shutil.copy2(os.path.join(gate.zdir(), _DOC_NAME), os.path.join(zd, _DOC_NAME))
-        tree, err = reseal([_DOC_REL], force_all=True, root=rt, zdir=zd, bump_seq=True)
+        tree, err = reseal([_DOC_REL], force_all=True, root=rt, zdir=zd, bump_seq=False)
         if err or not tree:
             return False
-        _write_stub_oidc_bundle(zd)
         import doc  # noqa: PLC0415
         md_p = os.path.join(rt, _PRINCIPLES_MD)
         with open(md_p, "w", encoding="utf-8") as fh:
@@ -2416,16 +2346,29 @@ def _selftest_oidc_principles_doc_upgrade():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 2, "suite_tree_sha256": tree,
+            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
             "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
             "off_gates": [],
-            "principles": {"doc_py_sha256": "old_doc", "principles_md_sha256": "old_md", "no_principles": False},
+            "principles": {"principles_md_sha256": _sha256_norm_file(md_p), "no_principles": False},
             "questions": {},
         })
-        if check_principles_repo(root=rt, receipt={"receipts": []}, verify_attest_fn=_offline_oidc_stub) != []:
+        subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE, _SEAL_REL, _DOC_REL, _PRINCIPLES_MD], check=True, env=genv)
+        subprocess.run(["git", "-C", rt, "commit", "-qm", "init"], check=True, env=genv)
+        # Stale/valid SUITE.sig.jsonl on disk after local --reseal or principles edit must not trigger or bypass OIDC
+        tree2, err2 = reseal([_DOC_REL], force_all=True, root=rt, zdir=zd, bump_seq=True)
+        if err2 or not tree2:
             return False
-        _write_stub_oidc_bundle(zd, runner="self-hosted")
-        return check_principles_repo(root=rt, receipt={"receipts": []}, verify_attest_fn=_offline_oidc_stub) != []
+        _write_stub_oidc_bundle(zd)
+        with open(md_p, "w", encoding="utf-8") as fh:
+            fh.write("# Principles\n\nedited\n")
+        s_probs = verify_problems(root=rt, zdir=zd, receipt={"receipts": []})
+        p_probs = check_principles_repo(root=rt, receipt={"receipts": []})
+        return (
+            [p.code for p in s_probs] == ["approval.receipt_required"]
+            and getattr(s_probs[0], "params", {}).get("action") == _SEAL_CORE
+            and [p.code for p in p_probs] == ["approval.receipt_required"]
+            and getattr(p_probs[0], "params", {}).get("action") == "principles.edit"
+        )
 
 
 def _selftest_happy_upgrade():
@@ -2444,7 +2387,7 @@ def _selftest_happy_upgrade():
         tree, err = reseal([_DOC_REL], force_all=True, root=src, zdir=src_z, bump_seq=True)
         if err or not tree:
             return False
-        # No SUITE.sig.jsonl on src: upgrade verifies via live-style stub and writes dst/zreflect/SUITE.sig.jsonl
+        # Upgrade verifies OIDC against upstream live_stub and leaves dst without runtime SUITE.sig.jsonl
         os.makedirs(os.path.join(dst, "zreflect"))
         os.makedirs(os.path.join(dst, "reflect-local"))
         dst_hook = os.path.join(dst, "reflect-local", "hook.py")
@@ -2462,6 +2405,10 @@ def _selftest_happy_upgrade():
         local_pub = Ed25519PrivateKey.generate().public_key().public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
         ).decode("ascii")
+        write_anchors(src, {
+            "schema": 2, "repo": "upstream/src", "approver_pub": local_pub,
+            "lock_core": True, "suite_seq": 1, "suite_tree_sha256": "0" * 64,
+        })
         write_anchors(dst, {
             "schema": 1, "repo": _TEST_CONSUMER, "approver_pub": local_pub,
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
@@ -2485,9 +2432,9 @@ def _selftest_happy_upgrade():
         return bool(upg_anc and upg_anc["schema"] == 2 and "doc_py_sha256" not in upg_anc["principles"]
                     and upg_anc["principles"]["principles_md_sha256"] != "old"
                     and "obsolete_key" not in (facts_d.get("facts") or {})
-                    and os.path.isfile(os.path.join(dst, "zreflect", ATTEST_BUNDLE_NAME))
+                    and not os.path.exists(os.path.join(dst, "zreflect", ATTEST_BUNDLE_NAME))
                     and not os.path.exists(stale_pp)
-                    and not check_principles_repo(root=dst, receipt={"receipts": []}, verify_attest_fn=_offline_oidc_stub))
+                    and not check_principles_repo(root=dst, receipt={"receipts": []}))
 
 
 def _selftest_cli_flows():
@@ -3254,11 +3201,11 @@ def _selftest_oidc_gh_cli_and_tampering():
         if not src_bad:
             return False
         sdata, _ = load_seal(seal_path(os.path.join(src_bad, "zreflect")))
-        probs_r, _ = _verify_seal_attestation(
+        probs_r = _verify_seal_attestation(
             os.path.join(src_bad, "zreflect"), sdata, trust_core.upstream_static_contract({}),
             bundle_path=os.path.join(src_bad, "zreflect", ATTEST_BUNDLE_NAME), verify_attest_fn=_offline_oidc_stub,
         )
-        probs_wf, _ = _verify_seal_attestation(
+        probs_wf = _verify_seal_attestation(
             os.path.join(src_bad, "zreflect"), sdata,
             (trust_core.TRUSTED_UPSTREAM_REPO, "other/repo/.github/workflows/x.yml", trust_core.DEFAULT_UPSTREAM_REF),
             bundle_path=os.path.join(src_bad, "zreflect", ATTEST_BUNDLE_NAME), verify_attest_fn=_offline_oidc_stub,
@@ -3567,15 +3514,14 @@ def _selftest_v1_sig19_bridge():
             )
             if up.returncode != 0:
                 return False
-            dst_b = os.path.join(dst, "zreflect", ATTEST_BUNDLE_NAME)
-            saved = json.loads(open(dst_b, encoding="utf-8").read().splitlines()[0])
             anc = load_anchors(dst) or {}
+            v_probs = verify_problems(root=dst, zdir=os.path.join(dst, "zreflect"))
             return (
                 not os.path.exists(os.path.join(dst, "zreflect", "SUITE" + ".sig"))
-                and "bundle" not in saved
+                and not os.path.exists(os.path.join(dst, "zreflect", ATTEST_BUNDLE_NAME))
                 and anc.get("suite_seq") == 29
                 and anc.get("policy_files") == {"invariants.json": inv_sha}
-                and verify_problems(root=dst, zdir=os.path.join(dst, "zreflect")) == []
+                and [p.code for p in v_probs] == ["approval.receipt_required"]
                 and _check_integrity(anc, dst, None) == []
             )
 
@@ -3620,7 +3566,7 @@ def _cases():
         ("★ trust.crlf_and_verify_contract", _selftest_crlf_and_verify),
         ("★ trust.check_paths_have_no_http_side_effect", _selftest_no_http_on_verify),
         ("★ trust.worktree_and_anchor_baseline", _selftest_worktree_and_baseline),
-        ("★ trust.oidc_attestation_authorizes_doc_upgrade", _selftest_oidc_principles_doc_upgrade),
+        ("★ trust.runtime_ignores_oidc_bundle", _selftest_runtime_ignores_oidc_bundle),
         ("★ trust.oidc_happy_upgrade_refreshes_principles", _selftest_happy_upgrade),
         ("★ trust.oidc_gh_cli_and_tamper_guards", _selftest_oidc_gh_cli_and_tampering),
         ("★ trust.cli_subdir_doctor_and_pull_bundle", _selftest_cli_flows),
@@ -3712,7 +3658,7 @@ def _reconcile_clean_repo(base):
 
 def _cmd_submit(_argv):
     base = gate.GATE_REPO
-    _zd, data, disk_probs = _load_verified_seal(base)
+    _zd, data, disk_probs = load_verified_seal(base)
     if disk_probs or not data:
         return _fail_probs(disk_probs)
     probs = _all_anchor_probs(base, auto_sync=False)

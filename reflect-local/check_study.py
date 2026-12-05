@@ -42,6 +42,7 @@ PINNED: Consumer extension for this Chinese-language course archive; path litera
     python3 zreflect/check_study.py --selftest   # 判据自证
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -95,6 +96,63 @@ def stray_files(workspace=WORKSPACE):
     ]
 
 
+# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+RAW_TAG = chr(21407) + chr(25991)
+# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+OVERVIEW_DIR = chr(35838) + chr(31243) + chr(24635) + chr(35272)
+# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+ORIGINALS_DIR = chr(21407) + chr(22987) + chr(36164) + chr(26009)
+# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+NOTES_LINK_PREFIX = "](" + "../" + chr(35838) + chr(22530) + chr(31508) + chr(35760) + "/"
+
+TRANSCRIPT_KEY_RE = re.compile(rf"^(\d{{8}}_\d{{4}}\d{{4}}-{RAW_TAG})\.(txt|doc|docx)$")
+INDEX_TRANSCRIPT_RE = re.compile(rf"\|\s*`(20\d{{6}}_\d{{4}}\d{{4}}-{RAW_TAG})[^`]*`\s*\|")
+# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+MERGED_MARKERS = (
+    chr(21516) + chr(19978),
+    chr(21512) + chr(19968) + chr(31687),
+    chr(21516) + chr(19968) + chr(33410) + chr(35838) + chr(30340) + chr(31532) + chr(20108) + chr(27573),
+    chr(21516) + chr(19978) + chr(31532) + chr(20108) + chr(27573),
+    chr(36830) + chr(22530),
+    chr(31532) + chr(20108) + chr(27573),
+)
+
+
+def _indexed_transcript_keys(index_path):
+    """读取课程原始资料/index.md 中已关联课堂笔记（或合一篇）的转写主键集合。"""
+    if not os.path.isfile(index_path):
+        return set()
+    keys = set()
+    with open(index_path, encoding="utf-8") as fh:
+        for line in fh:
+            m = INDEX_TRANSCRIPT_RE.search(line)
+            if not m:
+                continue
+            if NOTES_LINK_PREFIX in line or any(w in line for w in MERGED_MARKERS):
+                keys.add(m.group(1))
+    return keys
+
+
+def unregistered_transcripts(repo=REPO, workspace=WORKSPACE):
+    """工作区 <课>/原始资料/ 中存在、但尚未登记并关联笔记到仓内 原始资料/index.md 的转写。"""
+    if not os.path.isdir(workspace):
+        return []
+    out = []
+    for course in sorted(os.listdir(workspace)):
+        raw_dir = os.path.join(workspace, course, ORIGINALS_DIR)
+        if not os.path.isdir(raw_dir):
+            continue
+        index_path = os.path.join(repo, OVERVIEW_DIR, course, ORIGINALS_DIR, "index.md")
+        if not os.path.isfile(index_path):
+            continue
+        indexed = _indexed_transcript_keys(index_path)
+        for fname in sorted(os.listdir(raw_dir)):
+            m = TRANSCRIPT_KEY_RE.match(fname)
+            if m and m.group(1) not in indexed:
+                out.append(f"{course}/{fname}")
+    return out
+
+
 def problems(repo=REPO, workspace=WORKSPACE):
     """全部判据。返回 (kind, detail) 列表；空 = 通过。"""
     out = []
@@ -104,6 +162,8 @@ def problems(repo=REPO, workspace=WORKSPACE):
         out.append(("tracked", rel))
     for name in stray_files(workspace):
         out.append(("stray", name))
+    for rel in unregistered_transcripts(repo, workspace):
+        out.append(("unregistered_transcript", rel))
     return out
 
 
@@ -130,62 +190,100 @@ def run(_argv):
         elif kind == "stray":
             print(f"  · 根层散落：{detail} —— 归进 <课>/原始资料/（或 _其他资料/），"
                   "再按需在 原始资料/index.md 登记")
-    print("  处置：散落文件按课程归位；被追踪的原件用 filter-repo 剔历史（见 HISTORY.md）。")
+        elif kind == "unregistered_transcript":
+            course = detail.split("/", 1)[0]
+            print(f"  · 转写未登记索引：{detail} —— 请把该转写登记到 "
+                  f"课程总览/{course}/原始资料/index.md 的「课堂原始转写」表中并关联 ../课堂笔记/*.md")
+    print("  处置：散落文件按课程归位，转写补齐 原始资料/index.md 登记；"
+          "被追踪的原件用 filter-repo 剔历史（见 HISTORY.md）。")
     return 1
+
+
+def _mk_ws(files, dirs=("a",)):
+    import tempfile  # noqa: PLC0415
+
+    d = tempfile.mkdtemp()
+    for x in dirs:
+        os.makedirs(os.path.join(d, x), exist_ok=True)
+    for f in files:
+        open(os.path.join(d, f), "w", encoding="utf-8").close()
+    return d
+
+
+def _stray_case():
+    import shutil  # noqa: PLC0415
+
+    d = _mk_ws(["loose.txt"])
+    try:
+        return stray_files(d) == ["loose.txt"]
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _readme_not_stray():
+    import shutil  # noqa: PLC0415
+
+    d = _mk_ws(["README.md"])
+    try:
+        return stray_files(d) == []
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _no_stray_case():
+    import shutil  # noqa: PLC0415
+
+    d = _mk_ws([], dirs=("course-a", "other-archive"))
+    try:
+        return stray_files(d) == []
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _missing_ws_case():
+    """目录不存在时 problems() 返回空 —— 所以 run() 不能只看它是空的就报绿。
+
+    这条自证的意义是**固定这个事实**：守卫写在 run() 里（那里 `os.path.isdir`
+    决定打印 OK 还是报缺目录），纯函数层不重复造第二份判据。
+    """
+    return problems(workspace="/nonexistent-study-dir-xyz") == []
+
+
+def _unregistered_transcript_caught():
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    repo_d = tempfile.mkdtemp()
+    ws_d = tempfile.mkdtemp()
+    sample_course = chr(31034) + chr(20363) + chr(35838)
+    note_label = chr(31508) + chr(35760)
+    t1 = f"20261101_08000935-{RAW_TAG}.txt"
+    t2 = f"20261108_08000935-{RAW_TAG}.txt"
+    try:
+        idx_dir = os.path.join(repo_d, OVERVIEW_DIR, sample_course, ORIGINALS_DIR)
+        os.makedirs(idx_dir, exist_ok=True)
+        with open(os.path.join(idx_dir, "index.md"), "w", encoding="utf-8") as fh:
+            fh.write(f"| `{t1}` | x | [{note_label}{NOTES_LINK_PREFIX}a.md) |\n")
+        raw_dir = os.path.join(ws_d, sample_course, ORIGINALS_DIR)
+        os.makedirs(raw_dir, exist_ok=True)
+        open(os.path.join(raw_dir, t1), "w").close()
+        open(os.path.join(raw_dir, t2), "w").close()
+        return unregistered_transcripts(repo_d, ws_d) == [f"{sample_course}/{t2}"]
+    finally:
+        shutil.rmtree(repo_d, ignore_errors=True)
+        shutil.rmtree(ws_d, ignore_errors=True)
 
 
 def _cases():
     """自证：只用纯函数判据，不碰真工作区（真跑由 run() 覆盖）。"""
-    import tempfile  # noqa: PLC0415
-
-    def mk(files, dirs=("a",)):
-        d = tempfile.mkdtemp()
-        for x in dirs:
-            os.makedirs(os.path.join(d, x), exist_ok=True)
-        for f in files:
-            open(os.path.join(d, f), "w", encoding="utf-8").close()
-        return d
-
-    def stray_case():
-        d = mk(["loose.txt"])
-        try:
-            return stray_files(d) == ["loose.txt"]
-        finally:
-            import shutil  # noqa: PLC0415
-            shutil.rmtree(d, ignore_errors=True)
-
-    def readme_not_stray():
-        d = mk(["README.md"])
-        try:
-            return stray_files(d) == []
-        finally:
-            import shutil  # noqa: PLC0415
-            shutil.rmtree(d, ignore_errors=True)
-
-    def no_stray_case():
-        d = mk([], dirs=("course-a", "other-archive"))
-        try:
-            return stray_files(d) == []
-        finally:
-            import shutil  # noqa: PLC0415
-            shutil.rmtree(d, ignore_errors=True)
-
-    def missing_ws_is_silent_so_runner_must_guard():
-        """目录不存在时 problems() 返回空 —— 所以 run() 不能只看它是空的就报绿。
-
-        这条自证的意义是**固定这个事实**：守卫写在 run() 里（那里 `os.path.isdir`
-        决定打印 OK 还是报缺目录），纯函数层不重复造第二份判据。
-        """
-        return problems(workspace="/nonexistent-study-dir-xyz") == []
-
     return [
-        ("stray_file_reported", stray_case),
-        ("root_readme_not_stray", readme_not_stray),
-        ("clean_root_passes", no_stray_case),
-        ("missing_workspace_is_silent_so_runner_must_guard",
-         missing_ws_is_silent_so_runner_must_guard),
+        ("stray_file_reported", _stray_case),
+        ("root_readme_not_stray", _readme_not_stray),
+        ("clean_root_passes", _no_stray_case),
+        ("missing_workspace_is_silent_so_runner_must_guard", _missing_ws_case),
         ("tracked_scan_returns_list", lambda: isinstance(tracked_study(), list)),
         ("repo_study_dir_flag_off_when_absent", lambda: repo_has_study_dir() is False),
+        ("unregistered_transcript_caught", _unregistered_transcript_caught),
     ]
 
 

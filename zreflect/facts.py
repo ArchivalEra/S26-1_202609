@@ -485,10 +485,10 @@ def _attach_core_seal(facts):
     import trust  # noqa: PLC0415
     if not trust.seal_exists() and not os.path.isfile(os.path.join(gate.zdir(), "trust.py")):
         return 0
-    probs = trust.verify_problems()
-    if probs:
+    _zd, data, probs = trust.load_verified_seal(gate.tool_repo(), gate.zdir())
+    if probs or not data:
         return fatal(probs[0])
-    sha = trust.current_tree_sha(verified=True)
+    sha = data.get("tree_sha256") or trust.current_tree_sha(verified=True)
     if sha:
         facts["core_seal"] = fact(sha, "python3 zreflect/trust.py --verify-seal",
                                   "seal", M("facts.note.core_seal"))
