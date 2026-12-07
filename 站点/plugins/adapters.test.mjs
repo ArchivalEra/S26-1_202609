@@ -156,12 +156,12 @@ function assertDirectDeps(pkg, lockPkgs, licenses) {
   }
 }
 
-test('package-lock.json 与 l2 licenses.json 双向闭环（防漏包、L1-L8 合同与 ORT 自证）', () => {
+test('package-lock.json 与 l2.1 licenses.json 双向闭环（防漏包、L1-L8 合同与 ORT 自证）', () => {
   const pkg = JSON.parse(readFileSync(path.join(SITE_DIR, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(path.join(SITE_DIR, 'package-lock.json'), 'utf8'));
   const licenses = JSON.parse(readFileSync(path.join(SITE_DIR, 'licenses.json'), 'utf8'));
 
-  assert.equal(licenses.schema, 'l2', '站点/licenses.json 必须使用 Static-Contract l2 schema');
+  assert.equal(licenses.schema, 'l2.1', '站点/licenses.json 必须使用 Static-Contract l2.1 schema');
 
   const lockPkgs = new Map(
     Object.entries(lock.packages || {}).filter(([key, meta]) => key !== '' && !meta.dev),

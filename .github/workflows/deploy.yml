@@ -80,7 +80,7 @@ jobs:
           python3 .githooks/test-update-readme.py
           python3 tools/check-license-l2.py --selftest
           python3 tools/check-ort.py --selftest
-          python3 tools/check-license-l2.py --base 站点/dist
+          python3 tools/check-license-l2.py --base 站点/dist --profile rolling
 
       - name: Deploy to isui.ren-heart@deploy
         if: ${{ !env.ACT }}

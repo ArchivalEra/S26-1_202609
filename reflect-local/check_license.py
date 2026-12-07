@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PINNED: Consumer extension enforcing Static-Contract l2 license & ORT gate.
+PINNED: Consumer extension enforcing Static-Contract l2.1 license & ORT gate.
 """
 import json
 import os
@@ -37,8 +37,8 @@ def _pkg_sync_errors(repo=REPO):
     with open(os.path.join(site, "licenses.json"), encoding="utf-8") as fh:
         lic = json.load(fh)
     errs = []
-    if lic.get("schema") != "l2":
-        errs.append(f"schema={lic.get('schema')!r} != 'l2'")
+    if lic.get("schema") != "l2.1":
+        errs.append(f"schema={lic.get('schema')!r} != 'l2.1'")
     if lic.get("version") != pkg.get("version"):
         errs.append(f"version={lic.get('version')!r} != package.json {pkg.get('version')!r}")
     if lic.get("license") != pkg.get("license"):
@@ -52,14 +52,14 @@ def _pkg_sync_errors(repo=REPO):
 
 
 def run(_argv):
-    """PINNED: run Static-Contract l2 + ORT selftests, manifest check, and dist check."""
+    """PINNED: run Static-Contract l2.1 + ORT selftests, manifest check, and dist rolling check."""
     checks = [
         ("l2_selftest", L2_CHECKER, ("--selftest",)),
         ("ort_selftest", ORT_CHECKER, ("--selftest",)),
         ("l2_manifest", L2_CHECKER, (LIC_MANIFEST,)),
     ]
     if os.path.isfile(os.path.join(DIST_DIR, "licenses.json")):
-        checks.append(("l2_dist", L2_CHECKER, ("--base", DIST_DIR)))
+        checks.append(("l2_dist", L2_CHECKER, ("--base", DIST_DIR, "--profile", "rolling")))
 
     for label, script, args in checks:
         res = _run_py(script, *args)
@@ -75,16 +75,16 @@ def run(_argv):
             print(f"FAIL (pkg_sync): {err}")
         return 1
 
-    print("OK (l2 licenses.json + ORT policy + package.json sync)")
+    print("OK (l2.1 licenses.json + ORT policy + package.json sync)")
     return 0
 
 
 def _cases():
-    """Self-tests proving l2 validator rejects legacy schema and missing copyleft source."""
+    """Self-tests proving l2.1 validator rejects legacy schema and missing copyleft source."""
     def rejects_legacy_schema():
         with open(LIC_MANIFEST, encoding="utf-8") as fh:
             doc = json.load(fh)
-        doc["schema"] = "l1.0"
+        doc["schema"] = "l2"
         with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as tmp:
             json.dump(doc, tmp)
             tmp.flush()
@@ -111,7 +111,7 @@ def _cases():
 
 GATE = meta(
     "license_l2",
-    "Static-Contract l2 许可合同（L1-L8 + ORT 策略 + package.json 闭环）",
+    "Static-Contract l2.1 许可合同（L1-L8 + ORT 策略 + package.json 闭环 + rolling）",
     runs_at="commit",
     scopes=[
         "*.json",

@@ -535,7 +535,9 @@
 !/站点/assets/favicon/brand.webp
 !/站点/assets/favicon/favicon.gif
 !/站点/assets/favicon/favicon.webp
+!/站点/assets/fonts/OFL-1.1.txt
 !/站点/assets/fonts/stix2math-subset.woff2
+!/站点/assets/theme/LICENSE
 !/站点/assets/theme/shirone-reader.css
 !/站点/assets/theme/shirone-reader.js
 !/站点/build.mjs

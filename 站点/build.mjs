@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import katex from 'katex';
@@ -152,7 +153,31 @@ console.log(`[build] Copied offline assets to dist/assets/`);
   }
   const licJsonSrc = path.join(SITE_DIR, 'licenses.json');
   if (fs.existsSync(licJsonSrc)) {
-    copyFileAtomic(licJsonSrc, path.join(DIST_DIR, 'licenses.json'));
+    const resolveBuildCommitSha = () => {
+      const envSha = (process.env.GITHUB_SHA || '').trim();
+      if (/^[0-9a-f]{40}$/i.test(envSha)) return envSha.toLowerCase();
+      try {
+        const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+        if (/^[0-9a-f]{40}$/i.test(headSha)) return headSha.toLowerCase();
+      } catch { /* fallback to source tag */ }
+      return null;
+    };
+    const sha = resolveBuildCommitSha();
+    const distLicPath = path.join(DIST_DIR, 'licenses.json');
+    if (!sha) {
+      copyFileAtomic(licJsonSrc, distLicPath);
+    } else {
+      const licDoc = JSON.parse(fs.readFileSync(licJsonSrc, 'utf8'));
+      const pinnedUrl = `https://github.com/ArchivalEra/S26-1_202609/tree/${sha}`;
+      if (licDoc.source) licDoc.source = pinnedUrl;
+      if (licDoc.components?.site_code?.source) licDoc.components.site_code.source = pinnedUrl;
+      const out = `${JSON.stringify(licDoc, null, 2)}\n`;
+      if (!fs.existsSync(distLicPath) || fs.readFileSync(distLicPath, 'utf8') !== out) {
+        const tmpPath = distLicPath + '.tmp';
+        fs.writeFileSync(tmpPath, out, 'utf8');
+        fs.renameSync(tmpPath, distLicPath);
+      }
+    }
   }
   const rootLicSrc = path.join(ROOT, 'LICENSE');
   if (fs.existsSync(rootLicSrc)) {

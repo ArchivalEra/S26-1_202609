@@ -42,8 +42,8 @@ def _spdx_noassertion(val, fallback="NOASSERTION"):
 
 def l2_to_spdx22(doc):
     """Convert an `l2` `licenses.json` object into an ORT `SpdxDocumentFile` SPDX-2.2 JSON dict."""
-    if not isinstance(doc, dict) or doc.get("schema") != "l2":
-        raise ValueError("l2_to_spdx22 requires an l2 licenses.json object")
+    if not isinstance(doc, dict) or doc.get("schema") not in ("l2", "l2.1"):
+        raise ValueError("l2_to_spdx22 requires an l2/l2.1 licenses.json object")
     name = _spdx_noassertion(doc.get("name"), "unknown-package")
     ver = _spdx_noassertion(doc.get("version"), "0.0.0")
     root_id = _spdx_id(f"Package-{name}-{ver}")
@@ -227,20 +227,24 @@ def _slugify(raw):
     return slug or "component"
 
 
-def _ort_pkg_to_component(item):
+def _ort_pkg_to_component(item, third_party_license="THIRD_PARTY_LICENSES.txt"):
     pkg = item.get("pkg") if isinstance(item, dict) and "pkg" in item else item
     pid = str(pkg.get("id") or "component")
     pp = pid.split(":")
     cname = pp[2] if len(pp) >= 4 else pid
     cver = pp[3] if len(pp) >= 4 else "0.0.0"
-    comp = {"name": cname, "version": cver, "license": _extract_spdx_expr(pkg)}
+    expr = _extract_spdx_expr(pkg)
+    comp = {"name": cname, "version": cver, "license": expr}
+    if third_party_license and expr not in ("CC0-1.0", "PDDL-1.0", "Unlicense", "0BSD"):
+        comp["localLicense"] = third_party_license
     csrc = (pkg.get("vcs_processed") or pkg.get("vcsProcessed") or {}).get("url")
     if isinstance(csrc, str) and csrc.startswith("https://"):
         comp["source"] = csrc
     return _slugify(cname), comp
 
 
-def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE"):
+def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE",
+                     third_party_license="THIRD_PARTY_LICENSES.txt"):
     """Adapter: convert ORT evaluation output into `l2` `licenses.json`."""
     if not isinstance(ort_doc, dict):
         raise TypeError("ORT result must be a JSON object")
@@ -257,7 +261,7 @@ def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE"):
     root_lic = _extract_spdx_expr(proj)
     first_tok = (re.search(r"[A-Za-z0-9][A-Za-z0-9.+-]*", root_lic) or [None])[0] or "MIT"
     out = {
-        "schema": "l2",
+        "schema": "l2.1",
         "name": name,
         "version": version,
         "license": root_lic,
@@ -273,7 +277,7 @@ def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE"):
     if pkgs:
         comps = {}
         for item in pkgs:
-            slug, comp = _ort_pkg_to_component(item)
+            slug, comp = _ort_pkg_to_component(item, third_party_license=third_party_license)
             key = slug if slug not in comps else f"{slug}-{len(comps) + 1}"
             comps[key] = comp
         out["components"] = comps
@@ -294,7 +298,7 @@ def selftest():
             failed += 1
 
     good_l2 = {
-        "schema": "l2",
+        "schema": "l2.1",
         "name": "polymath-studio",
         "version": "2.4.0",
         "license": "AGPL-3.0-or-later",
@@ -331,9 +335,29 @@ def selftest():
         "evaluator": {"violations": []},
     }
     emitted = ort_result_to_l2(ort_sample, license_url="https://spdx.org/licenses/AGPL-3.0-or-later.html")
-    t("adapter ort_result_to_l2 emits valid schema=l2 with components",
-      emitted["schema"] == "l2" and emitted["license"] == "AGPL-3.0-or-later"
-      and emitted["components"]["tiny-json"]["license"] == "MIT")
+    t("adapter ort_result_to_l2 emits valid schema=l2.1 with components",
+      emitted["schema"] == "l2.1" and emitted["license"] == "AGPL-3.0-or-later"
+      and emitted["components"]["tiny-json"]["license"] == "MIT"
+      and emitted["components"]["tiny-json"]["localLicense"] == "THIRD_PARTY_LICENSES.txt")
+
+    concluded_sample = {
+        "repository": {"config": {}},
+        "analyzer": {"result": {
+            "projects": [{
+                "id": "SpdxDocumentFile::web-app:1.0.0",
+                "declared_licenses_processed": {"spdx_expression": "MIT"},
+            }],
+            "packages": [{"pkg": {
+                "id": "NPM::dual-pkg:2.0.0",
+                "concluded_license": "MIT",
+                "declared_licenses_processed": {"spdx_expression": "MIT OR GPL-2.0-only"},
+            }}],
+        }},
+        "evaluator": {"violations": []},
+    }
+    em_concluded = ort_result_to_l2(concluded_sample)
+    t("adapter prefers ORT concluded_license over dual-licensed declared expression",
+      em_concluded["components"]["dual-pkg"]["license"] == "MIT")
 
     try:
         ort_result_to_l2({"repository": {"config": {}}})
@@ -376,6 +400,7 @@ def _run_flag_cmd(argv):
                 src_doc,
                 license_url=_opt_value(argv, "--license-url"),
                 local_license=_opt_value(argv, "--local-license") or "LICENSE",
+                third_party_license=_opt_value(argv, "--third-party-license") or "THIRD_PARTY_LICENSES.txt",
             )
         with open(out_p, "w", encoding="utf-8") as fh:
             json.dump(out_doc, fh, indent=2)

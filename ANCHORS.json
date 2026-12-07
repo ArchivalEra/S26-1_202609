@@ -4,7 +4,7 @@
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "d7b7eb8be0bcffc4663da88c95aabf3c8e278399ec4a4c9e12c2fb69faa9d21e",
     "reflect-local/check_headings.py": "6bdef31dbc45de20e196a53b113056fe0e6f1c6848da0e670bf3105e28d0647d",
-    "reflect-local/check_license.py": "6393e6cc58a11223c4cdfdd8d1992ed8e39b68514658c0957452c43130c4c7cb",
+    "reflect-local/check_license.py": "7a3ef6cfaa1a6ae49a520f2b8cdf7f1a72be6e38216324f52c1cc7521b45a7cb",
     "reflect-local/check_study.py": "768437bc5cb812ac1f4a72decd7905b26cb064db505fab95f71babfb32b94628",
     "reflect-local/check_tools_untracked.py": "ab90f159080139c215e3d56cb489993fc06d0c428f06bc2a67245e7d8266bb4e",
     "reflect-local/check_transcript_privacy.py": "798ac31e2bfb2345514cd02802096b1a28d0dc88bd36b02ff1e4a63e377adf27",

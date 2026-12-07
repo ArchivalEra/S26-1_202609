@@ -2,19 +2,21 @@
 """License Distribution Contract l2 validator (L1-L8, fail-closed, zero waivers).
 
 Zero third-party dependencies, zero network calls.
-Requires `licenses.json` with exact `"schema": "l2"`:
+Requires `licenses.json` with exact `"schema": "l2.1"`:
   - `--base DIR` strictly requires `DIR/licenses.json` (forbids `rights.json`).
   - Closed root & component key whitelists (patch/diff provenance stays in git).
-  - Immutable Corresponding Source URLs required for copyleft (`AGPL`/`GPL`/`LGPL`/`MPL`).
+  - Immutable Corresponding Source URLs required for ORT `copyleft`/`copyleft-limited`
+    licenses (`--profile rolling` requires 40-hex commit SHA URLs).
+  - Non-public-domain components require `localLicense` (`font` also requires `copyright`).
   - L8 offline SPDX vocabulary + ORT ScanCode-backed `license-classifications.yml` +
     OSADL `matrixseq.json` compatibility matrix (ZERO waivers / ZERO resolutions):
       Any OSADL `Check dependency`, `No`, `Unknown`, forbidden ORT category
       (`non-commercial`/`commercial`/`free-restricted`/`proprietary-free`/`source-available`/
-      `unknown`/`unstated-license`), `CC-BY-SA`/`-NC`/`-ND`, or `LicenseRef-*` fails `FATAL`.
+      `unknown`/`unstated-license`), `CC-BY-SA` in code/`-NC`/`-ND`, or `LicenseRef-*` fails `FATAL`.
 
 Usage:
-  python3 tools/check-license-l2.py <licenses.json> [--base DIR]
-  python3 tools/check-license-l2.py --base DIR
+  python3 tools/check-license-l2.py <licenses.json> [--base DIR] [--profile default|rolling]
+  python3 tools/check-license-l2.py --base DIR [--profile default|rolling]
   python3 tools/check-license-l2.py --selftest
 """
 from __future__ import annotations
@@ -28,7 +30,7 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-SCHEMA_ID = "l2"
+SCHEMA_ID = "l2.1"
 DEFAULT_LICENSE_MANIFEST = "licenses.json"
 LEGACY_RIGHTS_MANIFEST = "rights.json"
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +43,7 @@ ORT_FORBIDDEN_CATS = frozenset({
 SPDX_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+-]*$")
 LICENSE_REF = re.compile(r"LicenseRef-[A-Za-z0-9._-]{1,}$")
 COPYLEFT_FAMILIES = ("AGPL", "GPL", "LGPL", "MPL")
+SOURCE_REQUIRED_CATS = frozenset({"copyleft", "copyleft-limited"})
 L2_ROOT_KEYS = frozenset({
     "schema", "name", "version", "copyright", "license",
     "licenseUrl", "localLicense", "source", "components",
@@ -48,7 +51,10 @@ L2_ROOT_KEYS = frozenset({
 L2_COMP_KEYS = frozenset({
     "name", "version", "copyright", "license", "licenseUrl", "localLicense", "source", "kind",
 })
-VALID_COMPONENT_KINDS = ("code", "data")
+VALID_COMPONENT_KINDS = ("code", "data", "font", "media")
+VALID_PROFILES = ("default", "rolling")
+_FONT_LICENSES = frozenset({"OFL-1.1", "OFL-1.1-RFN", "OFL-1.1-no-RFN"})
+_PUBLIC_DOMAIN_EXEMPT = frozenset({"CC0-1.0", "PDDL-1.0", "Unlicense", "0BSD"})
 _MUTABLE_SOURCE_RE = re.compile(
     r"(?:/tree/(?:main|master|HEAD)(?:/|$)"
     r"|/blob/(?:main|master|HEAD)/"
@@ -69,6 +75,12 @@ _IMMUTABLE_SOURCE_PATH_RE = re.compile(
     r"|\.(?:tar\.gz|tgz|tar\.xz|tar\.zst|tar\.bz2|zip)$)",
     re.IGNORECASE,
 )
+_COMMIT_SHA_PATH_RE = re.compile(
+    r"(?:/(?:tree|blob|commits?|src/commit)/[0-9a-f]{40}(?:/|$)"
+    r"|/archive/[0-9a-f]{40}\.(?:tar\.gz|tgz|zip)$)",
+    re.IGNORECASE,
+)
+_COMMIT_SHA_QUERY_RE = re.compile(r"(?:^|&)(?:rev|commit)=[0-9a-f]{40}(?:&|$)", re.IGNORECASE)
 _IMMUTABLE_QUERY_RE = re.compile(r"(?:^|&)(?:rev|tag|id|commit|version)=[^&]+", re.IGNORECASE)
 _PERMISSIVE_DATA_LICS = frozenset({"CC-BY-4.0", "CC-BY-3.0", "ODC-By-1.0"})
 _UNIVERSAL_DATA_LICS = frozenset({"CC0-1.0", "PDDL-1.0", "Unlicense"})
@@ -217,13 +229,13 @@ def _compat_cc(root_id, comp_id, kind):
     if "-NC" in comp_id or "-ND" in comp_id:
         return False, f"FATAL {comp_id} (non-commercial/no-derivatives) forbidden"
     if comp_id.startswith("CC-BY-SA-"):
-        if root_id == comp_id:
+        if kind == "media" or root_id == comp_id:
             return True, ""
         return False, f"FATAL {comp_id} cannot combine into {root_id}"
     if comp_id in _PERMISSIVE_DATA_LICS:
-        if kind == "data":
+        if kind in ("data", "media"):
             return True, ""
-        return False, f"FATAL {comp_id} requires kind='data' for non-code assets"
+        return False, f"FATAL {comp_id} requires kind='data' or 'media' for non-code assets"
     return None, ""
 
 
@@ -234,6 +246,26 @@ def _atom_ort_cats(atom, ort_cats):
     return ort_cats.get(lic, frozenset())
 
 
+def _compat_font(comp_id, comp_cats):
+    if comp_id in _FONT_LICENSES or "public-domain" in comp_cats or "permissive" in comp_cats:
+        return True, ""
+    return False, f"FATAL font asset license {comp_id} must be OFL-1.1* or permissive/public-domain"
+
+
+def _compat_matrix_or_ort(root_id, comp_id, root_cats, comp_cats, matrix):
+    row = matrix.get(root_id)
+    verdict = row.get(comp_id) if row is not None else None
+    if verdict in ("Same", "Yes"):
+        return True, ""
+    if row is not None and verdict is not None:
+        return False, f"FATAL OSADL rejects {root_id} <- {comp_id} ({verdict}, waivers banned)"
+    if "public-domain" in comp_cats:
+        return True, ""
+    if "permissive" in comp_cats and "public-domain" not in root_cats:
+        return True, ""
+    return False, f"FATAL OSADL+ORT rejects {root_id} <- {comp_id} (outside OSADL and not safe permissive/PD in ORT)"
+
+
 def _compat_osadl_atom(root_atom, comp_atom, kind, matrix, ort_cats):
     root_id, comp_id = root_atom[1], comp_atom[1]
     comp_cats = _atom_ort_cats(comp_atom, ort_cats)
@@ -242,20 +274,11 @@ def _compat_osadl_atom(root_atom, comp_atom, kind, matrix, ort_cats):
         return False, f"FATAL ORT forbids {comp_id} ({', '.join(bad)})"
     if comp_id in _UNIVERSAL_DATA_LICS:
         return True, ""
+    if kind == "font":
+        return _compat_font(comp_id, comp_cats)
     if comp_id.startswith("CC-") and (cc_res := _compat_cc(root_id, comp_id, kind))[0] is not None:
         return cc_res
-    row = matrix.get(root_id)
-    verdict = row.get(comp_id) if row is not None else None
-    if verdict in ("Same", "Yes"):
-        return True, ""
-    if row is not None and verdict is not None:
-        return False, f"FATAL OSADL rejects {root_id} <- {comp_id} ({verdict}, waivers banned)"
-    # Outside OSADL's 120-row subset: consult ORT ScanCode-backed license classifications
-    if "public-domain" in comp_cats:
-        return True, ""
-    if "permissive" in comp_cats and "public-domain" not in root_cats:
-        return True, ""
-    return False, f"FATAL OSADL+ORT rejects {root_id} <- {comp_id} (outside OSADL and not safe permissive/PD in ORT)"
+    return _compat_matrix_or_ort(root_id, comp_id, root_cats, comp_cats, matrix)
 
 
 def _compat_ast(root_ast, comp_ast, kind, matrix, ort_cats):
@@ -284,14 +307,16 @@ def is_https_url(val):
     return parts.scheme == "https" and bool(parts.netloc)
 
 
-def is_immutable_source_url(val):
-    """L3: return True iff `val` is an `https://` URL pinned to an immutable tag/commit/archive."""
+def is_immutable_source_url(val, require_commit=False):
+    """L3: return True iff `val` is an `https://` URL pinned to an immutable ref/commit."""
     if not is_https_url(val):
         return False
     parts = urlsplit(val)
     path = parts.path or ""
     if not path or path == "/" or _MUTABLE_SOURCE_RE.search(path):
         return False
+    if require_commit:
+        return bool(_COMMIT_SHA_PATH_RE.search(path) or _COMMIT_SHA_QUERY_RE.search(parts.query or ""))
     return bool(_IMMUTABLE_SOURCE_PATH_RE.search(path) or _IMMUTABLE_QUERY_RE.search(parts.query or ""))
 
 
@@ -305,17 +330,59 @@ def is_safe_relpath(val):
     return all(part not in ("", ".", "..") for part in parts)
 
 
-def requires_source(tokens):
-    """Return True iff any license token in `tokens` belongs to AGPL/GPL/LGPL/MPL."""
-    for i, tok in enumerate(tokens or ()):
-        if tok in ("(", ")", "AND", "OR", "WITH"):
-            continue
-        if i > 0 and tokens[i - 1] == "WITH":
-            continue
-        up = tok.upper()
-        if any(up == fam or up.startswith(fam + "-") for fam in COPYLEFT_FAMILIES):
-            return True
-    return False
+def _atom_requires_source(atom, kind, ort_cats):
+    lic = atom[1]
+    if kind == "font" and lic in _FONT_LICENSES:
+        return False
+    if kind in ("data", "media") and lic.startswith("CC-"):
+        return False
+    cats = _atom_ort_cats(atom, ort_cats)
+    if cats & SOURCE_REQUIRED_CATS:
+        return True
+    up = lic.upper()
+    return any(up == fam or up.startswith(fam + "-") for fam in COPYLEFT_FAMILIES)
+
+
+def _ast_requires_source(node, kind, ort_cats, root_ast=None, matrix=None):
+    op = node[0]
+    if op == "ATOM":
+        return _atom_requires_source(node, kind, ort_cats)
+    if op == "AND":
+        return (_ast_requires_source(node[1], kind, ort_cats, root_ast, matrix)
+                or _ast_requires_source(node[2], kind, ort_cats, root_ast, matrix))
+    # OR: only compatible branches count when root_ast is known; otherwise require all branches
+    l_ok = root_ast is None or _compat_ast(root_ast, node[1], kind, matrix, ort_cats)[0]
+    r_ok = root_ast is None or _compat_ast(root_ast, node[2], kind, matrix, ort_cats)[0]
+    branches = [b for b, ok_b in ((node[1], l_ok), (node[2], r_ok)) if ok_b] or [node[1], node[2]]
+    return all(_ast_requires_source(b, kind, ort_cats, root_ast, matrix) for b in branches)
+
+
+def requires_source(tokens, kind="code", root_toks=None):
+    """Return True iff SPDX AST requires corresponding source under ORT copyleft categories."""
+    if not tokens:
+        return False
+    _, _, matrix, ort_cats = _load_license_data()
+    ast_node, _ = _parse_ast_expr(tokens)
+    root_ast = _parse_ast_expr(root_toks)[0] if root_toks else None
+    return _ast_requires_source(ast_node, kind, ort_cats, root_ast, matrix)
+
+
+def _is_public_domain_ast(node, ort_cats):
+    op = node[0]
+    if op == "ATOM":
+        return node[1] in _PUBLIC_DOMAIN_EXEMPT or "public-domain" in _atom_ort_cats(node, ort_cats)
+    if op == "AND":
+        return _is_public_domain_ast(node[1], ort_cats) and _is_public_domain_ast(node[2], ort_cats)
+    return _is_public_domain_ast(node[1], ort_cats) or _is_public_domain_ast(node[2], ort_cats)
+
+
+def _requires_local_license(tokens, kind, ort_cats):
+    if kind == "font":
+        return True
+    if not tokens:
+        return False
+    ast_node, _ = _parse_ast_expr(tokens)
+    return not _is_public_domain_ast(ast_node, ort_cats)
 
 
 def _is_trimmed_str(val, no_ws=False):
@@ -392,11 +459,13 @@ def _check_root(doc, base_dir, ok):
     return toks, (lfile if safe_file else None)
 
 
-def _check_source_value(src, copyleft, rule, prefix, ok):
+def _check_source_value(src, copyleft, rule, prefix, ok, require_commit=False):
     if copyleft:
+        msg = ("copyleft rolling source must pin a 40-hex commit SHA https:// URL"
+               if require_commit else
+               "copyleft source must pin an immutable https:// tag, commit, or archive")
         ok(f"{rule} {prefix} copyleft requires immutable https:// source", repr(src)[:60],
-           is_immutable_source_url(src),
-           "copyleft source must pin an immutable https:// tag, commit, or archive")
+           is_immutable_source_url(src, require_commit=require_commit), msg)
         return
     if src is not None:
         ok(f"{rule} {prefix} source is non-branch https:// str", repr(src)[:60],
@@ -432,7 +501,7 @@ def _check_comp_compat(root_toks, comp_toks, item, slug, ok):
     prefix = f"components.{slug}"
     kind = item.get("kind", "code")
     ok(f"L4 {prefix}.kind valid", repr(kind), kind in VALID_COMPONENT_KINDS,
-       "component kind must be 'code' or 'data'")
+       "component kind must be 'code', 'data', 'font', or 'media'")
     if root_toks is None or comp_toks is None or kind not in VALID_COMPONENT_KINDS:
         return
     if not _check_spdx_vocab_toks(comp_toks, f"{prefix}.license", ok):
@@ -444,8 +513,30 @@ def _check_comp_compat(root_toks, comp_toks, item, slug, ok):
     ok(f"L8 {prefix} compatible with root", f"{' '.join(comp_toks)} ({kind})", compat, why)
 
 
+def _check_comp_local_license(item, comp_toks, cp, ctx, prefix, ok):
+    base_dir, root_lfile, _root_toks, _require_commit = ctx
+    kind = item.get("kind", "code")
+    if kind == "font" and cp is None:
+        ok(f"L4 {prefix}.copyright required for font", repr(item.get("copyright")), False,
+           "font components must declare non-empty copyright")
+    _, _, _, ort_cats = _load_license_data()
+    need_local = _requires_local_license(comp_toks, kind, ort_cats)
+    if "localLicense" not in item:
+        if need_local:
+            ok(f"L4 {prefix}.localLicense required", repr(item.get("license"))[:40], False,
+               "non-public-domain components must declare localLicense")
+        return
+    lpath = item.get("localLicense")
+    safe_l = is_safe_relpath(lpath)
+    ok(f"L4 {prefix}.localLicense safe relative path", repr(lpath)[:60], safe_l)
+    if base_dir is not None and safe_l:
+        n_real = _verify_base_file(base_dir, lpath, f"{prefix}.localLicense", ok)
+        if n_real is not None and cp is not None and lpath != root_lfile:
+            _check_notice_copyright(n_real, cp, prefix, ok)
+
+
 def _check_one_component(slug, item, ctx, ok):
-    base_dir, root_lfile, root_toks = ctx
+    _base_dir, _root_lfile, root_toks, require_commit = ctx
     prefix = f"components.{slug}"
     if not isinstance(item, dict):
         ok(f"L4 {prefix} is object", type(item).__name__, False)
@@ -460,17 +551,12 @@ def _check_one_component(slug, item, ctx, ok):
     if "licenseUrl" in item:
         ok(f"L4 {prefix}.licenseUrl is https://", repr(item.get("licenseUrl"))[:60],
            is_https_url(item.get("licenseUrl")))
-    _check_source_value(item.get("source"), requires_source(comp_toks), "L3", prefix, ok)
+    kind = item.get("kind", "code")
+    need_src = requires_source(comp_toks, kind=kind, root_toks=root_toks)
+    _check_source_value(item.get("source"), need_src, "L3", prefix, ok, require_commit=require_commit)
     _check_comp_compat(root_toks, comp_toks, item, slug, ok)
     cp = _check_comp_meta(item, prefix, ok)
-    if "localLicense" in item:
-        lpath = item.get("localLicense")
-        safe_l = is_safe_relpath(lpath)
-        ok(f"L4 {prefix}.localLicense safe relative path", repr(lpath)[:60], safe_l)
-        if base_dir is not None and safe_l:
-            n_real = _verify_base_file(base_dir, lpath, f"{prefix}.localLicense", ok)
-            if n_real is not None and cp is not None and lpath != root_lfile:
-                _check_notice_copyright(n_real, cp, prefix, ok)
+    _check_comp_local_license(item, comp_toks, cp, ctx, prefix, ok)
 
 
 def _check_components(doc, ctx, ok):
@@ -503,7 +589,7 @@ def iter_local_license_files(doc):
     return files
 
 
-def check(doc, base_dir=None):
+def check(doc, base_dir=None, profile="default"):
     """Validate `doc` strictly against `l2` invariants L1-L8 (zero waivers); return `(results, problems)`."""
     results = []
     problems = []
@@ -513,16 +599,21 @@ def check(doc, base_dir=None):
         if not cond:
             problems.append(f"{label}: {detail}" + (f" -- {why}" if why else ""))
 
+    if profile not in VALID_PROFILES:
+        ok("L1 profile valid", repr(profile), False, f"profile must be one of {VALID_PROFILES}")
+        return results, problems
     if not isinstance(doc, dict):
         ok("L1 root is object", type(doc).__name__, False, "licenses.json root must be a JSON object")
         return results, problems
 
+    require_commit = profile == "rolling"
     schema = doc.get("schema")
     ok(f"L1 schema == {SCHEMA_ID!r}", repr(schema), schema == SCHEMA_ID,
-       f"schema must equal {SCHEMA_ID!r} (legacy l1.0/l1.1 rejected without silent downgrade)")
+       f"schema must equal {SCHEMA_ID!r} (legacy l2/l1.1/l1.0 rejected without silent downgrade)")
     toks, root_lfile = _check_root(doc, base_dir, ok)
-    _check_source_value(doc.get("source"), requires_source(toks), "L3", "root", ok)
-    _check_components(doc, (base_dir, root_lfile, toks), ok)
+    _check_source_value(doc.get("source"), requires_source(toks), "L3", "root", ok,
+                        require_commit=require_commit)
+    _check_components(doc, (base_dir, root_lfile, toks, require_commit), ok)
     return results, problems
 
 
@@ -530,7 +621,7 @@ def _good_polymath_l2():
     """Five-green + one conditional GPL-3.0 fixture; `clean=True` uses pure-green LGPL-3.0/MIT."""
     tag_root = "https://github.com/example-org/polymath-studio/tree/v2.4.0"
     return {
-        "schema": "l2",
+        "schema": "l2.1",
         "name": "polymath-studio",
         "version": "2.4.0",
         "license": "AGPL-3.0-or-later",
@@ -620,10 +711,72 @@ def _selftest_l8_no_waiver(t):
     pd_doc = _good_polymath_l2()
     pd_doc["components"]["public-tbl"] = {
         "name": "Unicode Tables", "version": "15.0.0", "license": "Unicode-3.0",
+        "localLicense": "THIRD_PARTY_LICENSES.txt",
         "copyright": "Copyright (c) Unicode",
     }
     _, p_ort_ok = check(pd_doc)
     t("L8 ORT permissive classification (Unicode-3.0 outside OSADL 120) -> pass", not p_ort_ok)
+
+    # Web/rolling assets: font (OFL-1.1), media (CC-BY-SA-4.0), and PD exemption
+    web_doc = _good_polymath_l2()
+    web_doc["components"]["inter-font"] = {
+        "name": "Inter Font", "version": "4.0", "kind": "font", "license": "OFL-1.1",
+        "localLicense": "THIRD_PARTY_LICENSES.txt", "copyright": "Copyright 2020 The Inter Project Authors",
+    }
+    web_doc["components"]["hero-img"] = {
+        "name": "Hero Diagram", "kind": "media", "license": "CC-BY-SA-4.0",
+        "localLicense": "THIRD_PARTY_LICENSES.txt", "copyright": "Copyright 2026 Static Assets",
+    }
+    web_doc["components"]["cc0-tbl"] = {"name": "CC0 Constants", "kind": "data", "license": "CC0-1.0"}
+    web_doc["components"]["zero-bsd"] = {"name": "0BSD Helper", "license": "0BSD"}
+    web_doc["components"]["dual-mit-gpl"] = {
+        "name": "Dual Licensed Lib", "license": "MIT OR GPL-2.0-only",
+        "localLicense": "THIRD_PARTY_LICENSES.txt",
+    }
+    _, p_web_ok = check(web_doc)
+    t("L4+L8 font OFL-1.1 + media CC-BY-SA + PD/0BSD no-localLicense + OR branch -> pass", not p_web_ok)
+
+
+def _selftest_profiles_and_rules(t):
+    for bad_mut, label, want in (
+        (lambda d: d["components"].update(
+            f={"name": "Inter", "kind": "font", "license": "OFL-1.1", "localLicense": "THIRD_PARTY_LICENSES.txt"}),
+         "font missing copyright", "L4"),
+        (lambda d: d["components"]["tiny-json"].pop("localLicense"),
+         "MIT component omitting localLicense", "L4"),
+        (lambda d: d["components"].update(
+            epl={"name": "EPL Dep", "license": "EPL-2.0", "localLicense": "THIRD_PARTY_LICENSES.txt"}),
+         "EPL-2.0 missing copyleft source", "L3"),
+        (lambda d: d["components"].update(
+            cddl={"name": "CDDL Dep", "license": "CDDL-1.0", "localLicense": "THIRD_PARTY_LICENSES.txt"}),
+         "CDDL-1.0 missing copyleft source", "L3"),
+        (lambda d: d["components"].update(
+            eupl={"name": "EUPL Dep", "license": "EUPL-1.2", "localLicense": "THIRD_PARTY_LICENSES.txt"}),
+         "EUPL-1.2 missing copyleft source", "L3"),
+    ):
+        d = _good_polymath_l2()
+        bad_mut(d)
+        _, probs = check(d)
+        t(f"reject ({label}) -> {want}", any(want in p for p in probs))
+
+    tag_doc = _good_polymath_l2()
+    _, p_roll_tag = check(tag_doc, profile="rolling")
+    t("rolling profile rejects movable git tag source -> L3", any("L3" in p for p in p_roll_tag))
+
+    sha_root = "https://github.com/example-org/polymath-studio/commit/" + ("a" * 40)
+    sha_doc = {
+        "schema": "l2.1", "name": "web-app", "version": "2026.12.06+aaaaaaa",
+        "license": "AGPL-3.0-or-later", "licenseUrl": "https://spdx.org/licenses/AGPL-3.0-or-later.html",
+        "localLicense": "LICENSE", "source": sha_root,
+        "components": {
+            "inter": {
+                "name": "Inter", "kind": "font", "license": "OFL-1.1",
+                "localLicense": "licenses/THIRD_PARTY.txt", "copyright": "Copyright Inter Authors",
+            },
+        },
+    }
+    _, p_roll_ok = check(sha_doc, profile="rolling")
+    t("rolling profile accepts 40-hex commit SHA source + font subpath -> pass", not p_roll_ok)
 
 
 def _selftest_l2_core(t):
@@ -632,6 +785,7 @@ def _selftest_l2_core(t):
 
     for mut, label, want in (
         (lambda d: d.pop("schema"), "missing schema", "L1"),
+        (lambda d: d.update(schema="l2"), "old l2 rejected (no silent downgrade)", "L1"),
         (lambda d: d.update(schema="l1.1"), "old l1.1 rejected (no silent downgrade)", "L1"),
         (lambda d: d.update(schema="l1.0"), "old l1.0 rejected (no silent downgrade)", "L1"),
         (lambda d: d.pop("name"), "missing name", "L6"),
@@ -716,6 +870,7 @@ def selftest():
 
     _selftest_l2_core(t)
     _selftest_l8_no_waiver(t)
+    _selftest_profiles_and_rules(t)
     _selftest_disk(t)
 
     _, p_list = check([])
@@ -741,19 +896,22 @@ def _resolve_manifest_path(manifest_path, base_dir):
 
 
 def _parse_cli_args(argv):
-    base_dir, pos, i = None, [], 0
+    base_dir, profile, pos, i = None, "default", [], 0
     while i < len(argv):
-        if argv[i] == "--base":
-            if i + 1 >= len(argv):
-                return None, None
-            base_dir = argv[i + 1]
+        if argv[i] in ("--base", "--profile") and i + 1 < len(argv):
+            if argv[i] == "--base":
+                base_dir = argv[i + 1]
+            else:
+                profile = argv[i + 1]
             i += 2
+        elif argv[i] in ("--base", "--profile"):
+            return None, None, None
         else:
             pos.append(argv[i])
             i += 1
     if len(pos) > 1 or (not pos and base_dir is None):
-        return None, None
-    return (pos[0] if pos else None), base_dir
+        return None, None, None
+    return (pos[0] if pos else None), base_dir, profile
 
 
 def _load_json_file(path):
@@ -781,9 +939,9 @@ def main(argv):
         return EXIT_FATAL
     if "--selftest" in argv:
         return selftest()
-    raw_path, base_dir = _parse_cli_args(argv)
+    raw_path, base_dir, profile = _parse_cli_args(argv)
     if raw_path is None and base_dir is None:
-        print("FATAL: provide <licenses.json> or --base DIR", file=sys.stderr)
+        print("FATAL: provide <licenses.json> or --base DIR [--profile default|rolling]", file=sys.stderr)
         return EXIT_FATAL
     manifest_path, path_err = _resolve_manifest_path(raw_path, base_dir)
     if path_err:
@@ -793,7 +951,7 @@ def main(argv):
     if err is not None:
         print(f"FATAL: cannot read {manifest_path}: {err}", file=sys.stderr)
         return EXIT_FATAL
-    results, problems = check(doc, base_dir=base_dir)
+    results, problems = check(doc, base_dir=base_dir, profile=profile)
     _print_report(results, problems)
     return EXIT_OK if not problems else EXIT_RED
 
