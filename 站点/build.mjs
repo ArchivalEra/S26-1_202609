@@ -407,6 +407,14 @@ const NAV_STRUCTURE = [
         path: "课程总览/工程数学/index.md",
         children: [
           { label: "Walkthrough", path: "课程总览/工程数学/Walkthrough.md" },
+          {
+            label: "备考",
+            children: [
+              { label: "备考", path: "课程总览/工程数学/备考.md" },
+              { label: "练习卷", path: "课程总览/工程数学/备考/练习卷.md" },
+              { label: "复习题", path: "课程总览/工程数学/备考/复习题.md" }
+            ]
+          },
           { label: "技法库", path: "课程总览/工程数学/技法库.md" },
           {
             label: "作业",
