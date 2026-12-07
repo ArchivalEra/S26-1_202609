@@ -67,7 +67,29 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          npm --prefix 站点 ci --ignore-scripts --no-audit --no-fund
+          reuse_nm=false
+          if [ -n "${ACT:-}" ] && [ -f 站点/node_modules/.package-lock.json ]; then
+            if node -e '
+              const fs = require("fs");
+              const lock = JSON.parse(fs.readFileSync("站点/package-lock.json", "utf8"));
+              const inst = JSON.parse(fs.readFileSync("站点/node_modules/.package-lock.json", "utf8"));
+              const root = (lock.packages && lock.packages[""]) || {};
+              const deps = { ...root.dependencies, ...root.devDependencies };
+              for (const n of Object.keys(deps)) {
+                const k = "node_modules/" + n;
+                if (!inst.packages?.[k] || lock.packages?.[k]?.version !== inst.packages[k].version) process.exit(1);
+              }
+            '; then
+              reuse_nm=true
+              echo "act: reusing 站点/node_modules (matches 站点/package-lock.json)"
+            fi
+          fi
+          if [ "$reuse_nm" = false ]; then
+            if [ -n "${ACT:-}" ]; then
+              export NPM_CONFIG_REGISTRY="${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+            fi
+            npm --prefix 站点 ci --ignore-scripts --no-audit --no-fund
+          fi
           python3 -m ruff check zreflect reflect-local .githooks
           shellcheck -x .githooks/pre-commit .githooks/pre-push .kimi-code/hooks/einfacht-next.sh .kimi-code/hooks/selftest.sh
           npm --prefix 站点 run lint

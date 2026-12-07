@@ -18,5 +18,5 @@
 4. **不猜补、外包 `GeneralElectric` 与单一边界**：缺条件/原图/板书/电路图一律不猜补，全部收敛到 GitHub Issue（三项：`是否缺件 / 是否双签 / 是否三签`）与 `questions/*.md`；电路模拟与出图通过 T3 跨线程外包给 `GeneralElectric`（`/mnt/hdd/t3code-projects/GeneralElectric`），页内只在 `## 完成边界` 留唯一 `[issue #N](...)` 指针。
 5. **来源区分与单题 5 分钟监督**：教材原文、整理补充、学生草稿严格区分；正式作业题号与截止时间只认学习通。写作与 `double-sign` 子代理**一次只允许算一道题**，主线程**每 5 分钟**巡检一次，发现几题混做或越界读写立即 kill。
 6. **原件归档边界与禁止入库目录**：`/mnt/hdd/study/` 根层散落文件当天按 `yyyymmdd_hhmmhhmm-原文.<ext>` 归进 `<课>/原始资料/`（不记文件哈希）；读图副本统一 JPG、归档原件无损 JXL、站点呈现 WebP；`.kimi-code/` 永不入库推送。
-7. **本地 `act` 跑 CI，用户自己点推送**：提交前跑完 `zreflect` 门禁与本地 `act` 验证构建/测试，不擅自 `git push`。`act` 必须带 **`--action-offline-mode`**（容器无外网时防 `actions/checkout` 等 clone 超时失败）：
-   `act push -W .github/workflows/deploy.yml -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-architecture linux/amd64 --action-offline-mode`
+7. **本地 `act` 跑 CI，用户自己点推送**：提交前跑完 `zreflect` 门禁与本地 `act` 验证构建/测试，不擅自 `git push`。`act` 必须带 **`--action-offline-mode`**（容器无外网时防 `actions/checkout` 等 clone 超时失败），并建议带 **`--reuse`** 复用已装工具的容器（`deploy.yml` 在 `ACT` 下会自动复用匹配的 `站点/node_modules` 并走国内镜像）：
+   `act push -W .github/workflows/deploy.yml -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-architecture linux/amd64 --action-offline-mode --reuse`
