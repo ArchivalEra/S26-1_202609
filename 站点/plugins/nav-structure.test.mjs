@@ -123,10 +123,17 @@ test('isExpanded：自身 active 或任一后代 active', () => {
   assert.equal(isExpanded(other, '课程总览/作业/2026-10-08-作业2.html', true), false, '无关分支不展开');
 });
 
-test('indexHrefOf：仅「组 + index.md + 不与子项重复」才出图标', () => {
-  const { nodes } = buildNavModel(TREE, 'README.md');
+test('indexHrefOf：有子节点、有 path 且不与子项重复时才出组链接', () => {
+  const { nodes } = buildNavModel([
+    ...TREE,
+    {
+      label: '备考', path: '课程总览/备考.md',
+      children: [{ label: '练习卷', path: '课程总览/备考/练习卷.md' }],
+    },
+  ], 'README.md');
 
   assert.equal(indexHrefOf(findByLabel(nodes, '作业')), '课程总览/作业/', '正常组出目录形式网址');
+  assert.equal(indexHrefOf(findByLabel(nodes, '备考')), '课程总览/备考.html', '非 index.md 但不与子项重复的组也出组链接');
   assert.equal(indexHrefOf(findByLabel(nodes, '第01章 概述')), null, '重复 path 组不出（防父子双亮）');
   assert.equal(indexHrefOf(findByLabel(nodes, '第02章 矩阵')), null, '无 path 组不出');
   assert.equal(indexHrefOf(findByLabel(nodes, '作业1')), null, '叶子不出');
@@ -217,6 +224,19 @@ test('T5b-③ 组标题链接在应有处出现、在重复 path 组处不出现
   // 断言对象是组 header 匹配片段本身（ch1[0] 到 </span> 为止无 <a>）——
   // 不是全文档：1.1 是叶子节点，它自己的链接当然带这个 data-path（票 B 之前就有）。
   assert.ok(!/<a[\s>]/.test(ch1[0]), '重复 path 组标题区不得渲染 <a>（纯标题）');
+
+  // 工程数学「备考」组：备考.md 合并为组自身链接（不作为同名子项重复出现）
+  const prepHtml = needDist('课程总览/工程数学/备考.html');
+  assert.match(
+    prepHtml,
+    /<li class="drawer-nav-group active expanded" data-node-id="课程总览\/工程数学\/备考\.html">\s*<div class="nav-group-header ">\s*<a href="[^"]*课程总览\/工程数学\/备考\.html" data-path="课程总览\/工程数学\/备考\.html" class="drawer-nav-link"><span>备考<\/span><\/a>/,
+    '工程数学「备考」组标题应直接链接到备考.html 且处于 active expanded 状态',
+  );
+  const mathCourse = findByLabel(motor.nodes, '工程数学');
+  const prepGroup = findByLabel(mathCourse.children, '备考');
+  assert.equal(prepGroup.indexHref, '课程总览/工程数学/备考.html');
+  assert.deepEqual(prepGroup.children.map((c) => c.label), ['练习卷', '复习题'],
+    '「备考」下应只有练习卷与复习题，不再出现同名「备考」子项');
 });
 
 test('T5b-③b 首页仅直出「课程总览」展开层，折叠课程标为 data-nav-lazy="1"', () => {

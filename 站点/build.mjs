@@ -409,8 +409,8 @@ const NAV_STRUCTURE = [
           { label: "Walkthrough", path: "课程总览/工程数学/Walkthrough.md" },
           {
             label: "备考",
+            path: "课程总览/工程数学/备考.md",
             children: [
-              { label: "备考", path: "课程总览/工程数学/备考.md" },
               { label: "练习卷", path: "课程总览/工程数学/备考/练习卷.md" },
               { label: "复习题", path: "课程总览/工程数学/备考/复习题.md" }
             ]
@@ -1307,11 +1307,16 @@ for (const relPath of TARGET_FILES) {
     // 有 index.md 的层给可点链接，没有的只是文字（无页面可去）。
     for (let i = 0; i < segs.length - 1; i += 1) {   // 最后一段是页面自己，单独处理
       const dirName = segs[i];
-      const dirMd = segs.slice(0, i + 1).join('/') + '/index.md';
-      const hasIndex = navLabelByMdPath.has(dirMd);
-      // 该层网址 = htmlPathOf(该层 index.md) —— `课程总览/index.md` → `课程总览/`。
+      const prefix = segs.slice(0, i + 1).join('/');
+      const dirIndexMd = `${prefix}/index.md`;
+      const dirSiblingMd = `${prefix}.md`;
+      const targetMd = navLabelByMdPath.has(dirIndexMd)
+        ? dirIndexMd
+        : (navLabelByMdPath.has(dirSiblingMd) ? dirSiblingMd : null);
+      const hasIndex = Boolean(targetMd);
+      // 该层网址 = htmlPathOf(targetMd) —— `课程总览/index.md` → `课程总览/`，`…/备考.md` → `…/备考.html`。
       // 不在这里手拼斜杠：网址规则只有 htmlPathOf 一处（本轮大一统的正题）。
-      const dirPath = htmlPathOf(dirMd);
+      const dirPath = targetMd ? htmlPathOf(targetMd) : '';
       breadcrumbs.push({
         label: dirName,
         href: hasIndex ? `${rootRel}${dirPath}` : '#',

@@ -154,12 +154,13 @@ function descendantPaths(node) {
 }
 
 /**
- * 组节点索引链接：**有子节点**且 path 指向 `index.md`，且该 path **不与任何子项重复**时，
- * 返回它的 html 相对路径；否则 null（出 null 就不渲染图标）。
+ * 组节点索引链接：**有子节点**、有 `path`、且该 path **不与任何子项重复**时，
+ * 返回它的 html 相对路径；否则 null（出 null 就不渲染链接）。
  *
  * 为什么「重复」要排除（电机学 :487/:496 两处）：那种组节点的 path 就是某个子项自己的
- * 页面，链接与子项 URL 相同，会造成父子一起亮——所以不出图标。
- * 无 path 的那 3 个组（工程数学第01章/第02章、仓库规约）也因「非 index.md」返回 null。
+ * 页面，链接与子项 URL 相同，会造成父子一起亮——所以不出链接。
+ * 无 path 的组（如工程数学第01章/第02章）因 `!node.path` 返回 null；
+ * 像「工程数学/备考.md」这样既是组头又是独立页面的，也会正常返回 `备考.html`。
  *
  * @param {object} node          归一化节点（含 children 与 path）
  * @param {function} [htmlRelPathFn] md → html 的换算（默认 htmlPathOf）
@@ -168,7 +169,7 @@ function descendantPaths(node) {
 export function indexHrefOf(node, htmlRelPathFn) {
   const htmlOf = htmlRelPathFn || htmlPathOf;
   if (!node?.children?.length) return null;
-  if (!node.path?.endsWith('/index.md')) return null;
+  if (!node.path) return null;
   if (descendantPaths(node).includes(node.path)) return null;
   return htmlOf(node.path);
 }
