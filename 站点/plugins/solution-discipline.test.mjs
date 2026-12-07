@@ -60,17 +60,8 @@ const FIG_REF = /图\s*\d+[.．-]\d+/;
 // 它与 `![` 同义：`<figure class="fig">` + `<img src="figures/…">` + `<figcaption>`，
 // 构建器把 figures/ 原样拷进 dist；只认 `:::figure`/内联 `<svg>` 会让这条闸对采纳的
 // 18 张图全部误报（实弹：落图当天 10-14/10-21 两页被报「题面缺图」）。
-const HAS_FIG = /:::figure|<svg|!\[|<img\s+src="figures\//;
-// 接线/波形转写表也算「题面里的图」：图元库还没有 counter 类图元时，本仓的合规
-// 写法是把引脚接线（或波形跳变时刻）逐条转写进题面——「**图 X.Y**（…转写…）：」
-// 标题行之后、`:::collapse` 之前出现 markdown 表格（紧邻或隔一段说明文字都可，
-// 11-02 作业 8.16/8.18、10-26 作业 8.04/8.05 即此形态）——图的信息完整落在
-// 题面里，读者不用翻别处。
-const HAS_WIRING_TABLE = (stem) => {
-  const m = /\*\*图\s*\d+[.．-]\d+\**[^\n]*转写[^\n]*：/.exec(stem);
-  if (!m) return false;
-  return /\n\|/.test(stem.slice(m.index));
-};
+const HAS_FIG = /:::figure|<svg|!\[|<img\b[^>]*\bsrc="figures\//;
+const FIG_TRANSCRIPTION = /接线转写|\*\*图\s*\d+[.．-]\d+[^*\n]*\*\*[^\n]*转写|按原图[^\n]*转写|逐[条行格段线][^\n]*转写/;
 const FIG_MISSING = /图\s*\d+[.．-]\d+\s*不在|图缺|未加载|不在截图|截图里没有/;
 
 function solutionLayer(text) {
@@ -118,7 +109,6 @@ function runFile(f) {
     for (const stem of stemBlocks(text)) {
       if (!FIG_REF.test(stem)) continue;
       if (HAS_FIG.test(stem)) continue;
-      if (HAS_WIRING_TABLE(stem)) continue;   // 接线转写表 = 合规的「图画进题面」形态
       if (FIG_MISSING.test(stem)) continue;   // 「图缺」= 不猜补的合规形态，归 issue
       bad.push(stem.trim().split('\n')[0].slice(0, 60));
     }
@@ -127,4 +117,12 @@ function runFile(f) {
       + bad.map((x) => `  ${x}`).join('\n')
       + '\n  处置：图补进题面（:::figure / 内联 SVG / figures/ 下的 <img>）；原图真缺就写明「图缺」并归 issue。');
   });
+
+  if (rel.includes('/作业/')) {
+    test(`解析纪律 · ${rel} · 作业里不许出现图片转写`, () => {
+      const m = FIG_TRANSCRIPTION.exec(text);
+      assert.equal(m, null,
+        `作业页出现图片转写（应直接放原图/矢量图，不写接线/原图逐条转写）：${m ? m[0] : ''}`);
+    });
+  }
 }

@@ -28,7 +28,7 @@ description: >-
 ## 3. 派单编排与按需加载提示词
 
 - **按需加载模板**：派「读图转录 / 单题写作 / `double-sign` / `triple-sign`」子代理前，**必须按需读取** [subagent-prompts.md](./references/subagent-prompts.md) 取对应隔离模板（禁止平时预先全部塞入上下文）。
-- **顺序不可颠倒**：写作（锁死只改 1 个目标 `.md`）→ **`double-sign` 盲测全绿 → `triple-sign` 理论闭环** → 回写 GitHub Issue 三态（`是否缺件 / 是否双签 / 是否三签`）。缺图经 T3 跨线程外包给 `ltspice-mcp`（`/mnt/hdd/t3code-projects/ltspice-mcp`，待宿主 `ngspice` 就绪后施工）。
+- **顺序不可颠倒**：写作（锁死只改 1 个目标 `.md`）→ **`double-sign` 盲测全绿 → `triple-sign` 理论闭环** → 回写 GitHub Issue 三态（`是否缺件 / 是否双签 / 是否三签`）。电路模拟与出图经 T3 跨线程外包给 `GeneralElectric`（`/mnt/hdd/t3code-projects/GeneralElectric`）。
 - **最后由主线程评估 `通用电气`**：本课入库且全门禁变绿后，主线程核查新增知识点是否需补入 `课程总览/通用电气/交叉内容/` 与 `Walkthrough.md`，禁止在单题写作子代理内跨课改写。
 
 ## 4. 转写收口与历史工具边界
