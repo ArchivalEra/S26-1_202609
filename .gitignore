@@ -567,6 +567,7 @@
 !/站点/plugins/drawer-sync.mjs
 !/站点/plugins/glossary-bubble.test.mjs
 !/站点/plugins/image-serving.test.mjs
+!/站点/plugins/index-hygiene.test.mjs
 !/站点/plugins/issue-status.mjs
 !/站点/plugins/link-validity.test.mjs
 !/站点/plugins/math-font.test.mjs

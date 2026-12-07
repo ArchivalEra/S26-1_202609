@@ -624,6 +624,7 @@ class ReadmeHookTest(unittest.TestCase):
         self.git('commit', '-m', '修复移动链接')
         self.remote()
         self.git('push', 'origin', 'main')
+        self._assert_hygiene_rejections(moved)
 
     def test_push_checks_target_not_worktree(self):
         self.remote()
@@ -637,6 +638,30 @@ class ReadmeHookTest(unittest.TestCase):
         self.note.write_text('# 工作区未暂存\n')
         self.readme.write_text('# 工作区未暂存且无标记\n')
         self.git('push', 'origin', 'good')
+
+    def _assert_hygiene_rejections(self, note_path):
+        note_rel = note_path.relative_to(self.repo).as_posix()
+        note_name = note_path.name
+        note_path.write_text('# 移动\n\n> 本课页面已按 2026-10-30 全站定案统一。\n')
+        self.touch_chain(note_rel, '更新')
+        self.stage()
+        res = self.git('commit', '-m', '含定案套话应拦截', success=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn('定案/施工套话', res.stdout.decode())
+
+        note_path.write_text('# 移动\n\n课堂方法。\n')
+        self.index.write_text(f'# 课堂笔记\n\n[1]({note_name}) · [2]({note_name})\n')
+        self.stage()
+        res2 = self.git('commit', '-m', '重复索引应拦截', success=False)
+        self.assertNotEqual(res2.returncode, 0)
+        self.assertIn('重复登记', res2.stdout.decode())
+
+        self.index.write_text(f'# 课堂笔记\n\n[1]({note_name})\n')
+        note_path.write_text('游离文本 |---\nid: demo\n---\n\n# 移动\n')
+        self.stage()
+        res3 = self.git('commit', '-m', '游离frontmatter应拦截', success=False)
+        self.assertNotEqual(res3.returncode, 0)
+        self.assertIn('frontmatter', res3.stdout.decode())
 
 
 if __name__ == '__main__':

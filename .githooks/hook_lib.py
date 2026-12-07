@@ -316,6 +316,86 @@ def _validate_course_indexes(files):
                 raise ValueError(f'课程入口缺少分类链接：{index}')
 
 
+COURSE_BANNED_RE = re.compile(
+    r'全站定案|全站统一|本课页面已按|\d{4}-\d{2}-\d{2}\s*(?:站长|用户|全站)?定案'
+    r'|\d{4}-\d{2}-\d{2}\s*口径统一|按新骨架|新骨架(?:迁移|重排|写)'
+    r'|来源收进气泡|出处在气泡|完成边界\s*(?:压到|≤)\s*150'
+    r'|面板标题只写标签|资料页零未竟表述|废除「条件备注」|不再登记\s*SHA-256'
+    r'|受管页面执行标题白名单|施工日志'
+)
+INDEX_BANNED_RE = re.compile(
+    r'##\s*(?:作业记录的组织方式|命名与写作规则)|double-sign|triple-sign'
+    r'|两道闸|三道闸|禁止反人类|盲测双签|图元管线已退役'
+    r'|check-markdown\.py|solution-discipline|SHA-256|校验和|踩坑|回灌|补跑'
+)
+FM_KEY_RE = re.compile(r'^(?:id|spec_version|stewards):')
+TABLE_SEP_RE = re.compile(r'^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$')
+MD_LINK_RE = re.compile(r'\[[^\]\n]*\]\(([^\s)#]+\.md)(#[^)\s]*)?\)')
+
+
+def _check_frontmatter_prefix(path, lines):
+    if not lines or lines[0] == '---':
+        return None
+    has_stray = lines[0].rstrip().endswith('---') or any(FM_KEY_RE.match(ln) for ln in lines[:15])
+    if has_stray:
+        return f'{path}：frontmatter 之前出现游离文本（第 1 行必须为 `---`），请删去第 1 行多余前缀'
+    return None
+
+
+def _check_index_structure(path, body):
+    hit = INDEX_BANNED_RE.search(body)
+    if hit:
+        return f'{path}：索引页不得包含维护/施工套话「{hit.group(0)}」，请精简为面向读者的纯导航与摘要'
+    lines = body.splitlines()
+    for i, ln in enumerate(lines, 1):
+        if ln.startswith('- ') and '（' in ln and '）' not in ln:
+            return f'{path}:{i}：发现未闭合括号的残缺列表项「{ln[:40]}」，请补全或清理'
+        if (TABLE_SEP_RE.match(ln) and i + 1 < len(lines)
+                and not lines[i].strip() and lines[i + 1].lstrip().startswith('|')):
+            return f'{path}:{i}：表头分隔行后存在空行，表格被截断，请删除空行'
+    return None
+
+
+def _check_index_dup_links(path, body):
+    parts = PurePosixPath(path).parts
+    if len(parts) != 4 or parts[2] not in ('作业', '课堂笔记', '交叉内容'):
+        return None
+    seen = {}
+    for target, frag in MD_LINK_RE.findall(body):
+        norm = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(target)))
+        key = norm + (unquote(frag) if frag else '')
+        seen[key] = seen.get(key, 0) + 1
+    dups = [k for k, v in seen.items() if v > 1]
+    if dups:
+        return f'{path}：索引中重复登记了同一页面（{"、".join(dups)}），请去重'
+    return None
+
+
+def _check_course_md(path, data):
+    problems = []
+    text = data.decode('utf-8', errors='replace')
+    err = _check_frontmatter_prefix(path, text.splitlines())
+    if err:
+        problems.append(err)
+    body = re.sub(r'```.*?```', '', text, flags=re.S)
+    hit = COURSE_BANNED_RE.search(body)
+    if hit:
+        problems.append(f'{path}：禁止出现已废止的定案/施工套话「{hit.group(0)}」，请删除')
+    if path.endswith('/index.md'):
+        problems.extend(m for fn in (_check_index_structure, _check_index_dup_links) if (m := fn(path, body)))
+    return problems
+
+
+def check_content_hygiene(files):
+    """拦截课程页与索引页的施工脏东西、定案套话、游离 frontmatter 与重复索引项。"""
+    problems = []
+    for path, data in sorted(files.items()):
+        if path.startswith('课程总览/') and path.endswith('.md'):
+            problems.extend(_check_course_md(path, data))
+    if problems:
+        raise ValueError('内容卫生检查未过：' + '；'.join(problems))
+
+
 def validate(files):
     _validate_whitelist(files)
     _validate_course_status(files)
@@ -328,6 +408,7 @@ def validate(files):
     check_nav_coverage(files)
     check_nav_titles(files)
     check_exam_prep(files)
+    check_content_hygiene(files)
 
 
 # ── last_updated：推导字段（2026-10-17 定案）────────────────────────────────────

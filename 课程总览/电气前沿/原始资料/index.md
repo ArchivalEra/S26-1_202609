@@ -3,7 +3,7 @@ id: okf.course.electrical_frontier.originals.index
 name: 原始资料
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-12-05"
+last_updated: "2026-12-07"
 stewards:
   - team: 电气前沿课程学习记录
 course: 电气前沿
@@ -34,5 +34,5 @@ sources:
 
 ## 二、教材与课件
 
-- 教材：本站长确认本课为讲座课，**未收到教材**，因此不建「教材解析」类别，也不虚构目录。
+- 教材：本课为专题讲座课，未设教材，不建「教材解析」类别。
 - 课件：教师 11-09 提到课件上传学习通，**具体文件待提供**。

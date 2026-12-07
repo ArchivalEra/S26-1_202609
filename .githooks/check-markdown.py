@@ -210,7 +210,9 @@ class Checker:
             self._check_table_row(row_no, block, cells, header_cells, row)
             block += 1
         after = idx + block
-        if after < len(self.lines) and self.lines[after].strip():
+        if block == 2 and after + 1 < len(self.lines) and not self.lines[after].strip() and looks_like_table_row(self.lines[after + 1]):
+            self.error(after + 1, '表头分隔行后不应留空行，否则表格将被拆断；请删除此处空行')
+        elif after < len(self.lines) and self.lines[after].strip():
             self.warn(after + 1, '表格后缺少空行')
         return after
 
@@ -387,7 +389,15 @@ class Checker:
         state['prev_kind'] = 'text'
         return i + 1
 
+    def _check_frontmatter_start(self) -> None:
+        if not self.lines or self.lines[0] == '---':
+            return
+        has_key = any(re.match(r'^(?:id|spec_version|stewards):', ln) for ln in self.lines[:15])
+        if self.lines[0].rstrip().endswith('---') or has_key:
+            self.error(1, 'YAML frontmatter 之前存在游离文本（第 1 行必须为 `---`），请删去第 1 行多余前缀')
+
     def run(self) -> list[tuple[int, str, str]]:
+        self._check_frontmatter_start()
         state: dict[str, object] = {
             'h1': 0,
             'prev_level': 0,
