@@ -3,7 +3,7 @@ id: okf.course.circuit_theory.notes.2026_09_28
 name: 09-28 KCL 与 KVL 及电阻元件
 type: Concept
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-11-25"
 date: "2026-09-28"
 stewards:
   - team: 电路原理课程学习记录

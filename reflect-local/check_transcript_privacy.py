@@ -202,6 +202,7 @@ def _cases():
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 GATE = meta("课堂转写隐私闸门",
             "转写原件不许新增入库（棘轮：既有欠债记基线，只许缩小）",
+            scopes=(".gitignore", "课程总览/*/原始资料/*"),
             runs_at="commit")
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ PINNED: Consumer extension for this Chinese-language course archive; path litera
 Walkthrough 覆盖闸门：已建 Walkthrough.md 的课程，其受管课堂笔记与作业必须在 Walkthrough.md 中有对应入口或引用。
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -15,8 +16,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # PINNED: protocol marker / repo-specific directory name in Chinese course archive
 COURSES_DIR = "\u8bfe\u7a0b\u603b\u89c8"
 # PINNED: protocol marker / repo-specific category names in Chinese course archive
-COVERED_KINDS = ("\u8bfe\u5802\u7b14\u8bb0", "\u4f5c\u4e1a")
+COVERED_KINDS = ("\u8bfe\u5802\u7b14\u8bb0", "\u4f5c\u4e1a", "\u4ea4\u53c9\u5185\u5bb9")
 WALKTHROUGH = "Walkthrough.md"
+# PINNED: protocol marker / repo-specific station heading markers
+_ZH_DIGITS = "".join(map(chr, (0x96F6, 0x4E00, 0x4E8C, 0x4E09, 0x56DB, 0x4E94, 0x516D, 0x4E03, 0x516B, 0x4E5D)))
+# PINNED: protocol marker / repo-specific station heading markers
+_ZH_TEN = chr(0x5341)
+# PINNED: protocol marker / repo-specific station heading markers
+_ZH_STATION = chr(0x7B2C) + "{}" + chr(0x7AD9)
 
 
 def _managed_files(repo):
@@ -62,12 +69,50 @@ def _is_covered_target(repo, rel):
     parts = rel.split("/")
     if len(parts) != 4 or parts[0] != COURSES_DIR or parts[2] not in COVERED_KINDS:
         return None
-    course, name = parts[1], parts[3]
+    course, kind, name = parts[1], parts[2], parts[3]
     if not name.endswith(".md") or name == "index.md":
         return None
     if not os.path.isfile(os.path.join(repo, rel)):
         return None
-    return course, name
+    return course, kind, name
+
+
+def _zh_int(num):
+    if num < 10:
+        return _ZH_DIGITS[num]
+    tens, ones = divmod(num, 10)
+    prefix = "" if tens == 1 else _ZH_DIGITS[tens]
+    return prefix + _ZH_TEN + (_ZH_DIGITS[ones] if ones else "")
+
+
+def _section_matches(wt_text, pat, name, stem):
+    for sec in re.split(r"(?m)^(?=## )", wt_text):
+        if not sec.startswith("## "):
+            continue
+        lines = sec.splitlines()
+        if not pat.search(lines[0]):
+            continue
+        if (name in sec or stem in sec) and any(re.match(r"^\s*-\s+", ln) for ln in lines[1:]):
+            return True
+    return False
+
+
+def _entry_section_ok(wt_text, kind, name):
+    """课堂笔记（MM-DD-）需在对应 MM-DD 节，交叉内容（NN-）需在对应第X站节，且含要点列表。"""
+    stem = name[:-3]
+    if kind == COVERED_KINDS[0]:
+        m = re.match(r"^(\d{1,2})-(\d{1,2})-", stem)
+        if not m:
+            return True
+        mm, dd = int(m.group(1)), int(m.group(2))
+        return _section_matches(wt_text, re.compile(rf"(?<!\d)0?{mm}-0?{dd}(?!\d)"), name, stem)
+    if kind == COVERED_KINDS[2]:
+        m = re.match(r"^(\d{1,2})-", stem)
+        if not m:
+            return True
+        station = _ZH_STATION.format(_zh_int(int(m.group(1))))
+        return _section_matches(wt_text, re.compile(re.escape(station)), name, stem)
+    return True
 
 
 def problems(repo=REPO, files=None):
@@ -79,9 +124,11 @@ def problems(repo=REPO, files=None):
         hit = _is_covered_target(repo, rel)
         if not hit:
             continue
-        course, name = hit
+        course, kind, name = hit
         wt_text = wt_by_course.get(course)
-        if wt_text is not None and name not in wt_text and name[:-3] not in wt_text:
+        if wt_text is None:
+            continue
+        if (name not in wt_text and name[:-3] not in wt_text) or not _entry_section_ok(wt_text, kind, name):
             out.append((course, rel))
     return out
 
@@ -101,68 +148,98 @@ def run(_argv):
     if not probs:
         print(f"Walkthrough 闸门：OK（{len(wt_courses)} 门已建课程的受管笔记与作业全数覆盖）")
         return 0
-    print(f"Walkthrough 闸门：{len(probs)} 篇未在所属课程 Walkthrough.md 登记")
+    print(f"Walkthrough 闸门：{len(probs)} 篇未在所属课程 Walkthrough.md 规范登记")
     for course, rel in probs:
-        print(f"  · [{course}] {rel} -> 需在 {COURSES_DIR}/{course}/{WALKTHROUGH} 加入入口或对应条款")
+        print(
+            f"  · [{course}] {rel} -> 需在 {COURSES_DIR}/{course}/{WALKTHROUGH} "
+            "新建含对应 MM-DD 或第X站的 ## 小节（带「- 」要点）并挂入该文件链接（禁止只把裸链接拼在旧节末尾）"
+        )
     return 1
+
+
+def _with_tree(files_map, fn):
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    d = tempfile.mkdtemp()
+    try:
+        for rel, content in files_map.items():
+            full = os.path.join(d, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as fh:
+                fh.write(content)
+        return fn(d, sorted(files_map.keys()))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def _cases():
     """纯函数自证：构造临时课程树验证覆盖、漏篇与无 Walkthrough 豁免。"""
-    import shutil  # noqa: PLC0415
-    import tempfile  # noqa: PLC0415
-
-    def with_tree(files_map, fn):
-        d = tempfile.mkdtemp()
-        try:
-            for rel, content in files_map.items():
-                full = os.path.join(d, rel)
-                os.makedirs(os.path.dirname(full), exist_ok=True)
-                with open(full, "w", encoding="utf-8") as fh:
-                    fh.write(content)
-            return fn(d, sorted(files_map.keys()))
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
+    wt_rel = f"{COURSES_DIR}/A/{WALKTHROUGH}"
+    note_dir = f"{COURSES_DIR}/A/{COVERED_KINDS[0]}"
+    hw_dir = f"{COURSES_DIR}/A/{COVERED_KINDS[1]}"
 
     def covered_passes():
-        wt_rel = f"{COURSES_DIR}/A/{WALKTHROUGH}"
-        n_rel = f"{COURSES_DIR}/A/{COVERED_KINDS[0]}/09-20-note1.md"
-        idx_rel = f"{COURSES_DIR}/A/{COVERED_KINDS[0]}/index.md"
-        hw_rel = f"{COURSES_DIR}/A/{COVERED_KINDS[1]}/hw1.md"
         tree = {
-            wt_rel: f"# WT\n- [note1]({COVERED_KINDS[0]}/09-20-note1.md)\n- hw1 ([hw1]({COVERED_KINDS[1]}/hw1.md))\n",
-            n_rel: "# note1\n",
-            idx_rel: "# idx\n",
-            hw_rel: "# hw1\n",
+            wt_rel: (
+                "# WT\n\n## 2026-09-20 ｜ intro\n\n- **p1**：v1\n\n"
+                f"→ [note1]({COVERED_KINDS[0]}/09-20-note1.md)\n"
+                f"- hw1 ([hw1]({COVERED_KINDS[1]}/hw1.md))\n"
+            ),
+            f"{note_dir}/09-20-note1.md": "# note1\n",
+            f"{note_dir}/index.md": "# idx\n",
+            f"{hw_dir}/hw1.md": "# hw1\n",
         }
-        return with_tree(tree, lambda d, fs: problems(d, files=fs) == [])
+        return _with_tree(tree, lambda d, fs: problems(d, files=fs) == [])
 
     def missing_note_caught():
-        wt_rel = f"{COURSES_DIR}/A/{WALKTHROUGH}"
-        n_rel = f"{COURSES_DIR}/A/{COVERED_KINDS[0]}/10-01-new.md"
-        tree = {wt_rel: "# WT\n", n_rel: "# new\n"}
-        return with_tree(tree, lambda d, fs: problems(d, files=fs) == [("A", n_rel)])
+        n_rel = f"{note_dir}/10-01-new.md"
+        return _with_tree({wt_rel: "# WT\n", n_rel: "# new\n"}, lambda d, fs: problems(d, files=fs) == [("A", n_rel)])
+
+    def bare_link_in_old_section_caught():
+        n_rel = f"{note_dir}/12-03-new.md"
+        wt = f"# WT\n\n## 2026-11-19 ｜ old\n\n- **p1**：v1\n\n→ [new]({COVERED_KINDS[0]}/12-03-new.md)\n"
+        return _with_tree({wt_rel: wt, n_rel: "# new\n"}, lambda d, fs: problems(d, files=fs) == [("A", n_rel)])
+
+    def heading_without_bullets_caught():
+        n_rel = f"{note_dir}/12-03-new.md"
+        wt = f"# WT\n\n## 2026-12-03 ｜ empty\n\n→ [new]({COVERED_KINDS[0]}/12-03-new.md)\n"
+        return _with_tree({wt_rel: wt, n_rel: "# new\n"}, lambda d, fs: problems(d, files=fs) == [("A", n_rel)])
 
     def missing_homework_caught():
-        wt_rel = f"{COURSES_DIR}/A/{WALKTHROUGH}"
-        hw_rel = f"{COURSES_DIR}/A/{COVERED_KINDS[1]}/hw2.md"
-        tree = {wt_rel: "# WT\n", hw_rel: "# hw2\n"}
-        return with_tree(tree, lambda d, fs: problems(d, files=fs) == [("A", hw_rel)])
+        hw_rel = f"{hw_dir}/hw2.md"
+        return _with_tree({wt_rel: "# WT\n", hw_rel: "# hw2\n"}, lambda d, fs: problems(d, files=fs) == [("A", hw_rel)])
 
     def course_without_walkthrough_exempt():
         tree = {f"{COURSES_DIR}/B/{COVERED_KINDS[0]}/10-26-intro.md": "# intro\n"}
-        return with_tree(tree, lambda d, fs: problems(d, files=fs) == [])
+        return _with_tree(tree, lambda d, fs: problems(d, files=fs) == [])
+
+    def cross_station_checked():
+        c_dir = f"{COURSES_DIR}/A/{COVERED_KINDS[2]}"
+        c_rel = f"{c_dir}/20-motor.md"
+        s19 = _ZH_STATION.format(_zh_int(19))
+        s20 = _ZH_STATION.format(_zh_int(20))
+        bad_wt = f"# WT\n\n## {s19}\n\n- **p1**: v1\n-> [20]({COVERED_KINDS[2]}/20-motor.md)\n"
+        good_wt = f"# WT\n\n## {s20} motor\n\n- **p1**: v1\n-> [20]({COVERED_KINDS[2]}/20-motor.md)\n"
+        return (
+            _with_tree({wt_rel: bad_wt, c_rel: "# 20\n"}, lambda d, fs: problems(d, files=fs) == [("A", c_rel)])
+            and _with_tree({wt_rel: good_wt, c_rel: "# 20\n"}, lambda d, fs: problems(d, files=fs) == [])
+        )
 
     return [
         ("covered_notes_and_homework_pass", covered_passes),
         ("missing_note_caught", missing_note_caught),
+        ("bare_link_in_old_section_caught", bare_link_in_old_section_caught),
+        ("heading_without_bullets_caught", heading_without_bullets_caught),
         ("missing_homework_caught", missing_homework_caught),
         ("course_without_walkthrough_exempt", course_without_walkthrough_exempt),
+        ("cross_station_checked", cross_station_checked),
     ]
 
 
 GATE = meta("Walkthrough 覆盖闸门",
             "已建 Walkthrough.md 的课程，受管课堂笔记与作业必须在 Walkthrough.md 中有对应入口",
+            scopes=("课程总览/*.md",),
             runs_at="commit")
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ id: okf.course.electric_machinery.textbook.index
 name: 教材解析
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-22"
+last_updated: "2026-11-27"
 stewards:
   - team: 电机学课程学习记录
 course: 电机学

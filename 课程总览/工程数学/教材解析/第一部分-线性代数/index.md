@@ -3,7 +3,7 @@ id: okf.course.engineering_math.textbook.part1_index
 name: 第一部分 线性代数
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-11-25"
 stewards:
   - team: 工程数学课程学习记录
 course: 工程数学

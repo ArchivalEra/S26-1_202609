@@ -3,7 +3,7 @@ id: okf.course.electric_machinery.homework.index
 name: 作业
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-12-04"
 stewards:
   - team: 电机学课程学习记录
 course: 电机学

@@ -3,7 +3,7 @@ id: okf.course.circuit_theory.index
 name: 电路原理
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-11-30"
 stewards:
   - team: 电路原理课程学习记录
 course: 电路原理

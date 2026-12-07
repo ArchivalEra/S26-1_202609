@@ -290,6 +290,7 @@ def _cases():
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 GATE = meta("工作区闸门",
             "study/ 不许进 git；根层不许散落转写与照片（归位才能被检索与索引看见）",
+            scopes=("*",),
             runs_at="commit")
 
 if __name__ == "__main__":

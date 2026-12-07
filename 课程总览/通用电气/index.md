@@ -3,7 +3,7 @@ id: okf.course.general_electric.index
 name: 通用电气
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-25"
+last_updated: "2026-12-07"
 stewards:
   - team: 通用电气交叉内容整理
 course: 通用电气
@@ -25,7 +25,7 @@ sources:
 
 ## 分类
 
-[Walkthrough](./Walkthrough.md)（课程主线与锚点入口） · [交叉内容](./交叉内容/index.md)（已入库篇目目录）
+[Walkthrough](./Walkthrough.md)（课程主线与简略依赖入口，含第 1–24 站） · [交叉内容](./交叉内容/index.md)（已入库 24 篇目录）
 
 ## 为什么叫这个名字
 

@@ -243,6 +243,8 @@ def _cases():
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
 GATE = meta("活文档路径闸门",
             "活状态文档里写的仓库内路径必须真实存在（消灭跑不通的判据）",
+            knobs=("REFLECT_DOCS", "REFLECT_READMES"),
+            scopes=("*",),
             runs_at="commit")
 
 if __name__ == "__main__":

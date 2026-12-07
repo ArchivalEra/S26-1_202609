@@ -104,6 +104,7 @@ def _cases():
 GATE = meta(
     "tools_untracked",
     "local tools directory must remain untracked by git and absent from .gitignore whitelists",
+    scopes=(".gitignore", "工具*"),
     runs_at="commit",
 )
 

@@ -3,7 +3,7 @@ id: okf.course.engineering_math.assignments.index
 name: 作业
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-11-27"
 stewards:
   - team: 工程数学课程学习记录
 course: 工程数学

@@ -3,7 +3,7 @@ id: okf.course.electrical_frontier.notes.index
 name: 课堂笔记
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-11-23"
+last_updated: "2026-12-05"
 stewards:
   - team: 电气前沿课程学习记录
 course: 电气前沿

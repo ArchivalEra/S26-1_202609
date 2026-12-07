@@ -3,7 +3,7 @@ id: okf.course.circuit_theory.walkthrough
 name: Walkthrough
 type: Guide
 spec_version: "0.2"
-last_updated: "2026-11-10"
+last_updated: "2026-12-05"
 stewards:
   - team: 电路原理课程学习记录
 course: 电路原理
