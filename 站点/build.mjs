@@ -2074,7 +2074,7 @@ if (symbolUncovered.length > 0) {
             JSON.stringify({ url: m.url, title: m.title, section: sec.heading,
               body: sec.text }) + '\n', 'utf-8');
         } else {
-          writeBodyPieces(`${pageStem}/${sec.id}`, sec.text, sec.heading, m.url, m.title, null);
+          writeBodyPieces(`${pageStem}/${sec.id}.json`, sec.text, sec.heading, m.url, m.title, null);
         }
         idxRows.push({ id: sec.id, heading: sec.heading,
           chars: byteLen, file: `${sec.id}.json` });
@@ -2154,10 +2154,44 @@ if (symbolUncovered.length > 0) {
   };
   const treeText = render(root, 0);
 
+  const pottageSrc = path.join(SITE_DIR, 'Pottage.py');
+  if (!fs.existsSync(pottageSrc)) {
+    throw new Error('[Pottage] 缺少 站点/Pottage.py');
+  }
+  copyFileAtomic(pottageSrc, path.join(DIST_DIR, 'machine', 'Pottage.py'));
+
+  // 确定性指纹：覆盖 dist/machine/ 下除 Birthright.html 外全部产物（含 Pottage.py 与所有页面/小节/符号 JSON），
+  // 写入 Birthright.html 头部识别码；任何页面更新都会联动改变 Birthright.html 内容与 HTTP ETag。
+  const machineHash = (() => {
+    const machDir = path.join(DIST_DIR, 'machine');
+    const relFiles = [];
+    const walk = (d) => {
+      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, ent.name);
+        if (ent.isDirectory()) walk(p);
+        else {
+          const rel = path.relative(machDir, p).split(path.sep).join('/');
+          if (rel !== 'Birthright.html') relFiles.push(rel);
+        }
+      }
+    };
+    walk(machDir);
+    relFiles.sort();
+    const h = createHash('sha256');
+    for (const rel of relFiles) {
+      h.update(rel);
+      h.update('\0');
+      h.update(fs.readFileSync(path.join(machDir, rel)));
+      h.update('\0');
+    }
+    return h.digest('hex').slice(0, 16);
+  })();
+
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="machine-hash" content="${machineHash}">
 <title>Birthright</title>
 <style>
 body{margin:0;padding:1.5rem;background:#14110f;color:#e8e2da;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -2173,6 +2207,7 @@ a:hover{text-decoration:underline}
 <p>每条都是完整网址，直接可取。整页 JSON 里是渲染前的源文（正文 + TeX 原文 + 图片完整 URL）。</p>
 <p>页面太大取不全时，改取同名的目录下的 <code>_index.json</code>：它按小节列出每片（heading / 字数 / 文件名），挑中哪片就取 <code>&lt;页面&gt;/&lt;file&gt;</code>。</p>
 <p>符号词典与课程包链规则见 <a href="${machineBase}symbols/index.json">${machineBase}symbols/index.json</a>（每页 JSON 亦附带本页生效 <code>symbols</code> 上下文）。</p>
+<p>无 <code>webfetch</code> 仅本地 <code>read</code> 时，可用并列路径 <a href="${machineBase}Pottage.py">${machineBase}Pottage.py</a>（<code>python3 Pottage.py</code>）拉取本目录全量镜像到本地文件夹并保持树导航；更新仅锚定本页识别码（<code>${machineHash}</code>）与 ETag，未变不拉、已变删旧重拉。</p>
 <pre>${treeText.replace(/&lt;/, '&lt;')}</pre>
 </body>
 </html>

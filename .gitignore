@@ -605,6 +605,8 @@
 !/站点/plugins/template-backtick.test.mjs
 !/站点/plugins/site-helpers.mjs
 !/站点/plugins/site-helpers.test.mjs
+!/站点/plugins/pottage.test.mjs
+!/站点/Pottage.py
 !/站点/plugins/whitelist-tracked.test.mjs
 !/站点/adapters/marked.mjs
 !/站点/markdown.mjs
