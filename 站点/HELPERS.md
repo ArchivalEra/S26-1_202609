@@ -3,7 +3,7 @@
 本文件随构建原样发布到 `https://isui.ren/repo/S26-1_202609/HELPERS.md`，只说明当前页面按需加载的 `window.__siteHelpers`（实现见仓内 `站点/plugins/site-helpers.mjs`）。
 
 - **只想直接读取源文（Markdown / TeX）**：不需要打开交互页或加载脚本，直接读取 [`Birthright.html`](https://isui.ren/repo/S26-1_202609/machine/Birthright.html)（任意 `.html` 页面对应 `machine/...json`）。
-- **无 `webfetch` 仅能本地 `read`**：运行与 `Birthright.html` 并列的 [`Pottage.py`](https://isui.ren/repo/S26-1_202609/machine/Pottage.py)（`python3 Pottage.py`），主动爬取全站 `/machine/` 页面与符号包进本地文件夹，并重写本地 `Birthright.html` 树指针；手动更新仅看 `Birthright.html` 的识别码与 `ETag`，未变跳过、已变整目录删旧重拉。
+- **无 `webfetch` 仅能本地 `read`**：运行与 `Birthright.html` 并列的 [`Pottage.py`](https://isui.ren/repo/S26-1_202609/machine/Pottage.py)（`python3 Pottage.py`），先缓存同级 `Birthright.html` 识别码再抓取远端比对；若未落地或识别码变化，则下载 [`Pottage.tar.zst`](https://isui.ren/repo/S26-1_202609/machine/Pottage.tar.zst) 并删旧重建 `S26-1课程知识库Pottage载体` 子目录，保留本地 `Birthright.html` 树导航。
 - **需要在浏览器页内检索、翻页、展开折叠解答、查符号或取图转码**：在页面加载 `?helpers=1`。
 
 ---

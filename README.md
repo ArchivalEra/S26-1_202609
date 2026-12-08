@@ -60,7 +60,7 @@
 - [`AGENTS.md`](./AGENTS.md)：仓内常驻规则、课表红线与工作流总路由
 - [`HELPERS.md`](https://isui.ren/repo/S26-1_202609/HELPERS.md)（仓内 `./站点/HELPERS.md`）：页面 `?helpers=1` 便利函数文档
 - [`Birthright.html`](https://isui.ren/repo/S26-1_202609/machine/Birthright.html)：全站只读源文镜像树（每页含 `_index.json` 小节目录、全文检索在 [`search/index.json`](https://isui.ren/repo/S26-1_202609/search/index.json)、页内符号数据见 `#sym-glossary-json`）
-- [`Pottage.py`](https://isui.ren/repo/S26-1_202609/machine/Pottage.py)（仓内 `./站点/Pottage.py`）：与 `Birthright.html` 并列的离线整站拉取脚本，面向无 `webfetch` 仅本地 `read` 的 Agent，仅锚定 `Birthright.html` 的识别码与 ETag 判定是否删旧重拉，并在本地保留可导航的 Birthright 树
+- [`Pottage.py`](https://isui.ren/repo/S26-1_202609/machine/Pottage.py)（仓内 `./站点/Pottage.py`）：与 `Birthright.html` 并列的离线整站同步脚本（配套 zstd 固实包 [`Pottage.tar.zst`](https://isui.ren/repo/S26-1_202609/machine/Pottage.tar.zst)），面向无 `webfetch` 仅本地 `read` 的 Agent，每次必抓 `Birthright.html` 比对同级识别码决定是否下载解压 `S26-1课程知识库Pottage载体` 子目录并保留本地树导航
 
 ## 维护与许可
 

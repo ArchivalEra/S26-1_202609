@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import katex from 'katex';
 import { createMarkdownRenderer } from './markdown.mjs';
 // 自建 TeX 解析器 → IR → 可替换的展示引擎，符号判定与展示共用同一棵树。
@@ -2160,25 +2161,81 @@ if (symbolUncovered.length > 0) {
   }
   copyFileAtomic(pottageSrc, path.join(DIST_DIR, 'machine', 'Pottage.py'));
 
-  // 确定性指纹：覆盖 dist/machine/ 下除 Birthright.html 外全部产物（含 Pottage.py 与所有页面/小节/符号 JSON），
-  // 写入 Birthright.html 头部识别码；任何页面更新都会联动改变 Birthright.html 内容与 HTTP ETag。
-  const machineHash = (() => {
-    const machDir = path.join(DIST_DIR, 'machine');
-    const relFiles = [];
-    const walk = (d) => {
-      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
-        const p = path.join(d, ent.name);
-        if (ent.isDirectory()) walk(p);
-        else {
-          const rel = path.relative(machDir, p).split(path.sep).join('/');
-          if (rel !== 'Birthright.html') relFiles.push(rel);
-        }
+  // Pottage.tar.zst：固实 zstd 极限压缩 dist/machine/ 下非 Birthright/Pottage 的全部页面、小节与符号包，
+  // 供 Pottage.py 一次性拉取解压（体积压到 < 1.5 MB），无需砍掉图片链接。
+  const machDir = path.join(DIST_DIR, 'machine');
+  const machRelFiles = [];
+  (function walkMach(d) {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, ent.name);
+      if (ent.isDirectory()) walkMach(p);
+      else {
+        const rel = path.relative(machDir, p).split(path.sep).join('/');
+        if (rel !== 'Birthright.html' && !rel.startsWith('Pottage.')) machRelFiles.push(rel);
       }
-    };
-    walk(machDir);
-    relFiles.sort();
+    }
+  })(machDir);
+  machRelFiles.sort();
+
+  const tarOct = (n, len) => n.toString(8).padStart(len - 1, '0') + '\0';
+  const makeTarHeader = (nameBuf, size, typeChar) => {
+    const h = Buffer.alloc(512);
+    nameBuf.copy(h, 0, 0, Math.min(100, nameBuf.length));
+    h.write(tarOct(0o644, 8), 100);
+    h.write(tarOct(0, 8), 108);
+    h.write(tarOct(0, 8), 116);
+    h.write(tarOct(size, 12), 124);
+    h.write(tarOct(1767225600, 12), 136);
+    h.fill(' ', 148, 156);
+    h[156] = typeChar.charCodeAt(0);
+    h.write('ustar\0' + '00', 257);
+    let sum = 0;
+    for (let i = 0; i < 512; i += 1) sum += h[i];
+    h.write(tarOct(sum, 7) + ' ', 148);
+    return h;
+  };
+  const pushTarChunk = (chunks, header, body) => {
+    chunks.push(header, body);
+    const rem = body.length % 512;
+    if (rem) chunks.push(Buffer.alloc(512 - rem));
+  };
+  const makePaxRecord = (rel) => {
+    const tail = Buffer.from(` path=${rel}\n`, 'utf-8');
+    let len = tail.length + 1;
+    while (String(len).length + tail.length !== len) len = String(len).length + tail.length;
+    return Buffer.concat([Buffer.from(String(len), 'utf-8'), tail]);
+  };
+  const writeMachineTarZst = (outPath, files) => {
+    const chunks = [];
+    for (const rel of files) {
+      const data = fs.readFileSync(path.join(machDir, rel));
+      const nameBuf = Buffer.from(rel, 'utf-8');
+      let ustarName = nameBuf;
+      if (nameBuf.length > 100) {
+        const paxData = makePaxRecord(rel);
+        pushTarChunk(chunks, makeTarHeader(Buffer.from('PaxHeader', 'utf-8'), paxData.length, 'x'), paxData);
+        ustarName = Buffer.from('pax-entry', 'utf-8');
+      }
+      pushTarChunk(chunks, makeTarHeader(ustarName, data.length, '0'), data);
+    }
+    chunks.push(Buffer.alloc(1024));
+    const zstBuf = zlib.zstdCompressSync(Buffer.concat(chunks), {
+      params: {
+        [zlib.constants.ZSTD_c_compressionLevel]: 19,
+        [zlib.constants.ZSTD_c_enableLongDistanceMatching]: 1,
+      },
+    });
+    fs.writeFileSync(outPath, zstBuf);
+    return zstBuf.length;
+  };
+  const zstBytes = writeMachineTarZst(path.join(machDir, 'Pottage.tar.zst'), machRelFiles);
+  console.log(`[Pottage] ${machRelFiles.length} 份文件极限压缩 → dist/machine/Pottage.tar.zst（${(zstBytes / 1024 / 1024).toFixed(2)} MB）`);
+
+  // 确定性指纹：覆盖 dist/machine/ 下除 Birthright.html 外全部产物（含 Pottage.py / Pottage.tar.zst 与全部 JSON），
+  // 写入 Birthright.html 头部识别码；任何页面或打包产物更新都会联动改变 Birthright.html 内容。
+  const machineHash = (() => {
     const h = createHash('sha256');
-    for (const rel of relFiles) {
+    for (const rel of [...machRelFiles, 'Pottage.py', 'Pottage.tar.zst']) {
       h.update(rel);
       h.update('\0');
       h.update(fs.readFileSync(path.join(machDir, rel)));
@@ -2207,7 +2264,7 @@ a:hover{text-decoration:underline}
 <p>每条都是完整网址，直接可取。整页 JSON 里是渲染前的源文（正文 + TeX 原文 + 图片完整 URL）。</p>
 <p>页面太大取不全时，改取同名的目录下的 <code>_index.json</code>：它按小节列出每片（heading / 字数 / 文件名），挑中哪片就取 <code>&lt;页面&gt;/&lt;file&gt;</code>。</p>
 <p>符号词典与课程包链规则见 <a href="${machineBase}symbols/index.json">${machineBase}symbols/index.json</a>（每页 JSON 亦附带本页生效 <code>symbols</code> 上下文）。</p>
-<p>无 <code>webfetch</code> 仅本地 <code>read</code> 时，可用并列路径 <a href="${machineBase}Pottage.py">${machineBase}Pottage.py</a>（<code>python3 Pottage.py</code>）拉取本目录全量镜像到本地文件夹并保持树导航；更新仅锚定本页识别码（<code>${machineHash}</code>）与 ETag，未变不拉、已变删旧重拉。</p>
+<p>无 <code>webfetch</code> 仅本地 <code>read</code> 时，可用并列路径 <a href="${machineBase}Pottage.py">${machineBase}Pottage.py</a>（<code>python3 Pottage.py</code>）检查同级 <code>Birthright.html</code> 识别码（<code>${machineHash}</code>），有更新时自动下载 <a href="${machineBase}Pottage.tar.zst">${machineBase}Pottage.tar.zst</a> 并重建 <code>S26-1课程知识库Pottage载体</code> 文件夹。</p>
 <pre>${treeText.replace(/&lt;/, '&lt;')}</pre>
 </body>
 </html>
