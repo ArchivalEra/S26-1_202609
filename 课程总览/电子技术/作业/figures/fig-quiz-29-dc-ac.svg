@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 290" width="790" height="290">
+<rect width="790" height="290" fill="#ffffff"/>
+<style>
+  text { font-family: "Noto Sans CJK SC", "DejaVu Sans", Arial, sans-serif; fill: #1e293b; font-size: 13px; }
+  .lbl { font-size: 13px; font-weight: 600; }
+  .sub { font-size: 11px; fill: #475569; }
+  .title { font-size: 14px; font-weight: 700; }
+  .wire { stroke: #1e293b; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .gate { stroke: #1e293b; stroke-width: 2; fill: #ffffff; }
+  .dot { fill: #1e293b; }
+  .dash { stroke: #94a3b8; stroke-width: 1.1; stroke-dasharray: 4,3; fill: none; }
+  .qwire { stroke: #0f766e; stroke-width: 2.2; fill: none; stroke-linejoin: round; }
+  .arr { fill: #dc2626; stroke: #dc2626; stroke-width: 1.5; }
+</style>
+<!-- Left: DC Path -->
+<text x="160" y="24" text-anchor="middle" class="title">(1) 直流通路（C1、C2 开路）</text>
+<line x1="65" y1="48" x2="255" y2="48" class="wire"/>
+<text x="160" y="40" text-anchor="middle" class="lbl">+VCC = +12 V</text>
+<line x1="95" y1="48" x2="95" y2="70" class="wire"/>
+<rect x="88" y="70" width="14" height="36" class="gate"/><text x="81" y="92" text-anchor="end" class="lbl">Rb1</text>
+<line x1="95" y1="106" x2="95" y2="152" class="wire"/>
+<rect x="88" y="152" width="14" height="36" class="gate"/><text x="81" y="174" text-anchor="end" class="lbl">Rb2</text>
+<line x1="95" y1="188" x2="95" y2="235" class="wire"/>
+<line x1="95" y1="235" x2="95" y2="245" class="wire"/><line x1="83" y1="245" x2="107" y2="245" class="wire"/><line x1="87" y1="250" x2="103" y2="250" class="wire"/><line x1="91" y1="255" x2="99" y2="255" class="wire"/>
+<line x1="220" y1="48" x2="220" y2="66" class="wire"/>
+<rect x="213" y="66" width="14" height="36" class="gate"/><text x="234" y="88" text-anchor="start" class="lbl">Rc</text>
+<line x1="220" y1="102" x2="220" y2="118" class="wire"/>
+<line x1="95" y1="134" x2="185" y2="134" class="wire"/><circle cx="95" cy="134" r="3" class="dot"/>
+<line x1="185" y1="118" x2="185" y2="150" class="wire"/>
+<line x1="185" y1="127" x2="220" y2="118" class="wire"/>
+<line x1="185" y1="141" x2="220" y2="150" class="wire"/>
+<polygon points="205,146 218,149 209,140" class="dot"/>
+<circle cx="204" cy="134" r="21" class="wire"/>
+<text x="171" y="128" class="sub">B</text>
+<text x="226" y="118" class="sub">C</text>
+<text x="226" y="156" class="sub">E</text>
+<line x1="220" y1="150" x2="220" y2="168" class="wire"/>
+<rect x="213" y="168" width="14" height="36" class="gate"/><text x="234" y="190" text-anchor="start" class="lbl">Re</text>
+<line x1="220" y1="204" x2="220" y2="235" class="wire"/>
+<line x1="220" y1="235" x2="220" y2="245" class="wire"/><line x1="208" y1="245" x2="232" y2="245" class="wire"/><line x1="212" y1="250" x2="228" y2="250" class="wire"/><line x1="216" y1="255" x2="224" y2="255" class="wire"/>
+
+<!-- Divider -->
+<line x1="295" y1="20" x2="295" y2="270" class="dash"/>
+
+<!-- Right: AC Small-Signal Equivalent Circuit -->
+<text x="540" y="24" text-anchor="middle" class="title">(2) 微变等效电路（Re 未旁路）</text>
+<!-- Input ui cleanly separated to left of circles -->
+<circle cx="350" cy="82" r="3.5" class="gate"/>
+<text x="338" y="86" text-anchor="end" class="sub">+</text>
+<circle cx="350" cy="232" r="3.5" class="gate"/>
+<text x="338" y="236" text-anchor="end" class="sub">-</text>
+<text x="335" y="162" text-anchor="end" class="lbl">ui</text>
+<line x1="354" y1="82" x2="505" y2="82" class="wire"/>
+<line x1="354" y1="232" x2="725" y2="232" class="wire"/>
+<!-- Rb1 // Rb2 with proper margin -->
+<circle cx="420" cy="82" r="3" class="dot"/><circle cx="420" cy="232" r="3" class="dot"/>
+<line x1="420" y1="82" x2="420" y2="136" class="wire"/>
+<rect x="413" y="136" width="14" height="36" class="gate"/><text x="406" y="158" text-anchor="end" class="lbl">Rb1//Rb2</text>
+<line x1="420" y1="172" x2="420" y2="232" class="wire"/>
+<!-- ib arrow on top horizontal wire before rbe, NO overlap -->
+<text x="466" y="73" text-anchor="middle" class="sub">ib →</text>
+<!-- rbe -->
+<line x1="505" y1="82" x2="505" y2="98" class="wire"/>
+<rect x="498" y="98" width="14" height="36" class="gate"/><text x="491" y="120" text-anchor="end" class="lbl">rbe</text>
+<line x1="505" y1="134" x2="505" y2="156" class="wire"/>
+<text x="505" y="72" text-anchor="middle" class="sub">B</text>
+<!-- E label clearly ABOVE E-bus or below-left of dot -->
+<text x="513" y="149" class="sub">E</text>
+<!-- E node to Re to ground -->
+<line x1="505" y1="156" x2="590" y2="156" class="wire"/>
+<circle cx="548" cy="156" r="3" class="dot"/><circle cx="548" cy="232" r="3" class="dot"/>
+<line x1="548" y1="156" x2="548" y2="174" class="wire"/>
+<rect x="541" y="174" width="14" height="36" class="gate"/><text x="562" y="196" text-anchor="start" class="lbl">Re</text>
+<line x1="548" y1="210" x2="548" y2="232" class="wire"/>
+<!-- Controlled current source beta*ib pointing down from C to E -->
+<line x1="590" y1="82" x2="590" y2="100" class="wire"/>
+<circle cx="590" cy="116" r="15" class="gate"/>
+<line x1="590" y1="105" x2="590" y2="126" class="wire"/>
+<polygon points="586,121 594,121 590,128" class="dot"/>
+<line x1="590" y1="131" x2="590" y2="156" class="wire"/>
+<text x="610" y="120" class="lbl">&#946;ib</text>
+<text x="590" y="72" text-anchor="middle" class="sub">C</text>
+<!-- Top wire C to output -->
+<line x1="590" y1="82" x2="725" y2="82" class="wire"/>
+<!-- Rc & RL -->
+<circle cx="655" cy="82" r="3" class="dot"/><circle cx="655" cy="232" r="3" class="dot"/>
+<line x1="655" y1="82" x2="655" y2="136" class="wire"/>
+<rect x="648" y="136" width="14" height="36" class="gate"/><text x="667" y="158" text-anchor="start" class="lbl">Rc</text>
+<line x1="655" y1="172" x2="655" y2="232" class="wire"/>
+<circle cx="698" cy="82" r="3" class="dot"/><circle cx="698" cy="232" r="3" class="dot"/>
+<line x1="698" y1="82" x2="698" y2="136" class="wire"/>
+<rect x="691" y="136" width="14" height="36" class="gate"/><text x="710" y="158" text-anchor="start" class="lbl">RL</text>
+<line x1="698" y1="172" x2="698" y2="232" class="wire"/>
+<!-- uo -->
+<circle cx="729" cy="82" r="3.5" class="gate"/>
+<circle cx="729" cy="232" r="3.5" class="gate"/>
+<text x="740" y="86" class="sub">+</text>
+<text x="740" y="236" class="sub">-</text>
+<text x="740" y="162" class="lbl">uo</text>
+</svg>

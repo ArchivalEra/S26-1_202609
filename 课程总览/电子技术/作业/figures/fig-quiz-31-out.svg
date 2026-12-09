@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 605 405" width="605" height="405">
+<rect width="605" height="405" fill="#ffffff"/>
+<style>
+  text { font-family: "Noto Sans CJK SC", "DejaVu Sans", Arial, sans-serif; fill: #1e293b; font-size: 13px; }
+  .lbl { font-size: 13px; font-weight: 600; }
+  .sub { font-size: 11px; fill: #475569; }
+  .title { font-size: 14px; font-weight: 700; }
+  .wire { stroke: #1e293b; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .gate { stroke: #1e293b; stroke-width: 2; fill: #ffffff; }
+  .dot { fill: #1e293b; }
+  .dash { stroke: #94a3b8; stroke-width: 1.1; stroke-dasharray: 4,3; fill: none; }
+  .qwire { stroke: #0f766e; stroke-width: 2.2; fill: none; stroke-linejoin: round; }
+  .arr { fill: #dc2626; stroke: #dc2626; stroke-width: 1.5; }
+</style>
+<text x="302" y="22" text-anchor="middle" class="title">(a) 上升沿边沿 JK 触发器输出 Q 波形（初态 Q=0）</text>
+<line x1="90" y1="39" x2="90" y2="204" class="dash"/><line x1="185" y1="39" x2="185" y2="204" class="dash"/><line x1="280" y1="39" x2="280" y2="204" class="dash"/><line x1="375" y1="39" x2="375" y2="204" class="dash"/><line x1="470" y1="39" x2="470" y2="204" class="dash"/>
+<text x="28" y="61" class="lbl">CP</text><polyline points="55,65 90,65 90,39 150,39 150,65 185,65 185,39 245,39 245,65 280,65 280,39 340,39 340,65 375,65 375,39 435,39 435,65 470,65 470,39 530,39 530,65 575,65" class="wire"/><polygon points="86,56 94,56 90,47" class="arr"/><polygon points="181,56 189,56 185,47" class="arr"/><polygon points="276,56 284,56 280,47" class="arr"/><polygon points="371,56 379,56 375,47" class="arr"/><polygon points="466,56 474,56 470,47" class="arr"/>
+<text x="28" y="104" class="lbl">J</text><polyline points="55,108 125,108 125,84 258,84 258,108 360,108 360,84 488,84 488,108 575,108" class="wire"/>
+<text x="28" y="147" class="lbl">K</text><polyline points="55,151 170,151 170,127 268,127 268,151 405,151 405,127 512,127 512,151 575,151" class="wire"/>
+<text x="28" y="192" class="lbl" style="fill:#0f766e">Q(a)</text><polyline points="55,198 185,198 185,172 470,172 470,198 575,198" class="qwire"/>
+<text x="137" y="191" text-anchor="middle" class="sub">0</text>
+<text x="232" y="188" text-anchor="middle" class="sub">1（翻转）</text>
+<text x="327" y="188" text-anchor="middle" class="sub">1（保持）</text>
+<text x="422" y="188" text-anchor="middle" class="sub">1（置1）</text>
+<text x="522" y="191" text-anchor="middle" class="sub">0</text>
+
+<text x="302" y="234" text-anchor="middle" class="title">(b) 上升沿边沿 D 触发器输出 Q 波形（初态 Q=0）</text>
+<line x1="90" y1="249" x2="90" y2="372" class="dash"/><line x1="185" y1="249" x2="185" y2="372" class="dash"/><line x1="280" y1="249" x2="280" y2="372" class="dash"/><line x1="375" y1="249" x2="375" y2="372" class="dash"/><line x1="470" y1="249" x2="470" y2="372" class="dash"/>
+<text x="28" y="271" class="lbl">CP</text><polyline points="55,275 90,275 90,249 150,249 150,275 185,275 185,249 245,249 245,275 280,275 280,249 340,249 340,275 375,275 375,249 435,249 435,275 470,275 470,249 530,249 530,275 575,275" class="wire"/><polygon points="86,266 94,266 90,257" class="arr"/><polygon points="181,266 189,266 185,257" class="arr"/><polygon points="276,266 284,266 280,257" class="arr"/><polygon points="371,266 379,266 375,257" class="arr"/><polygon points="466,266 474,266 470,257" class="arr"/>
+<text x="28" y="314" class="lbl">D</text><polyline points="55,318 75,318 75,294 167,294 167,318 265,318 265,294 420,294 420,318 500,318 500,294 575,294" class="wire"/>
+<text x="28" y="359" class="lbl" style="fill:#0f766e">Q(b)</text><polyline points="55,365 90,365 90,339 185,339 185,365 280,365 280,339 470,339 470,365 575,365" class="qwire"/>
+<text x="72" y="358" text-anchor="middle" class="sub">0</text>
+<text x="137" y="354" text-anchor="middle" class="sub">1</text>
+<text x="232" y="358" text-anchor="middle" class="sub">0</text>
+<text x="327" y="354" text-anchor="middle" class="sub">1</text>
+<text x="422" y="354" text-anchor="middle" class="sub">1</text>
+<text x="522" y="358" text-anchor="middle" class="sub">0</text>
+</svg>
