@@ -3,7 +3,7 @@ id: okf.course.power_bigdata_ai.notes.index
 name: 课堂笔记
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-12-07"
+last_updated: "2026-12-09"
 stewards:
   - team: 电力大数据与人工智能课程学习记录
 course: 电力大数据与人工智能
@@ -28,3 +28,4 @@ sources:
 | 2026-11-17 | 特征选择度量分类、信息熵与互信息 | [11-17 特征选择与信息熵](./11-17-特征选择与信息熵.md) |
 | 2026-11-24 | 特征提取（CV/CNN）与组合特征选择方法 | [11-24 特征提取与选择](./11-24-特征提取与选择.md) |
 | 2026-12-01 | Embedded/LightGBM 特征筛选与电网实用动态安全域 | [12-01 LightGBM 与电网安全域](./12-01-LightGBM与电网安全域.md) |
+| 2026-12-08 | 实用动态安全域（PDSR）SVM 拟合与安全裕度、增量学习 15 分钟更新及检修计划迁移 | [12-08 动态安全域更新与迁移](./12-08-动态安全域更新与迁移.md) |
