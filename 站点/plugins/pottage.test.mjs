@@ -94,26 +94,47 @@ ${pageLink}</pre>
   return { birthright, archive: buildTarZstBuffer(entries) };
 }
 
+function serveBirthright(state, res, birthright) {
+  if (state.failBirthrightOnce > 0) {
+    state.failBirthrightOnce -= 1;
+    res.writeHead(502);
+    res.end('temporary 502');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(birthright);
+}
+
+function serveArchive(state, res, archive) {
+  if (state.failArchiveOnce > 0) {
+    state.failArchiveOnce -= 1;
+    res.writeHead(503);
+    res.end('temporary 503');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'application/zstd', 'Content-Length': String(archive.length) });
+  if (state.truncateArchiveOnce > 0) {
+    state.truncateArchiveOnce -= 1;
+    res.end(archive.subarray(0, Math.max(1, Math.floor(archive.length / 2))));
+    return;
+  }
+  res.end(archive);
+}
+
 function startMockServer(state) {
   const server = http.createServer((req, res) => {
     const reqPath = decodeURIComponent(req.url.split('?')[0]);
     state.hits.push(reqPath);
-    if (state.failMode) {
-      res.writeHead(502);
-      res.end('bad gateway');
+    if (state.userAgents) state.userAgents.push(req.headers['user-agent'] || '');
+    const fixedStatus = state.failStatus || (state.failMode ? 502 : 0);
+    if (fixedStatus) {
+      res.writeHead(fixedStatus);
+      res.end('error');
       return;
     }
     const { birthright, archive } = makeFixture(state.baseUrl, state.rev);
-    if (reqPath === '/machine/Birthright.html') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(birthright);
-      return;
-    }
-    if (reqPath === '/machine/Pottage.tar.zst') {
-      res.writeHead(200, { 'Content-Type': 'application/zstd', 'Content-Length': String(archive.length) });
-      res.end(archive);
-      return;
-    }
+    if (reqPath === '/machine/Birthright.html') return serveBirthright(state, res, birthright);
+    if (reqPath === '/machine/Pottage.tar.zst') return serveArchive(state, res, archive);
     res.writeHead(404);
     res.end('not found');
   });
@@ -199,6 +220,59 @@ test('Pottage.py 在网络异常或非 200 时报错 fetch failed 且退出非�
       runPottage(['-u', `${state.baseUrl}Birthright.html`], workspace),
       (err) => err.code === 1 && /fetch failed/.test(err.stderr),
     );
+    assert.equal(state.hits.length, 3, '502 应按默认 retries=3 重试 3 次');
+
+    state.hits.length = 0;
+    state.failMode = false;
+    state.failStatus = 404;
+    await assert.rejects(
+      runPottage(['-u', `${state.baseUrl}Birthright.html`], workspace),
+      (err) => err.code === 1 && /HTTP 404/.test(err.stderr),
+    );
+    assert.equal(state.hits.length, 1, '404 非临时错误不应重试');
+  } finally {
+    server.close();
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('Pottage.py 发送 User-Agent 并在 Birthright/大包临时失败或截断时自动重试成功', async () => {
+  const state = {
+    rev: 1,
+    failMode: false,
+    failBirthrightOnce: 1,
+    failArchiveOnce: 1,
+    truncateArchiveOnce: 1,
+    hits: [],
+    userAgents: [],
+    baseUrl: '',
+  };
+  const server = await startMockServer(state);
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'pottage-retry-'));
+  const carrier = path.join(workspace, CARRIER);
+  try {
+    const birthrightUrl = `${state.baseUrl}Birthright.html`;
+    const out = await runPottage(['-u', birthrightUrl, '--retries', '4'], workspace);
+    assert.match(out, /第 2\/4 次重试/);
+    assert.match(out, /完成/);
+    assert.deepEqual(state.hits, [
+      '/machine/Birthright.html',
+      '/machine/Birthright.html',
+      '/machine/Pottage.tar.zst',
+      '/machine/Pottage.tar.zst',
+      '/machine/Pottage.tar.zst',
+    ]);
+    assert.ok(state.userAgents.length === 5);
+    for (const ua of state.userAgents) {
+      assert.ok(ua.startsWith('Mozilla/5.0'), `默认 User-Agent 异常: ${ua}`);
+      assert.ok(!/Python-urllib/i.test(ua), `不应发送 Python-urllib UA: ${ua}`);
+    }
+    assert.ok(existsSync(path.join(carrier, '旧课/旧笔记.json')));
+
+    state.hits.length = 0;
+    state.userAgents.length = 0;
+    await runPottage(['-u', birthrightUrl, '--user-agent', 'CustomAgent/2.0'], workspace);
+    assert.deepEqual(state.userAgents, ['CustomAgent/2.0']);
   } finally {
     server.close();
     rmSync(workspace, { recursive: true, force: true });

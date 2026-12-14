@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import http.client
 import importlib
 import io
 import json
@@ -29,9 +30,11 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+import zlib
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TypeVar
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 DEFAULT_BIRTHRIGHT_URL = "https://isui.ren/repo/S26-1_202609/machine/Birthright.html"
@@ -40,6 +43,14 @@ CARRIER_DIR_NAME = "S26-1课程知识库Pottage载体"
 ARCHIVE_NAME = "Pottage.tar.zst"
 HTTP_TIMEOUT = 30
 CHUNK_BYTES = 65536
+DEFAULT_RETRIES = 3
+DEFAULT_RETRY_BACKOFF = 0.5
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+RETRYABLE_HTTP_CODES = frozenset({408, 425, 429, 500, 502, 503, 504})
+_T = TypeVar("_T")
 
 _PRE_RE = re.compile(r"<pre>([\s\S]*?)</pre>")
 _CONT_RE = re.compile(r"(?:\n\n)?剩余见(https?://[^\s<>\"]+)$")
@@ -108,38 +119,121 @@ def _decode_gzip(headers: dict[str, str], body: bytes) -> bytes:
     return body
 
 
-def fetch_birthright_bytes(url: str, retries: int = 3) -> bytes:
-    """Fetch Birthright.html bytes; raise FetchFailedError on any network or HTTP error."""
-    req = urllib.request.Request(
+def _build_request(
+    url: str,
+    *,
+    accept_encoding: str,
+    user_agent: str,
+) -> urllib.request.Request:
+    """Build an HTTP GET request with standard cache-bypass and User-Agent headers."""
+    return urllib.request.Request(
         encode_url(url),
-        headers={"Accept-Encoding": "gzip", "Cache-Control": "no-cache"},
+        headers={
+            "Accept-Encoding": accept_encoding,
+            "Cache-Control": "no-cache",
+            "User-Agent": user_agent or DEFAULT_USER_AGENT,
+        },
     )
-    last_err: Exception | None = None
-    for attempt in range(retries):
+
+
+def _retry_sleep_seconds(
+    attempt: int,
+    backoff: float,
+    retry_after: str | None = None,
+) -> float:
+    """Compute retry delay in seconds, honoring numeric Retry-After when present."""
+    if retry_after:
         try:
-            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
-                if resp.status != 200:
-                    raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
-                resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-                return _decode_gzip(resp_headers, resp.read())
+            delay = float(retry_after.strip())
+            if delay >= 0:
+                return min(delay, 10.0)
+        except ValueError:
+            pass
+    return max(0.0, backoff) * (2**attempt)
+
+
+def _run_with_retry(
+    url: str,
+    retries: int,
+    backoff: float,
+    action: Callable[[], _T],
+) -> _T:
+    """Execute an HTTP operation with retries on transient network and HTTP errors."""
+    attempts = max(1, retries)
+    last_exc: Exception | None = None
+    last_msg: str | None = None
+    for attempt in range(attempts):
+        retry_after: str | None = None
+        try:
+            return action()
         except urllib.error.HTTPError as exc:
-            raise FetchFailedError(f"fetch failed: HTTP {exc.code} ({url})") from exc
-        except (OSError, urllib.error.URLError) as exc:
-            last_err = exc
-            if attempt + 1 < retries:
-                time.sleep(0.3 * (attempt + 1))
-    raise FetchFailedError(f"fetch failed: {url} ({last_err})") from last_err
+            msg = f"fetch failed: HTTP {exc.code} ({url})"
+            if exc.code not in RETRYABLE_HTTP_CODES:
+                raise FetchFailedError(msg) from exc
+            last_exc = exc
+            last_msg = msg
+            if exc.headers:
+                retry_after = exc.headers.get("Retry-After")
+        except (
+            OSError,
+            urllib.error.URLError,
+            http.client.HTTPException,
+            gzip.BadGzipFile,
+            zlib.error,
+            EOFError,
+        ) as exc:
+            last_exc = exc
+            last_msg = f"fetch failed: {url} ({exc})"
+
+        if attempt + 1 < attempts:
+            delay = _retry_sleep_seconds(attempt, backoff, retry_after)
+            log(f"[Pottage] 请求失败，{delay:.1f}s 后第 {attempt + 2}/{attempts} 次重试：{last_msg}")
+            if delay > 0:
+                time.sleep(delay)
+
+    raise FetchFailedError(last_msg or f"fetch failed: {url}") from last_exc
 
 
-def download_to_file(url: str, dest: Path) -> int:
-    """Stream Pottage.tar.zst to local file; raise FetchFailedError on any failure."""
-    req = urllib.request.Request(
-        encode_url(url),
-        headers={"Cache-Control": "no-cache", "Accept-Encoding": "identity"},
-    )
-    try:
+def fetch_birthright_bytes(
+    url: str,
+    retries: int = DEFAULT_RETRIES,
+    backoff: float = DEFAULT_RETRY_BACKOFF,
+    user_agent: str = DEFAULT_USER_AGENT,
+) -> bytes:
+    """Fetch Birthright.html bytes; raise FetchFailedError on any network or HTTP error."""
+    req = _build_request(url, accept_encoding="gzip", user_agent=user_agent)
+
+    def _fetch() -> bytes:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+            if resp.status != 200:
+                if resp.status in RETRYABLE_HTTP_CODES:
+                    raise urllib.error.HTTPError(
+                        url, resp.status, f"HTTP {resp.status}", resp.headers, None
+                    )
+                raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
+            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+            return _decode_gzip(resp_headers, resp.read())
+
+    return _run_with_retry(url, retries, backoff, _fetch)
+
+
+def download_to_file(
+    url: str,
+    dest: Path,
+    retries: int = DEFAULT_RETRIES,
+    backoff: float = DEFAULT_RETRY_BACKOFF,
+    user_agent: str = DEFAULT_USER_AGENT,
+) -> int:
+    """Stream Pottage.tar.zst to local file with retries; raise FetchFailedError on failure."""
+    req = _build_request(url, accept_encoding="identity", user_agent=user_agent)
+
+    def _download() -> int:
         with urllib.request.urlopen(req, timeout=max(HTTP_TIMEOUT, 60)) as resp:
             if resp.status != 200:
+                if resp.status in RETRYABLE_HTTP_CODES:
+                    raise urllib.error.HTTPError(
+                        url, resp.status, f"HTTP {resp.status}", resp.headers, None
+                    )
                 raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
             total = int(resp.headers.get("Content-Length") or 0)
             received = 0
@@ -152,11 +246,15 @@ def download_to_file(url: str, dest: Path) -> int:
                         pct = f" ({received * 100 // total}%)" if total else ""
                         log(f"[Pottage] 已下载 {received / 1024 / 1024:.2f} MB{pct}...")
                         next_report += 256 * 1024
-    except urllib.error.HTTPError as exc:
-        raise FetchFailedError(f"fetch failed: HTTP {exc.code} ({url})") from exc
-    except (OSError, urllib.error.URLError) as exc:
-        raise FetchFailedError(f"fetch failed: {url} ({exc})") from exc
-    return received
+            if total > 0 and received != total:
+                raise http.client.IncompleteRead(b"", total - received)
+            return received
+
+    try:
+        return _run_with_retry(url, retries, backoff, _download)
+    except Exception:
+        dest.unlink(missing_ok=True)
+        raise
 
 
 def extract_machine_hash(html_bytes: bytes) -> str | None:
@@ -315,7 +413,12 @@ def unpack_tar_zst_into_carrier(
     return total_files
 
 
-def sync_workspace(workspace: Path, url: str) -> int:
+def sync_workspace(
+    workspace: Path,
+    url: str,
+    retries: int = DEFAULT_RETRIES,
+    user_agent: str = DEFAULT_USER_AGENT,
+) -> int:
     """Cache local Birthright hash, always fetch remote Birthright, and sync carrier dir."""
     workspace.mkdir(parents=True, exist_ok=True)
     local_birthright = workspace / "Birthright.html"
@@ -324,7 +427,7 @@ def sync_workspace(workspace: Path, url: str) -> int:
     cached_hash = extract_machine_hash(local_birthright.read_bytes()) if had_birthright else None
 
     log(f"[Pottage] 检查 Birthright：{url}")
-    remote_bytes = fetch_birthright_bytes(url)
+    remote_bytes = fetch_birthright_bytes(url, retries=retries, user_agent=user_agent)
     remote_hash = extract_machine_hash(remote_bytes)
     base_url = base_url_of(url)
     html_text = remote_bytes.decode("utf-8")
@@ -350,7 +453,7 @@ def sync_workspace(workspace: Path, url: str) -> int:
     os.close(fd)
     zst_tmp = Path(tmp_name)
     try:
-        zst_bytes = download_to_file(archive_url, zst_tmp)
+        zst_bytes = download_to_file(archive_url, zst_tmp, retries=retries, user_agent=user_agent)
         log(f"[Pottage] 下载完成（{zst_bytes / 1024 / 1024:.2f} MB），正在删除旧 {CARRIER_DIR_NAME} 并解压...")
         local_birthright.write_text(rewritten_birthright, encoding="utf-8")
         files = unpack_tar_zst_into_carrier(zst_tmp, base_url, carrier_dir)
@@ -378,6 +481,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-u", "--url", default=DEFAULT_BIRTHRIGHT_URL, help="远端 Birthright.html URL"
     )
+    parser.add_argument(
+        "-r",
+        "--retries",
+        type=int,
+        default=DEFAULT_RETRIES,
+        help=f"网络或临时 HTTP 异常时的最大尝试次数（默认 {DEFAULT_RETRIES}）",
+    )
+    parser.add_argument(
+        "--user-agent",
+        default=DEFAULT_USER_AGENT,
+        help="自定义 HTTP 请求 User-Agent",
+    )
     return parser
 
 
@@ -386,7 +501,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        return sync_workspace(Path(args.dir).resolve(), args.url)
+        return sync_workspace(
+            Path(args.dir).resolve(),
+            args.url,
+            retries=args.retries,
+            user_agent=args.user_agent,
+        )
     except FetchFailedError as exc:
         print(f"[Pottage] {exc}", file=sys.stderr, flush=True)
         return 1
