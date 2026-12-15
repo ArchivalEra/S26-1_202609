@@ -41,10 +41,11 @@ DEFAULT_BIRTHRIGHT_URL = "https://isui.ren/repo/S26-1_202609/machine/Birthright.
 CANONICAL_MACHINE_BASE = "https://isui.ren/repo/S26-1_202609/machine/"
 CARRIER_DIR_NAME = "S26-1课程知识库Pottage载体"
 ARCHIVE_NAME = "Pottage.tar.zst"
-HTTP_TIMEOUT = 30
-CHUNK_BYTES = 65536
-DEFAULT_RETRIES = 3
-DEFAULT_RETRY_BACKOFF = 0.5
+HTTP_TIMEOUT = 10
+CHUNK_BYTES = 16384
+DEFAULT_RETRIES = 5
+DEFAULT_RETRY_BACKOFF = 0.3
+MAX_RETRY_BACKOFF = 2.0
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -58,6 +59,7 @@ _HASH_RE = re.compile(
     r'<meta\s+name=["\']machine-hash["\']\s+content=["\']([0-9a-fA-F]+)["\']',
     re.IGNORECASE,
 )
+_CONTENT_RANGE_RE = re.compile(r"^bytes\s+(\d+)-(\d+)/(\d+|\*)$", re.IGNORECASE)
 
 
 class FetchFailedError(RuntimeError):
@@ -124,16 +126,17 @@ def _build_request(
     *,
     accept_encoding: str,
     user_agent: str,
+    extra_headers: dict[str, str] | None = None,
 ) -> urllib.request.Request:
     """Build an HTTP GET request with standard cache-bypass and User-Agent headers."""
-    return urllib.request.Request(
-        encode_url(url),
-        headers={
-            "Accept-Encoding": accept_encoding,
-            "Cache-Control": "no-cache",
-            "User-Agent": user_agent or DEFAULT_USER_AGENT,
-        },
-    )
+    headers = {
+        "Accept-Encoding": accept_encoding,
+        "Cache-Control": "no-cache",
+        "User-Agent": user_agent or DEFAULT_USER_AGENT,
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    return urllib.request.Request(encode_url(url), headers=headers)
 
 
 def _retry_sleep_seconds(
@@ -149,7 +152,7 @@ def _retry_sleep_seconds(
                 return min(delay, 10.0)
         except ValueError:
             pass
-    return max(0.0, backoff) * (2**attempt)
+    return min(max(0.0, backoff) * (2**attempt), MAX_RETRY_BACKOFF)
 
 
 def _run_with_retry(
@@ -199,12 +202,13 @@ def fetch_birthright_bytes(
     retries: int = DEFAULT_RETRIES,
     backoff: float = DEFAULT_RETRY_BACKOFF,
     user_agent: str = DEFAULT_USER_AGENT,
+    timeout: float = HTTP_TIMEOUT,
 ) -> bytes:
     """Fetch Birthright.html bytes; raise FetchFailedError on any network or HTTP error."""
     req = _build_request(url, accept_encoding="gzip", user_agent=user_agent)
 
     def _fetch() -> bytes:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status != 200:
                 if resp.status in RETRYABLE_HTTP_CODES:
                     raise urllib.error.HTTPError(
@@ -217,37 +221,91 @@ def fetch_birthright_bytes(
     return _run_with_retry(url, retries, backoff, _fetch)
 
 
+def _resolve_resume_mode(
+    resp: http.client.HTTPResponse,
+    existing: int,
+    dest: Path,
+) -> tuple[str, int, int]:
+    """Determine file open mode ('wb'/'ab'), starting offset, and total size."""
+    if resp.status == 206 and existing > 0:
+        cr_match = _CONTENT_RANGE_RE.match(resp.headers.get("Content-Range", "").strip())
+        if not cr_match or int(cr_match.group(1)) != existing:
+            dest.unlink(missing_ok=True)
+            raise OSError(f"unexpected Content-Range for offset {existing}: {resp.headers.get('Content-Range')}")
+        total_str = cr_match.group(3)
+        if total_str != "*":
+            total = int(total_str)
+        else:
+            cl = int(resp.headers.get("Content-Length") or 0)
+            total = existing + cl if cl > 0 else 0
+        return "ab", existing, total
+    total = int(resp.headers.get("Content-Length") or 0)
+    return "wb", 0, total
+
+
 def download_to_file(
     url: str,
     dest: Path,
     retries: int = DEFAULT_RETRIES,
     backoff: float = DEFAULT_RETRY_BACKOFF,
     user_agent: str = DEFAULT_USER_AGENT,
+    timeout: float = HTTP_TIMEOUT,
 ) -> int:
-    """Stream Pottage.tar.zst to local file with retries; raise FetchFailedError on failure."""
-    req = _build_request(url, accept_encoding="identity", user_agent=user_agent)
+    """Stream Pottage.tar.zst to local file with Range resume and retries."""
+    state: dict[str, str | None] = {"etag": None}
 
     def _download() -> int:
-        with urllib.request.urlopen(req, timeout=max(HTTP_TIMEOUT, 60)) as resp:
-            if resp.status != 200:
+        existing = dest.stat().st_size if dest.exists() else 0
+        extra: dict[str, str] = {}
+        if existing > 0:
+            extra["Range"] = f"bytes={existing}-"
+            if state["etag"]:
+                extra["If-Range"] = state["etag"]
+        req = _build_request(
+            url,
+            accept_encoding="identity",
+            user_agent=user_agent,
+            extra_headers=extra,
+        )
+        try:
+            resp_ctx = urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416 and existing > 0:
+                dest.unlink(missing_ok=True)
+                state["etag"] = None
+                raise OSError("HTTP 416 range mismatch, restarting download") from exc
+            raise
+
+        with resp_ctx as resp:
+            if resp.status not in (200, 206):
                 if resp.status in RETRYABLE_HTTP_CODES:
                     raise urllib.error.HTTPError(
                         url, resp.status, f"HTTP {resp.status}", resp.headers, None
                     )
                 raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
-            total = int(resp.headers.get("Content-Length") or 0)
-            received = 0
-            next_report = 256 * 1024
-            with dest.open("wb") as fh:
+            if resp.headers.get("ETag"):
+                state["etag"] = resp.headers.get("ETag")
+            mode, received, total = _resolve_resume_mode(resp, existing, dest)
+            total_mb = f"{total / 1024 / 1024:.2f} MB" if total else "未知大小"
+            if mode == "ab":
+                log(f"[Pottage] 断点续传（{received / 1024 / 1024:.2f} / {total_mb}）...")
+            else:
+                log(f"[Pottage] 已连接，开始下载（{total_mb}）...")
+
+            next_bytes_report = received + 128 * 1024
+            last_report_at = time.monotonic()
+            with dest.open(mode) as fh:
                 while chunk := resp.read(CHUNK_BYTES):
                     fh.write(chunk)
                     received += len(chunk)
-                    if received >= next_report:
+                    now = time.monotonic()
+                    if received >= next_bytes_report or (now - last_report_at >= 2.0):
                         pct = f" ({received * 100 // total}%)" if total else ""
                         log(f"[Pottage] 已下载 {received / 1024 / 1024:.2f} MB{pct}...")
-                        next_report += 256 * 1024
+                        next_bytes_report = received + 128 * 1024
+                        last_report_at = now
             if total > 0 and received != total:
-                raise http.client.IncompleteRead(b"", total - received)
+                raise http.client.IncompleteRead(b"", max(0, total - received))
             return received
 
     try:
@@ -418,6 +476,7 @@ def sync_workspace(
     url: str,
     retries: int = DEFAULT_RETRIES,
     user_agent: str = DEFAULT_USER_AGENT,
+    timeout: float = HTTP_TIMEOUT,
 ) -> int:
     """Cache local Birthright hash, always fetch remote Birthright, and sync carrier dir."""
     workspace.mkdir(parents=True, exist_ok=True)
@@ -427,7 +486,9 @@ def sync_workspace(
     cached_hash = extract_machine_hash(local_birthright.read_bytes()) if had_birthright else None
 
     log(f"[Pottage] 检查 Birthright：{url}")
-    remote_bytes = fetch_birthright_bytes(url, retries=retries, user_agent=user_agent)
+    remote_bytes = fetch_birthright_bytes(
+        url, retries=retries, user_agent=user_agent, timeout=timeout
+    )
     remote_hash = extract_machine_hash(remote_bytes)
     base_url = base_url_of(url)
     html_text = remote_bytes.decode("utf-8")
@@ -453,7 +514,13 @@ def sync_workspace(
     os.close(fd)
     zst_tmp = Path(tmp_name)
     try:
-        zst_bytes = download_to_file(archive_url, zst_tmp, retries=retries, user_agent=user_agent)
+        zst_bytes = download_to_file(
+            archive_url,
+            zst_tmp,
+            retries=retries,
+            user_agent=user_agent,
+            timeout=timeout,
+        )
         log(f"[Pottage] 下载完成（{zst_bytes / 1024 / 1024:.2f} MB），正在删除旧 {CARRIER_DIR_NAME} 并解压...")
         local_birthright.write_text(rewritten_birthright, encoding="utf-8")
         files = unpack_tar_zst_into_carrier(zst_tmp, base_url, carrier_dir)
@@ -493,6 +560,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_USER_AGENT,
         help="自定义 HTTP 请求 User-Agent",
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=HTTP_TIMEOUT,
+        help=f"单次连接/读取超时秒数（默认 {HTTP_TIMEOUT}）",
+    )
     return parser
 
 
@@ -506,6 +579,7 @@ def main(argv: list[str] | None = None) -> int:
             args.url,
             retries=args.retries,
             user_agent=args.user_agent,
+            timeout=max(1.0, args.timeout),
         )
     except FetchFailedError as exc:
         print(f"[Pottage] {exc}", file=sys.stderr, flush=True)

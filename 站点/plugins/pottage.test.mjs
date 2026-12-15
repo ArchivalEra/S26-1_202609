@@ -105,14 +105,41 @@ function serveBirthright(state, res, birthright) {
   res.end(birthright);
 }
 
-function serveArchive(state, res, archive) {
+function serveArchiveRange(state, req, res, archive) {
+  const rangeHeader = req.headers.range || '';
+  if (state.ranges && rangeHeader) state.ranges.push(rangeHeader);
+  const match = /^bytes=(\d+)-$/.exec(rangeHeader);
+  if (!match || state.supportRange === false) return false;
+  const start = Number(match[1]);
+  if (start >= archive.length) {
+    res.writeHead(416, { 'Content-Range': `bytes */${archive.length}` });
+    res.end();
+    return true;
+  }
+  const slice = archive.subarray(start);
+  res.writeHead(206, {
+    'Content-Type': 'application/zstd',
+    'Content-Length': String(slice.length),
+    'Content-Range': `bytes ${start}-${archive.length - 1}/${archive.length}`,
+    ETag: '"mock-etag-v1"',
+  });
+  res.end(slice);
+  return true;
+}
+
+function serveArchive(state, req, res, archive) {
   if (state.failArchiveOnce > 0) {
     state.failArchiveOnce -= 1;
     res.writeHead(503);
     res.end('temporary 503');
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'application/zstd', 'Content-Length': String(archive.length) });
+  if (serveArchiveRange(state, req, res, archive)) return;
+  res.writeHead(200, {
+    'Content-Type': 'application/zstd',
+    'Content-Length': String(archive.length),
+    ETag: '"mock-etag-v1"',
+  });
   if (state.truncateArchiveOnce > 0) {
     state.truncateArchiveOnce -= 1;
     res.end(archive.subarray(0, Math.max(1, Math.floor(archive.length / 2))));
@@ -134,7 +161,7 @@ function startMockServer(state) {
     }
     const { birthright, archive } = makeFixture(state.baseUrl, state.rev);
     if (reqPath === '/machine/Birthright.html') return serveBirthright(state, res, birthright);
-    if (reqPath === '/machine/Pottage.tar.zst') return serveArchive(state, res, archive);
+    if (reqPath === '/machine/Pottage.tar.zst') return serveArchive(state, req, res, archive);
     res.writeHead(404);
     res.end('not found');
   });
@@ -220,7 +247,7 @@ test('Pottage.py 在网络异常或非 200 时报错 fetch failed 且退出非�
       runPottage(['-u', `${state.baseUrl}Birthright.html`], workspace),
       (err) => err.code === 1 && /fetch failed/.test(err.stderr),
     );
-    assert.equal(state.hits.length, 3, '502 应按默认 retries=3 重试 3 次');
+    assert.equal(state.hits.length, 5, '502 应按默认 retries=5 重试 5 次');
 
     state.hits.length = 0;
     state.failMode = false;
@@ -245,6 +272,7 @@ test('Pottage.py 发送 User-Agent 并在 Birthright/大包临时失败或截断
     truncateArchiveOnce: 1,
     hits: [],
     userAgents: [],
+    ranges: [],
     baseUrl: '',
   };
   const server = await startMockServer(state);
@@ -254,6 +282,7 @@ test('Pottage.py 发送 User-Agent 并在 Birthright/大包临时失败或截断
     const birthrightUrl = `${state.baseUrl}Birthright.html`;
     const out = await runPottage(['-u', birthrightUrl, '--retries', '4'], workspace);
     assert.match(out, /第 2\/4 次重试/);
+    assert.match(out, /断点续传/);
     assert.match(out, /完成/);
     assert.deepEqual(state.hits, [
       '/machine/Birthright.html',
@@ -262,6 +291,8 @@ test('Pottage.py 发送 User-Agent 并在 Birthright/大包临时失败或截断
       '/machine/Pottage.tar.zst',
       '/machine/Pottage.tar.zst',
     ]);
+    assert.equal(state.ranges.length, 1, '半包截断后应带 Range 头断点续传');
+    assert.match(state.ranges[0], /^bytes=\d+-$/);
     assert.ok(state.userAgents.length === 5);
     for (const ua of state.userAgents) {
       assert.ok(ua.startsWith('Mozilla/5.0'), `默认 User-Agent 异常: ${ua}`);
