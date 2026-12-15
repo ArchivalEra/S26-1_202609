@@ -116,45 +116,6 @@
   }
   initSidebarResizer();
 
-  function initTocResizer() {
-    const resizer = document.getElementById("toc-resizer");
-    const tocEl = document.querySelector(".m3-toc");
-    const DEF = 240, MIN = 180, MAX = 420;
-    const saved = localStorage.getItem("shirone-toc-width");
-    const num = saved ? parseInt(saved, 10) : NaN;
-    if (window.innerWidth > 860 && num >= MIN && num <= MAX) {
-      document.documentElement.style.setProperty("--toc-width", num + "px");
-    }
-    if (!resizer || !tocEl) return;
-    let active = false, startX = 0, startW = 0;
-    resizer.addEventListener("mousedown", (e) => {
-      if (window.innerWidth <= 860) return;
-      active = true;
-      startX = e.clientX;
-      startW = tocEl.getBoundingClientRect().width;
-      resizer.classList.add("resizing");
-      document.body.classList.add("sidebar-resizing");
-      e.preventDefault();
-    });
-    window.addEventListener("mousemove", (e) => {
-      if (!active) return;
-      const w = Math.max(MIN, Math.min(MAX, Math.round(startW + startX - e.clientX)));
-      document.documentElement.style.setProperty("--toc-width", w + "px");
-    });
-    window.addEventListener("mouseup", () => {
-      if (!active) return;
-      active = false;
-      resizer.classList.remove("resizing");
-      document.body.classList.remove("sidebar-resizing");
-      localStorage.setItem("shirone-toc-width", Math.round(tocEl.getBoundingClientRect().width));
-    });
-    resizer.addEventListener("dblclick", () => {
-      document.documentElement.style.setProperty("--toc-width", DEF + "px");
-      localStorage.setItem("shirone-toc-width", DEF);
-    });
-  }
-  initTocResizer();
-
   function initNavGroups() {
     const toggleAllBtn = document.getElementById("toggle-all-groups-btn");
     const toggleAllText = document.getElementById("toggle-all-text");
@@ -411,11 +372,31 @@
   }
   initFontAndReset();
 
-  // Table of Contents ScrollSpy
+  // Table of Contents ScrollSpy + Click-Jump Follow
   // SPA 换页钩子（2026-10-17）：tocLinks/headings 换页后要重扫。
-  let tocLinks = document.querySelectorAll(".toc-item a");
-  let headings = Array.from(document.querySelectorAll(".article-content h2, .article-content h3"))
-    .filter((h) => h.id);
+  let tocLinks = [];
+  let headings = [];
+  let tocPinned = null;
+  let lastActiveTocId = null;
+  let lastFocusKey = "";
+  let lastFocusAt = 0;
+
+  function decodeHashId(raw) {
+    const cleaned = String(raw || "").replace(/^#/, "").split(":~:")[0];
+    if (!cleaned) return "";
+    try {
+      return decodeURIComponent(cleaned);
+    } catch {
+      return cleaned;
+    }
+  }
+
+  function rescanTocRefs() {
+    tocLinks = document.querySelectorAll(".toc-item a");
+    headings = Array.from(document.querySelectorAll(".article-content h2, .article-content h3"))
+      .filter((h) => h.id);
+  }
+  rescanTocRefs();
   // 透明底黑线配图自动对比度检测与反色呈现
   function parseAlpha(raw) {
     if (raw === undefined) return 1;
@@ -568,47 +549,159 @@
   }
   initThemeObservers();
 
-  let onScroll = null;
+  function getScrollY() {
+    return window.scrollY || window.pageYOffset || 0;
+  }
+
+  function isHiddenInDetails(el) {
+    let cur = el?.closest ? el.closest("details") : null;
+    while (cur) {
+      if (!cur.open) return true;
+      cur = cur.parentElement ? cur.parentElement.closest("details") : null;
+    }
+    return false;
+  }
+
+  function getTocIdSet() {
+    const ids = new Set();
+    tocLinks.forEach((link) => {
+      const id = decodeHashId(link.getAttribute("href"));
+      if (id) ids.add(id);
+    });
+    return ids;
+  }
+
+  function matchesSectionTarget(h, rawEl) {
+    const mask = Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY;
+    return h === rawEl || (h.compareDocumentPosition(rawEl) & mask) !== 0;
+  }
+
+  function resolveTocHeadingId(rawEl) {
+    if (!rawEl || tocLinks.length === 0) return "";
+    const tocIds = getTocIdSet();
+    const visible = headings.filter((h) => tocIds.has(h.id) && !isHiddenInDetails(h));
+    let bestId = "";
+    for (const h of visible) {
+      if (matchesSectionTarget(h, rawEl)) bestId = h.id;
+    }
+    return bestId;
+  }
+
+  function ensureTocItemVisible(item) {
+    const tocEl = item?.closest(".m3-toc");
+    if (!tocEl || tocEl.scrollHeight <= tocEl.clientHeight) return;
+    const ir = item.getBoundingClientRect();
+    const tr = tocEl.getBoundingClientRect();
+    if (ir.top < tr.top + 12 || ir.bottom > tr.bottom - 12) {
+      tocEl.scrollTop += (ir.top + ir.height / 2) - (tr.top + tr.height / 2);
+    }
+  }
+
+  function applyTocActive(headingId) {
+    let activeItem = null;
+    tocLinks.forEach((link) => {
+      const item = link.closest(".toc-item");
+      if (!item) return;
+      const matched = Boolean(headingId) && decodeHashId(link.getAttribute("href")) === headingId;
+      item.classList.toggle("active", matched);
+      if (matched) activeItem = item;
+    });
+    if (headingId !== lastActiveTocId) {
+      lastActiveTocId = headingId;
+      ensureTocItemVisible(activeItem);
+    }
+  }
+
+  function isAtPageBottom(scrollY, lastRect) {
+    if (scrollY <= 0 || !lastRect) return false;
+    const vh = getViewportHeight();
+    const docH = document.documentElement.scrollHeight;
+    return docH > vh + 2 && scrollY + vh >= docH - 2 && lastRect.top < vh;
+  }
+
+  function findVisibleHeadingOffsets(scrollY) {
+    let currentId = "";
+    let currentTop = -Infinity;
+    let lastVisible = null;
+    for (const h of headings) {
+      if (isHiddenInDetails(h)) continue;
+      const rect = h.getBoundingClientRect();
+      lastVisible = { id: h.id, rect };
+      const top = rect.top + scrollY - 90;
+      if (scrollY >= top && top > currentTop) {
+        currentTop = top;
+        currentId = h.id;
+      }
+    }
+    return { currentId, lastVisible };
+  }
+
+  function computeScrollSpyHeadingId(allowBottomFallback) {
+    const scrollY = getScrollY();
+    const { currentId, lastVisible } = findVisibleHeadingOffsets(scrollY);
+    if (allowBottomFallback && lastVisible && isAtPageBottom(scrollY, lastVisible.rect)) {
+      return lastVisible.id;
+    }
+    return currentId;
+  }
+
+  function hasSpyPassedPin(pinHeadingId, spyId) {
+    if (!spyId) return false;
+    if (!pinHeadingId) return true;
+    const spyIdx = headings.findIndex((h) => h.id === spyId);
+    const pinIdx = headings.findIndex((h) => h.id === pinHeadingId);
+    return spyIdx >= 0 && pinIdx >= 0 && spyIdx >= pinIdx;
+  }
+
+  function isScrolledAboveTarget(pin, scrollY) {
+    const anchorTop = pin.anchorEl.getBoundingClientRect().top;
+    return scrollY < pin.settleY - 100 && anchorTop >= getViewportHeight() * 0.78;
+  }
+
+  function isPinAlive(pin) {
+    return Boolean(pin && pin.anchorEl && pin.anchorEl.isConnected);
+  }
+
+  function shouldKeepPinned(pin, spyId) {
+    if (!isPinAlive(pin)) return false;
+    if (pin.inFlight) return true;
+    const scrollY = getScrollY();
+    if (Math.abs(scrollY - pin.settleY) > 12) pin.userScrolled = true;
+    if (!pin.userScrolled) return true;
+    return !hasSpyPassedPin(pin.headingId, spyId) && !isScrolledAboveTarget(pin, scrollY);
+  }
+
+  function syncTocHighlight() {
+    if (tocLinks.length === 0) return;
+    const allowBottom = !tocPinned || tocPinned.userScrolled;
+    const spyId = computeScrollSpyHeadingId(allowBottom);
+    if (shouldKeepPinned(tocPinned, spyId)) {
+      applyTocActive(tocPinned.headingId);
+      return;
+    }
+    tocPinned = null;
+    applyTocActive(spyId);
+  }
 
   window.__readerRescan = function () {
-    tocLinks = document.querySelectorAll(".toc-item a");
-    headings = Array.from(document.querySelectorAll(".article-content h2, .article-content h3"))
-      .filter((h) => h.id);
-    if (typeof onScroll === "function") onScroll();
+    tocPinned = null;
+    lastActiveTocId = null;
+    rescanTocRefs();
+    syncTocHighlight();
     scheduleInlineMathOverflow();
     updateAllImageContrast();
   };
+
   function initTocScrollSpy() {
-    if (tocLinks.length === 0) return;
-    onScroll = function () {
-      const scrollY = window.scrollY || window.pageYOffset;
-      let currentHeadingId = "";
-      let currentTop = -Infinity;
-      for (let i = 0; i < headings.length; i++) {
-        const h = headings[i];
-        const det = h.closest("details");
-        if (det && !det.open) continue;
-        const top = h.getBoundingClientRect().top + scrollY - 90;
-        if (scrollY >= top && top > currentTop) {
-          currentTop = top;
-          currentHeadingId = h.id;
-        }
-      }
-      tocLinks.forEach((link) => {
-        const item = link.closest(".toc-item");
-        if (!item) return;
-        item.classList.toggle("active", link.getAttribute("href") === "#" + currentHeadingId);
-      });
-    };
-    window.addEventListener("hashchange", onScroll);
-    document.addEventListener("toggle", onScroll, true);
+    window.addEventListener("hashchange", syncTocHighlight);
+    document.addEventListener("toggle", syncTocHighlight, true);
     let scrollQueued = false;
     window.addEventListener("scroll", () => {
       if (scrollQueued) return;
       scrollQueued = true;
-      requestAnimationFrame(() => { scrollQueued = false; onScroll(); });
+      requestAnimationFrame(() => { scrollQueued = false; syncTocHighlight(); });
     }, { passive: true });
-    onScroll();
+    syncTocHighlight();
   }
   initTocScrollSpy();
 
@@ -647,12 +740,7 @@
   function findTargetByHash(rawHash) {
     const cleaned = String(rawHash || "").replace(/^#/, "").split(":~:")[0];
     if (!cleaned) return null;
-    let decoded = cleaned;
-    try {
-      decoded = decodeURIComponent(cleaned);
-    } catch {
-      // 保留原始字符串，避免非法 % 序列抛 URIError
-    }
+    const decoded = decodeHashId(cleaned);
     return document.getElementById(decoded) || document.getElementById(cleaned);
   }
 
@@ -782,12 +870,15 @@
     return r.bottom > 0 && r.top < vh;
   }
 
-  function bindUserAbort(controller, signal) {
+  function bindUserAbort(controller, signal, onUserAbort) {
     requestAnimationFrame(() => {
       if (signal.aborted) return;
-      const onUserIntent = () => controller.abort();
+      const onUserIntent = () => {
+        if (typeof onUserAbort === "function") onUserAbort();
+        controller.abort();
+      };
       const abortKeys = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
-      const onKey = (e) => { if (abortKeys.has(e.key)) controller.abort(); };
+      const onKey = (e) => { if (abortKeys.has(e.key)) onUserIntent(); };
       ["wheel", "touchstart", "pointerdown"].forEach((ev) =>
         window.addEventListener(ev, onUserIntent, { passive: true, once: true, signal })
       );
@@ -795,10 +886,31 @@
     });
   }
 
+  function markPinArrived(pin) {
+    if (tocPinned !== pin) return;
+    pin.inFlight = false;
+    pin.settleY = getScrollY();
+  }
+
+  function finalizeFocusPin(pin, endReason) {
+    if (tocPinned !== pin || endReason === "replaced") return;
+    if (endReason === "user") {
+      if (pin.inFlight) tocPinned = null;
+      else pin.userScrolled = true;
+      syncTocHighlight();
+      return;
+    }
+    markPinArrived(pin);
+    applyTocActive(pin.headingId);
+  }
+
   async function focusAnchorTarget(rawHash, options = {}) {
     const mode = options.mode === "arrival" ? "arrival" : "inpage";
     const rawEl = findTargetByHash(rawHash);
     if (!rawEl) return;
+
+    lastFocusKey = decodeHashId(rawHash);
+    lastFocusAt = performance.now();
 
     activeRunController?.abort();
     const controller = new AbortController();
@@ -806,7 +918,17 @@
     activeRunController = controller;
 
     expandHiddenAncestors(rawEl);
+    rescanTocRefs();
     const el = resolveVisualTarget(rawEl);
+    const pin = {
+      headingId: resolveTocHeadingId(rawEl),
+      anchorEl: rawEl,
+      inFlight: true,
+      settleY: getScrollY(),
+      userScrolled: false,
+    };
+    tocPinned = pin;
+    applyTocActive(pin.headingId);
 
     const root = document.documentElement;
     const prevOverflowAnchor = root.style.overflowAnchor;
@@ -814,15 +936,17 @@
 
     const observers = [];
     let cleanupTimer = null;
+    let endReason = "replaced";
     signal.addEventListener("abort", () => {
       clearTimeout(cleanupTimer);
       observers.forEach((o) => o.disconnect());
       observers.length = 0;
       root.style.overflowAnchor = prevOverflowAnchor;
       if (activeRunController === controller) activeRunController = null;
+      finalizeFocusPin(pin, endReason);
     }, { once: true });
 
-    bindUserAbort(controller, signal);
+    bindUserAbort(controller, signal, () => { endReason = "user"; });
 
     let flashed = false;
     const ensureFlash = () => {
@@ -846,6 +970,7 @@
       programmaticUntil = performance.now() + 80;
       corrections += 1;
       scrollInstantTo(a.targetY);
+      if (tocPinned === pin && !pin.userScrolled) pin.settleY = getScrollY();
       const afterY = window.scrollY;
       ensureFlash();
       return Math.abs(afterY - beforeY) >= 1 || Math.abs(a.targetY - afterY) <= 5;
@@ -874,15 +999,18 @@
         window.addEventListener("load", () => {
           scheduleAlign();
           clearTimeout(cleanupTimer);
-          cleanupTimer = setTimeout(() => controller.abort(), 900);
+          cleanupTimer = setTimeout(() => { endReason = "settled"; controller.abort(); }, 900);
         }, { once: true, signal });
       }
-      cleanupTimer = setTimeout(() => controller.abort(), windowMs);
+      cleanupTimer = setTimeout(() => { endReason = "settled"; controller.abort(); }, windowMs);
     };
 
     const runArrivalMode = () => {
       alignInstant();
-      requestAnimationFrame(() => alignInstant());
+      requestAnimationFrame(() => {
+        alignInstant();
+        markPinArrived(pin);
+      });
       const nativeGuardEnd = performance.now() + 500;
       window.addEventListener("scroll", () => {
         if (signal.aborted || performance.now() < programmaticUntil || performance.now() > nativeGuardEnd) return;
@@ -896,6 +1024,7 @@
     const runInpageMode = async () => {
       const first = computeAlignment(el);
       if (Math.abs(first.delta) <= 5) {
+        markPinArrived(pin);
         startAnchorFlash(el);
         flashed = true;
         attachStabilizers(450);
@@ -906,6 +1035,7 @@
       const ok = await waitForScrollSettle(signal, { maxWait: 1100, idleMs: 120, startWaitMs: 120 });
       if (!ok || signal.aborted) return;
       alignInstant();
+      markPinArrived(pin);
       if (!flashed) { flashed = true; startAnchorFlash(el); }
       attachStabilizers(450);
     };
@@ -930,15 +1060,31 @@
     return !e.defaultPrevented && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
   }
 
+  function pushAnchorHistory(displayHash) {
+    if (decodeHashId(window.location.hash) === decodeHashId(displayHash)) return;
+    try {
+      const prev = Object.assign({}, history.state || {}, { spa: true, scrollY: getScrollY() });
+      history.replaceState(prev, "", window.location.href);
+    } catch { /* ignore history restrictions */ }
+    history.pushState({ spa: true, scrollY: 0 }, "", displayHash);
+  }
+
   function handleAnchorLinkClick(e) {
     if (!isPlainLeftClick(e)) return;
-    const hash = isSamePageAnchorLink(e.target?.closest?.("a[href]"));
+    const link = e.target?.closest ? e.target.closest("a[href]") : null;
+    const hash = isSamePageAnchorLink(link);
     if (!hash || !findTargetByHash(hash)) return;
     e.preventDefault();
     let displayHash = hash;
     try { displayHash = decodeURIComponent(hash); } catch { /* keep raw hash */ }
-    if (window.location.hash !== displayHash) history.pushState(null, "", displayHash);
+    pushAnchorHistory(displayHash);
     focusAnchorTarget(displayHash, { mode: "inpage" });
+  }
+
+  function clearFocusPinAndSync() {
+    tocPinned = null;
+    syncTocHighlight();
+    requestAnimationFrame(syncTocHighlight);
   }
 
   function initAnchorFocus() {
@@ -946,7 +1092,12 @@
     document.addEventListener("click", handleAnchorLinkClick);
 
     const scheduleHashFocus = () => {
-      if (!window.location?.hash) return;
+      if (!window.location?.hash) {
+        clearFocusPinAndSync();
+        return;
+      }
+      const key = decodeHashId(window.location.hash);
+      if (key === lastFocusKey && performance.now() - lastFocusAt < 250) return;
       if (pendingHashFrame) cancelAnimationFrame(pendingHashFrame);
       pendingHashFrame = requestAnimationFrame(() => {
         pendingHashFrame = 0;

@@ -137,10 +137,19 @@ function navigate(rawUrl, hash, push, opts4) {
     }
     curMain.replaceWith(nextMain);
 
-    // ② TOC：m3-toc（aside）
+    // ② TOC：m3-toc（aside）——支持有→有替换、有→无移除、无→有插回 .layout-container
     var nextToc = doc.querySelector(".m3-toc");
     var curToc = document.querySelector(".m3-toc");
-    if (nextToc && curToc) curToc.replaceWith(nextToc);
+    if (nextToc && curToc) {
+      curToc.replaceWith(nextToc);
+    } else if (curToc && !nextToc) {
+      curToc.remove();
+    } else if (nextToc && !curToc) {
+      var contentWrap = document.querySelector(".layout-container > .content-wrapper");
+      var layoutBox = document.querySelector(".layout-container");
+      if (contentWrap) contentWrap.after(nextToc);
+      else if (layoutBox) layoutBox.appendChild(nextToc);
+    }
 
     // ③ 标题
     if (doc.title) document.title = doc.title;
@@ -202,26 +211,31 @@ function navigate(rawUrl, hash, push, opts4) {
     currentPathKey = url;
     if (restoreY !== null) {
       restoreScroll(restoreY);
-    } else if (hash) {
-      // 锚点落位要等正文渲染稳定（KaTeX/TOC 会改文档高度，立刻滚会漂——§8.23 同款）。
-      // 两段式：先展开折叠面板（钩子），300ms 后再滚；scroll-margin-top 由主题 CSS 管。
-      try { if (window.__disclosureOpen) window.__disclosureOpen(hash); } catch (e) {}
-      setTimeout(function () {
-        var el = document.getElementById(hash);
-        if (el) el.scrollIntoView({ block: "start" });
-      }, 300);
-    } else {
+    } else if (!hash) {
       window.scrollTo(0, 0);
     }
 
     // 抽屉导航（active 重算/自动关/滚到高亮）统一由 drawer-sync 负责
     try { if (window.__drawerSync) window.__drawerSync.onNavigate(); } catch (e) {}
 
-    // reset 钩子（全部可选存在）
+    // reset 钩子（全部可选存在；先重扫再落位锚点，确保新页目录高亮跟随到目标节）
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
-    try { if (window.__disclosureOpen) window.__disclosureOpen(hash); } catch (e) {}
+    if (restoreY === null && hash) {
+      if (typeof window.__focusAnchorTarget === "function") {
+        if (!document.getElementById(hash)) window.scrollTo(0, 0);
+        try { window.__focusAnchorTarget("#" + hash, { mode: "arrival" }); } catch (e) {}
+      } else {
+        try { if (window.__disclosureOpen) window.__disclosureOpen(hash); } catch (e) {}
+        setTimeout(function () {
+          var el = document.getElementById(hash);
+          if (el) el.scrollIntoView({ block: "start" });
+          else window.scrollTo(0, 0);
+          try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+        }, 300);
+      }
+    }
   }).catch(function (err) {
     inflight = null;
     if (err?.name === "AbortError") return;

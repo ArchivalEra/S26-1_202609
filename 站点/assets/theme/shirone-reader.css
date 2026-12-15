@@ -694,21 +694,8 @@ body {
 }
 
 .sidebar-resizer:hover,
-.sidebar-resizer.resizing,
-.toc-resizer:hover,
-.toc-resizer.resizing {
+.sidebar-resizer.resizing {
   background-color: var(--md-sys-color-primary);
-}
-
-.toc-resizer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 8px;
-  height: 100%;
-  cursor: col-resize;
-  z-index: 50;
-  transition: background-color 0.15s;
 }
 
 /* Global dynamic scrollbar (Chromium/WebKit + Firefox) */

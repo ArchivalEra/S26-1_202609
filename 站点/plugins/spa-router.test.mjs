@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { isRoutableHref } from './spa-router.mjs';
 
@@ -140,4 +141,118 @@ test('④ 锚点跳转单次返回与原点滚动恢复（不重复入栈、不�
   assert.ok(spa.includes('saveScrollToHistory'), '跳转前应保存当前滚动位置到 history.state');
   assert.ok(spa.includes('restoreScrollY'), 'popstate 应恢复离开前的滚动位置');
   assert.ok(spa.includes('nextKey === currentPathKey'), '同页 hash 后退不应重载正文');
+});
+
+test('⑤ SPA 换页 TOC 三态同步：有→有替换、有→无移除、无→有插回', () => {
+  const spa = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
+  assert.match(spa, /curToc\.replaceWith\(nextToc\)/, '有→有必须 replaceWith');
+  assert.match(spa, /curToc\.remove\(\)/, '有→无必须删除旧 TOC');
+  assert.match(spa, /contentWrap\.after\(nextToc\)|layoutBox\.appendChild\(nextToc\)/, '无→有必须插入新 TOC');
+  assert.ok(spa.includes('__focusAnchorTarget'), '跨页带 hash 跳转应交由 __focusAnchorTarget 对齐并跟随高亮');
+});
+
+test('⑥ 已删除目录宽度拖拽（toc-resizer），保留侧边栏宽度拖拽', () => {
+  const reader = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  const css = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  const buildSrc = fs.readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
+  const distHome = fs.readFileSync(path.join(HERE, '../dist/index.html'), 'utf8');
+  assert.ok(!reader.includes('toc-resizer') && !reader.includes('shirone-toc-width'), 'JS 不应再有目录宽度拖拽');
+  assert.ok(!css.includes('.toc-resizer'), 'CSS 不应再有 .toc-resizer');
+  assert.ok(!buildSrc.includes('id="toc-resizer"') && !distHome.includes('id="toc-resizer"'), 'HTML 不应再生成 #toc-resizer');
+  assert.ok(reader.includes('sidebar-resizer') && buildSrc.includes('id="sidebar-resizer"'), '侧边栏宽度拖拽应保留');
+});
+
+function createClassList(init = []) {
+  const set = new Set(init);
+  return {
+    add: (...xs) => xs.forEach((x) => set.add(x)),
+    remove: (...xs) => xs.forEach((x) => set.delete(x)),
+    contains: (x) => set.has(x),
+    toggle: (x, force) => (force === undefined ? (set.has(x) ? (set.delete(x), false) : (set.add(x), true)) : (force ? (set.add(x), true) : (set.delete(x), false))),
+  };
+}
+
+function makeFakeReaderEnv() {
+  const listeners = { win: {}, doc: {} };
+  const addTo = (map) => (ev, fn) => { (map[ev] ||= []).push(fn); };
+  let scrollY = 0;
+  let tocItems = [];
+  let headings = [];
+  const docEl = {
+    scrollHeight: 3000, clientHeight: 900, style: { setProperty() {} },
+    _attrs: { 'data-theme': 'light' },
+    getAttribute(k) { return this._attrs[k] || null; },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+  };
+  const makeNode = (tag, id, docY, parent = null) => ({
+    tagName: tag.toUpperCase(), id, docY, isConnected: true, parentElement: parent,
+    open: true, classList: createClassList(), dataset: {}, style: {},
+    getAttribute: () => null, closest: () => null,
+    getBoundingClientRect: () => ({ top: docY - scrollY, bottom: docY - scrollY + 32, height: 32, width: 200 }),
+    compareDocumentPosition(other) { return docY < other.docY ? 4 : 2; },
+  });
+  const makeTocLink = (id) => {
+    const item = { classList: createClassList(['toc-item']), closest: () => null, getBoundingClientRect: () => ({ top: 0, bottom: 20, height: 20 }) };
+    const link = { getAttribute: (k) => (k === 'href' ? `#${id}` : null), closest: (sel) => (sel === '.toc-item' ? item : null) };
+    item.link = link;
+    return { item, link };
+  };
+  const body = { classList: createClassList(), style: {}, appendChild() {} };
+  const document = {
+    documentElement: docEl, body, readyState: 'complete',
+    addEventListener: addTo(listeners.doc),
+    getElementById: (id) => headings.find((h) => h.id === id) || null,
+    querySelectorAll: (sel) => (sel === '.toc-item a' ? tocItems.map((t) => t.link) : sel.includes('h2') ? headings : []),
+    querySelector: () => null,
+  };
+  const window = {
+    innerWidth: 1440, innerHeight: 900, location: { origin: 'http://x', pathname: '/p.html', search: '', hash: '', href: 'http://x/p.html' },
+    history: { state: null, replaceState(s) { this.state = s; }, pushState(s, _t, h) { this.state = s; window.location.hash = h; } },
+    addEventListener: addTo(listeners.win), removeEventListener() {},
+    scrollTo(optsOrX, yArg) {
+      scrollY = typeof optsOrX === 'object' ? optsOrX.top : yArg;
+      (listeners.win.scroll || []).forEach((fn) => fn());
+    },
+    matchMedia: () => ({ matches: false }),
+    document,
+  };
+  Object.defineProperty(window, 'scrollY', { get: () => scrollY });
+  const env = {
+    window, document, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    getComputedStyle: () => ({ scrollMarginTop: '72px', getPropertyValue: () => '60' }),
+    requestAnimationFrame: (fn) => { fn(); return 1; }, cancelAnimationFrame() {},
+    setTimeout: () => 1, clearTimeout() {}, Node: { DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINED_BY: 16 },
+    URL, AbortController, performance: { now: () => Date.now() },
+    setPage(list) {
+      headings = list.map((x) => makeNode('h2', x.id, x.y));
+      tocItems = list.map((x) => makeTocLink(x.id));
+    },
+    activeId() { const hit = tocItems.find((t) => t.item.classList.contains('active')); return hit ? hit.link.getAttribute('href').slice(1) : ''; },
+    scrollToY(y) { window.scrollTo({ top: y }); },
+    emitScroll() { (listeners.win.scroll || []).forEach((fn) => fn()); },
+  };
+  return env;
+}
+
+test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳转高亮跟随', async () => {
+  const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  const env = makeFakeReaderEnv();
+  const ctx = vm.createContext({ ...env, navigator: { clipboard: { writeText: async () => {} } }, Set, Array, Math, Number, String, Boolean, Object, Promise, Date });
+  vm.runInContext(readerJs, ctx);
+
+  // 1) 首屏无 TOC → SPA 切到有 TOC 页面并调 __readerRescan
+  env.setPage([{ id: 's1', y: 300 }, { id: 's2', y: 1200 }, { id: 's3', y: 2100 }]);
+  env.window.__readerRescan();
+  env.scrollToY(1150);
+  assert.equal(env.activeId(), 's2', '无 TOC 页切入有 TOC 页后 ScrollSpy 应立即生效');
+
+  // 2) 点击跳转居中落位（top=460 > 90）时目录高亮仍必须跟随目标 s3，不回退到 s2
+  await env.window.__focusAnchorTarget('#s3', { mode: 'arrival' });
+  assert.equal(env.activeId(), 's3', '点击/到达跳转居中后高亮必须停在 s3');
+  env.emitScroll();
+  assert.equal(env.activeId(), 's3', '稳定后额外 scroll 事件不得把高亮拉回 s2');
+
+  // 3) 向上大幅回滚离开 s3 → 自动切回 s1
+  env.scrollToY(250);
+  assert.equal(env.activeId(), 's1', '向上回滚离开目标后应切回上方节 s1');
 });

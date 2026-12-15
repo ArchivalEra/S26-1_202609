@@ -1510,7 +1510,6 @@ for (const relPath of TARGET_FILES) {
   let tocHtml = '';
   if (toc.length > 0) {
     tocHtml = `<aside class="m3-toc">
-      <div class="toc-resizer" id="toc-resizer" title="按住拖拽调整目录宽度，双击恢复默认宽度"></div>
       <div class="toc-title">目录</div>
       <ul class="toc-list">
         ${toc.map(item => `<li class="toc-item level-${item.level}"><a href="#${item.id}">${item.title}</a></li>`).join('')}
