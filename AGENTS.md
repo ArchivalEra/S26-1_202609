@@ -16,7 +16,7 @@
 2. **固定课表先行（不知时段不读正文）**：周一 `08:00` 电路原理 / `09:50` 电气前沿 / `18:00` 电子技术；周二 `13:30` 电力大数据；周三 `09:50` 电路原理 / `18:00` 电子技术；周四上午 电机学 / `13:30` 工程数学。星期或时段对不上时，**不打开转写正文、不做解析**，直接列文件名给用户确认。
 3. **主线程绝不看图 + 工具防误用**：主线程禁止用读图工具打开任何原图/题图/电路图；纯文字与公式用 `docfix` + `ocr` 抽字，**`ocr` 严禁用来识别电路图/波形图拓扑连线**，含电路/波形/教材拍摄件必须经 `prepare-photos.py` 转 JPG 副本派只读子代理。
 4. **不猜补、外包 `GeneralElectric` 与单一边界**：缺条件/原图/板书/电路图一律不猜补，全部收敛到 GitHub Issue（三项：`是否缺件 / 是否双签 / 是否三签`）与 `questions/*.md`；电路模拟与出图通过 T3 跨线程外包给 `GeneralElectric`（`/mnt/hdd/t3code-projects/GeneralElectric`），页内只在 `## 完成边界` 留唯一 `[issue #N](...)` 指针。
-5. **来源区分与单题 5 分钟监督**：教材原文、整理补充、学生草稿严格区分；正式作业题号与截止时间只认学习通。写作与 `double-sign` 子代理**一次只允许算一道题**，主线程**每 5 分钟**巡检一次，发现几题混做或越界读写立即 kill。
+5. **来源区分与单题 5 分钟监督**：教材原文、整理补充、学生草稿严格区分；正式作业题号与截止时间只认学习通。写作与 `double-sign` 子代理**一次只允许算一道题**，主线程**每 5 分钟**巡检一次，发现几题混做或越界读写立即 kill。涉及电路分析与参数验算的题目，统一使用 `ngspice -b` 网表仿真验算（见 `double-sign` 技能表）。
 6. **原件归档边界与禁止入库目录**：`/mnt/hdd/study/` 根层散落文件当天按 `yyyymmdd_hhmmhhmm-原文.<ext>` 归进 `<课>/原始资料/`（不记文件哈希）；读图副本统一 JPG、归档原件无损 JXL、站点呈现 WebP；`.kimi-code/` 永不入库推送。
 7. **本地 `act` 跑 CI，用户自己点推送**：提交前跑完 `zreflect` 门禁与本地 `act` 验证构建/测试，不擅自 `git push`。`act` 必须带 **`--action-offline-mode`**（容器无外网时防 `actions/checkout` 等 clone 超时失败），并建议带 **`--reuse`** 复用已装工具的容器（`deploy.yml` 在 `ACT` 下会自动复用匹配的 `站点/node_modules` 并走国内镜像）：
    `act push -W .github/workflows/deploy.yml -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-architecture linux/amd64 --action-offline-mode --reuse`

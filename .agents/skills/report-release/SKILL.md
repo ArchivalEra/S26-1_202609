@@ -40,7 +40,8 @@ description: >-
    - **禁止循环哈希**：外层索引 `README.md` 若展示 `PROCESS_SHA256SUMS` 的 `.tsr` 序列号，不得把该 `README.md` 列入 `PROCESS_SHA256SUMS.txt`（分实验 `制作过程记录.md` 应写入该实验 `process.sha256` 的 `.tsr` 信息后，再由外层 `PROCESS_SHA256SUMS.txt` 统一哈希封存）。
 3. **多人合作脱敏上交版（如 `四人上交版/`）**：
    - 按各人真实学号重命名文件，替换封面学号/姓名与第 2 页同组人排序；
-   - **必须彻底清零原作者跨人存证**：恢复模板干净的 `docProps/app.xml`（清除 `<Company>`）与 `docProps/custom.xml`，`core.xml` 改填本人姓名并去除 `dc:rights`/摘要，删除 `customXml/item2.xml` 及其清单/关系项，删除 `<w:docVars>` 并按各人学号重排 `w:rsidR`/`w14:paraId`，替换回未加 `iTXt`/XMP/LSB/`COM` 的纯净图元，逐份字节/像素断言通过后，单独签发分人及总集 `.sha256` + `.tsr` 与 `verify_16.sh`。
+   - **必须彻底清零原作者跨人存证**：恢复模板干净的 `docProps/app.xml`（清除 `<Company>`）与 `docProps/custom.xml`，`core.xml` 改填本人姓名并去除 `dc:rights`/摘要，删除 `customXml/item2.xml` 及其清单/关系项，删除 `<w:docVars>` 并按各人学号重排 `w:rsidR`/`w14:paraId`，替换回未加 `iTXt`/XMP/LSB/`COM` 的纯净图元，逐份字节/像素断言通过后，单独签发分人及总集 `.sha256` + `.tsr` 与 `verify_4.sh`。
+   - **分组独立仿真与防串组硬断言**：若团队后半程分 A/B 组（如 A 组用自留数据、B 组两人互写），B 组必须使用独立 `ngspice` 网表与独立电子版 SVG/PNG 图元并配独立文案，逐份执行跨组姓名/学号零出现断言（`word/document.xml` 与 LibreOffice 导出 PDF 文本双检），并核验页数与模板定稿版严格一致。
 
 ## 4. 学习工作区收尾
 

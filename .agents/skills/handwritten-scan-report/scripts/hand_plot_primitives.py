@@ -115,3 +115,93 @@ def draw_hand_curve(ax, x_pts, y_pts, x_dense, wobble_amp_y: float = 0.0, seed: 
         pin *= (1.0 - np.exp(-((x_dense - xp) / (0.05 * span_x)) ** 2))
     y_out = y_interp + hand_wobble(len(x_dense), wobble_amp_y, seed=seed, pin_mask=pin)
     ax.plot(x_dense, y_out, color=PEN_COLOR, lw=lw, solid_capstyle='round', path_effects=[], clip_on=False, zorder=2)
+
+
+# --- Notebook freehand style (no ruler, slight bow/overshoot, uneven dashes) ---
+
+def draw_notebook_line(ax, x0: float, y0: float, x1: float, y1: float, lw: float = 0.90,
+                       bow: float = 0.018, jitter: float = 0.008, overshoot: float = 0.012, seed: int = 0, zorder: int = 3):
+    """Freehand pen line without ruler: gentle arc bow, micro-jitter, and tiny endpoint overshoot."""
+    rng = np.random.default_rng(seed)
+    dx, dy = x1 - x0, y1 - y0
+    L = max(1e-6, float(np.hypot(dx, dy)))
+    ux, uy = dx / L, dy / L
+    nx, ny = -uy, ux
+    ext0 = rng.uniform(-0.3, 1.0) * overshoot
+    ext1 = rng.uniform(-0.3, 1.0) * overshoot
+    s = np.linspace(-ext0, 1.0 + ext1, 28)
+    arc = rng.uniform(-bow, bow) * L * np.sin(np.pi * np.clip(s, 0.0, 1.0))
+    wob = hand_wobble(len(s), jitter * min(L, 1.5), seed=seed + 7)
+    xs = x0 + s * dx + (arc + wob) * nx
+    ys = y0 + s * dy + (arc + wob) * ny
+    ax.plot(xs, ys, color=PEN_COLOR, lw=lw * rng.uniform(0.94, 1.06), solid_capstyle='round', clip_on=False, zorder=zorder)
+
+
+def draw_notebook_rect(ax, x0: float, y0: float, x1: float, y1: float, lw: float = 0.95, seed: int = 0):
+    """Freehand rectangle with 4 independent strokes and slight corner overshoot/gap."""
+    draw_notebook_line(ax, x0, y0, x1, y0, lw=lw, seed=seed + 1)
+    draw_notebook_line(ax, x1, y0, x1, y1, lw=lw, seed=seed + 2)
+    draw_notebook_line(ax, x1, y1, x0, y1, lw=lw, seed=seed + 3)
+    draw_notebook_line(ax, x0, y1, x0, y0, lw=lw, seed=seed + 4)
+
+
+def draw_notebook_dashed(ax, x0: float, y0: float, x1: float, y1: float, lw: float = 0.65,
+                         n_dashes: int = 16, seed: int = 0, zorder: int = 1):
+    """Hand-sketched dashed alignment line with uneven dash lengths and slight lateral drift."""
+    rng = np.random.default_rng(seed)
+    dx, dy = x1 - x0, y1 - y0
+    L = max(1e-6, float(np.hypot(dx, dy)))
+    nx, ny = -dy / L, dx / L
+    drift = rng.uniform(-0.012, 0.012) * min(L, 3.0)
+    t = 0.0
+    step = 1.0 / max(1, n_dashes)
+    while t < 0.99:
+        dt = step * rng.uniform(0.45, 0.85)
+        t_end = min(1.0, t + dt)
+        off0 = drift * t + rng.uniform(-0.008, 0.008)
+        off1 = drift * t_end + rng.uniform(-0.008, 0.008)
+        ax.plot([x0 + t * dx + off0 * nx, x0 + t_end * dx + off1 * nx],
+                [y0 + t * dy + off0 * ny, y0 + t_end * dy + off1 * ny],
+                color=PEN_COLOR, lw=lw * rng.uniform(0.85, 1.12), alpha=0.68,
+                solid_capstyle='round', clip_on=False, zorder=zorder)
+        t = t_end + step * rng.uniform(0.35, 0.72)
+
+
+def draw_notebook_wave(ax, x_edges, levels, y_lo: float, y_hi: float, lw: float = 0.95,
+                       slope_frac: float = 0.14, seed: int = 0, zorder: int = 3):
+    """Hand-drawn digital logic waveform with slightly sloped edges and subtle flat-level bow."""
+    rng = np.random.default_rng(seed)
+    xs, ys = [], []
+    n_slots = len(levels)
+    for i in range(n_slots):
+        t0, t1 = float(x_edges[i]), float(x_edges[i + 1])
+        dt = t1 - t0
+        y_lvl = y_hi if levels[i] else y_lo
+        y_mid = y_lvl + rng.uniform(-0.025, 0.025) * (y_hi - y_lo)
+        if i == 0:
+            xs.append(t0)
+            ys.append(y_lvl + rng.uniform(-0.015, 0.015) * (y_hi - y_lo))
+        else:
+            prev_lvl = y_hi if levels[i - 1] else y_lo
+            if prev_lvl != y_lvl:
+                sl = dt * rng.uniform(0.08, slope_frac)
+                xs.extend([t0 - sl * 0.3, t0 + sl * 0.7])
+                ys.extend([prev_lvl + rng.uniform(-0.02, 0.02) * (y_hi - y_lo),
+                           y_lvl + rng.uniform(-0.02, 0.02) * (y_hi - y_lo)])
+        xs.append(0.5 * (t0 + t1))
+        ys.append(y_mid)
+        if i == n_slots - 1:
+            xs.append(t1)
+            ys.append(y_lvl + rng.uniform(-0.02, 0.02) * (y_hi - y_lo))
+    ax.plot(xs, ys, color=PEN_COLOR, lw=lw, solid_capstyle='round', solid_joinstyle='round', clip_on=False, zorder=zorder)
+
+
+def draw_notebook_loop(ax, cx: float, cy: float, rx: float, ry: float, lw: float = 0.90, seed: int = 0):
+    """Asymmetric freehand Karnaugh-map loop with slight start/end overlap."""
+    rng = np.random.default_rng(seed)
+    th = np.linspace(0.0, 2.0 * np.pi + rng.uniform(0.08, 0.25), 48)
+    p1, p2 = rng.uniform(0.0, 2.0 * np.pi, 2)
+    r_mod = 1.0 + 0.055 * np.sin(2.0 * th + p1) + 0.035 * np.cos(3.0 * th + p2)
+    xs = cx + rx * r_mod * np.cos(th)
+    ys = cy + ry * r_mod * np.sin(th)
+    ax.plot(xs, ys, color=PEN_COLOR, lw=lw, solid_capstyle='round', clip_on=False, zorder=4)

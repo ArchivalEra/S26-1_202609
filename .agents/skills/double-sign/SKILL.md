@@ -27,6 +27,7 @@ description: >-
 
 | 题型 | 指定工具 | 非显而易见的坑 |
 | :--- | :--- | :--- |
+| 电路计算 / 运放 / 模拟电路 | `ngspice -b <netlist.cir>` | 理想运放用压控电压源 `E... A=1e9` 或真实器件模型；稳态直流用 `.op` + `.control print`，瞬态/频响用 `.tran` / `.ac`；网表节点名与方向必须与原图一致 |
 | 矩阵 / 方程组 / 复数 / 进制 | `octave-cli --no-gui -q` | 整数 $> 2^{53}$ 会丢精度；没有 `symbolic` 包；分数题用 `[N,D]=rat(...)` 或仓库 `ratfmt.m` 取精确有理数，**不比浮点近似** |
 | 大整数 / 精确有理分数 / 组合 | Python `int` / `fractions.Fraction` | — |
 | 含参恒等式 / 布尔化简 | Python / Octave 全组合数值穷举 | 4 变量逻辑式跑完 16 组真值 |

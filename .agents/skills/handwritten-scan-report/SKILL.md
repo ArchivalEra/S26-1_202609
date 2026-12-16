@@ -18,7 +18,7 @@ disable-model-invocation: true
 - **严禁事项**：AI/生成式伪手写（`CONSTANT`、`ALD-Font`、`NIV`、`PenGPT`）、OpenCV 盲切框、偏旁拼接、死循环全页盲扫 OCR，以及引用已退役旧目录（`capture_input/`、`glyph_bank_v3`、`glyph_bank_v4_uniform`、`manifest_v*`）。
 - **双轨配图铁律（`.docx` 机画 vs 手写 `.pdf` 手绘）**：
   - **电子版 `.docx`**（含自留版权版与同学多版）一律嵌入**向量校准机画图**（`GeneralElectric` SVG 经 `rsvg-convert -b white` 转白底 PNG，含独立原理图/曲线与实验四 `表 4-2`/`4-4`、实验五 `表 5-1`/`5-2` 等**模板表内嵌小波形**）。
-  - **手写扫描版 `.pdf`** 仅在印刷模板底图上保留印刷原理图；手写区所有曲线/波形与作业示意图**必须使用 `scripts/hand_plot_primitives.py` 生成黑水笔手绘图**，严禁反向混用。
+  - **手写扫描版 `.pdf`（老师原模板边界铁律）**：`base_docx` 仅保留**老师原始模板 `.docx` 中本身已自带/印好**的电路原理图（如实验四/五/六）；凡老师原始模板无图且要求学生「画出测试电路图 / 画接线原理图」的位置（如实验一 `图 1-1/1-2`、实验二 `图 2-1`、实验三 `图 3-1`），`base_docx` 必须留空，手写区所有原理图、曲线/波形、表内嵌迷你波形与作业示意图**必须使用 `scripts/hand_plot_primitives.py` + `GlyphBank` 生成黑水笔手绘图**，严禁把机印 SVG 原理图直接留在手写扫描版上。
 - **固定运行时**：
   - `PPOCR_PYTHON=/mnt/hdd/handwriting_lab/ppocr_env/bin/python`（加 `PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True FLAGS_use_mkldnn=0`，CPU + `enable_mkldnn=False`）。
   - `OCR_VL_BIN=/home/archivalera/.local/bin/ocr`（`-m spotting` 仅作首轮行文本核对）。

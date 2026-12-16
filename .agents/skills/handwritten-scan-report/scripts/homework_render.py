@@ -46,13 +46,31 @@ def _pt2px(v: float) -> float:
 
 
 def make_paper_page(paper: str, line_step_pt: float = 22.0, top_y_pt: float = 96.0, bottom_y_pt: float = 785.0):
-    """Create a 200 DPI A4 lined, grid, or blank white paper background."""
-    from PIL import Image, ImageDraw
-    bg = Image.new('RGB', (A4_W_PX, A4_H_PX), (255, 255, 255))
+    """Create a 200 DPI A4 lined, notebook, grid, or blank white paper background."""
+    from PIL import Image, ImageDraw, ImageFont
+    bg_rgb = (246, 241, 232) if paper == 'notebook' else (255, 255, 255)
+    bg = Image.new('RGB', (A4_W_PX, A4_H_PX), bg_rgb)
     if paper == 'blank':
         return bg
     d = ImageDraw.Draw(bg)
     left_px, right_px = int(_pt2px(52.0)), int(_pt2px(A4_W_PT - 48.0))
+    if paper == 'notebook':
+        # Warm cream notebook paper matching user's real notebook: no vertical margin line, soft taupe rules + Date line
+        hdr_y = int(_pt2px(88.0))
+        d.line([(left_px, hdr_y), (right_px, hdr_y)], fill=(204, 195, 185), width=2)
+        d.line([(int(_pt2px(412.0)), int(_pt2px(74.0))), (right_px, int(_pt2px(74.0)))], fill=(208, 199, 189), width=1)
+        try:
+            fnt = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', int(_pt2px(9.0)))
+            d.text((int(_pt2px(382.0)), int(_pt2px(63.0))), 'Date:', fill=(170, 162, 152), font=fnt)
+        except Exception:
+            pass
+        nb_step = max(26.0, line_step_pt)
+        y = 114.0
+        while y <= bottom_y_pt:
+            yp = int(_pt2px(y))
+            d.line([(left_px, yp), (right_px, yp)], fill=(214, 205, 195), width=2)
+            y += nb_step
+        return bg
     if paper == 'lined':
         top_px = int(_pt2px(top_y_pt - 14.0))
         d.line([(left_px, top_px), (right_px, top_px)], fill=(195, 165, 165), width=2)
@@ -82,18 +100,21 @@ def make_paper_page(paper: str, line_step_pt: float = 22.0, top_y_pt: float = 96
 def _draw_header(gr, bank, ink, hdr: dict, page_no: int) -> float:
     parts = [hdr.get('course', ''), hdr.get('title', '')]
     left_txt = '  '.join(p for p in parts if p)
-    right_parts = [hdr.get('name', ''), hdr.get('student_id', ''), hdr.get('date', '')]
+    date_txt = hdr.get('date', '')
+    right_parts = [hdr.get('name', ''), hdr.get('student_id', '')]
     right_txt = '  '.join(p for p in right_parts if p)
-    if page_no == 1 and (left_txt or right_txt):
+    if page_no == 1 and (left_txt or right_txt or date_txt):
         if left_txt:
-            gr.draw_block_paras(bank, ink, [left_txt], 58.0, 44.0, 360.0, 11.5, line_gap=1.35)
+            gr.draw_block_paras(bank, ink, [left_txt], 58.0, 52.0, 360.0, 11.5, line_gap=1.35)
         if right_txt:
-            gr.draw_block_paras(bank, ink, [right_txt], 360.0, 44.0, A4_W_PT - 50.0, 10.5, line_gap=1.35)
-        return 94.0
+            gr.draw_block_paras(bank, ink, [f"{right_txt}  {date_txt}".strip()], 360.0, 52.0, A4_W_PT - 50.0, 10.5, line_gap=1.35)
+        elif date_txt:
+            gr.draw_block_paras(bank, ink, [date_txt], 416.0, 56.0, A4_W_PT - 50.0, 10.2, line_gap=1.35)
+        return 100.0
     # Continuation page subtle page number
     p_lbl = f'第 {page_no} 页' if (bank.has('第') and bank.has('页')) else f'- {page_no} -'
     gr.draw_block_paras(bank, ink, [p_lbl], A4_W_PT - 110.0, 46.0, A4_W_PT - 48.0, 9.8, line_gap=1.3)
-    return 86.0
+    return 100.0
 
 
 def render_homework_spec(spec: dict, out_pdf: str, scan_dir: str, seed: int = 2026,
