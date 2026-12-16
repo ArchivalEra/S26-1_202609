@@ -9,6 +9,10 @@
    - 缺失或变化：下载 Pottage.tar.zst，删除子目录「S26-1课程知识库Pottage载体」，
      写入新版同级 Birthright.html，并解压 Pottage.tar.zst 为该子目录。
 
+弱网策略（单连接，不做多线程分片——整包仅 ~1.5 MB，瓶颈是链路停滞而非并发）：
+- 连接/读取 3 秒无数据即判定停滞，立刻断开重连，并用 Range 从断点续传；
+- 只有「连续无进展」的失败才计入 --retries 上限，只要有新字节到账就清零重计。
+
 License: AGPL-3.0-only (S26-1_202609)
 """
 from __future__ import annotations
@@ -41,16 +45,16 @@ DEFAULT_BIRTHRIGHT_URL = "https://isui.ren/repo/S26-1_202609/machine/Birthright.
 CANONICAL_MACHINE_BASE = "https://isui.ren/repo/S26-1_202609/machine/"
 CARRIER_DIR_NAME = "S26-1课程知识库Pottage载体"
 ARCHIVE_NAME = "Pottage.tar.zst"
-HTTP_TIMEOUT = 10
-CHUNK_BYTES = 16384
-DEFAULT_RETRIES = 5
-DEFAULT_RETRY_BACKOFF = 0.3
-MAX_RETRY_BACKOFF = 2.0
+HTTP_TIMEOUT = 3.0  # 单次连接/读取停滞超时：超过即断开重连续传
+CHUNK_BYTES = 64 * 1024
+DEFAULT_RETRIES = 10  # 连续无进展失败上限；有新字节到账即清零
+RETRY_DELAY = 0.3
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 RETRYABLE_HTTP_CODES = frozenset({408, 425, 429, 500, 502, 503, 504})
+TRANSIENT_ERRORS = (OSError, http.client.HTTPException, zlib.error, EOFError)
 _T = TypeVar("_T")
 
 _PRE_RE = re.compile(r"<pre>([\s\S]*?)</pre>")
@@ -115,204 +119,200 @@ def safe_dest(root: Path, rel: str) -> Path:
     return dest
 
 
-def _decode_gzip(headers: dict[str, str], body: bytes) -> bytes:
-    if headers.get("content-encoding", "").lower() == "gzip":
-        return gzip.decompress(body)
-    return body
+# ---------------------------------------------------------------- 网络层
 
 
-def _build_request(
-    url: str,
-    *,
-    accept_encoding: str,
-    user_agent: str,
-    extra_headers: dict[str, str] | None = None,
-) -> urllib.request.Request:
-    """Build an HTTP GET request with standard cache-bypass and User-Agent headers."""
-    headers = {
-        "Accept-Encoding": accept_encoding,
-        "Cache-Control": "no-cache",
-        "User-Agent": user_agent or DEFAULT_USER_AGENT,
-    }
-    if extra_headers:
-        headers.update(extra_headers)
-    return urllib.request.Request(encode_url(url), headers=headers)
+def _mb(n: int) -> str:
+    return f"{n / 1024 / 1024:.2f} MB"
 
 
-def _retry_sleep_seconds(
-    attempt: int,
-    backoff: float,
-    retry_after: str | None = None,
-) -> float:
-    """Compute retry delay in seconds, honoring numeric Retry-After when present."""
-    if retry_after:
-        try:
-            delay = float(retry_after.strip())
-            if delay >= 0:
-                return min(delay, 10.0)
-        except ValueError:
-            pass
-    return min(max(0.0, backoff) * (2**attempt), MAX_RETRY_BACKOFF)
+def _describe(exc: BaseException) -> str:
+    """Short human-readable reason for a transient failure."""
+    reason = getattr(exc, "reason", None) if isinstance(exc, urllib.error.URLError) else None
+    if isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError):
+        return "停滞超时"
+    if isinstance(exc, http.client.IncompleteRead):
+        return f"连接中断（缺 {exc.expected} 字节）"
+    return f"{type(exc).__name__}: {reason or exc}"
 
 
-def _run_with_retry(
+def _open(
+    url: str, *, user_agent: str, timeout: float, headers: dict[str, str]
+) -> http.client.HTTPResponse:
+    """Open a GET request; `timeout` bounds connect and every single socket read."""
+    req = urllib.request.Request(
+        encode_url(url),
+        headers={
+            "Cache-Control": "no-cache",
+            "User-Agent": user_agent or DEFAULT_USER_AGENT,
+            **headers,
+        },
+    )
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def _retry_loop(
     url: str,
     retries: int,
-    backoff: float,
-    action: Callable[[], _T],
+    attempt: Callable[[], _T],
+    progressed: Callable[[], bool] = lambda: False,
 ) -> _T:
-    """Execute an HTTP operation with retries on transient network and HTTP errors."""
-    attempts = max(1, retries)
-    last_exc: Exception | None = None
-    last_msg: str | None = None
-    for attempt in range(attempts):
-        retry_after: str | None = None
+    """Run `attempt` until success; only consecutive no-progress failures count toward `retries`."""
+    limit = max(1, retries)
+    failures = 0
+    while True:
         try:
-            return action()
-        except urllib.error.HTTPError as exc:
-            msg = f"fetch failed: HTTP {exc.code} ({url})"
+            return attempt()
+        except urllib.error.HTTPError as exc:  # 须先于 OSError：HTTPError 是其子类
+            exc.close()
             if exc.code not in RETRYABLE_HTTP_CODES:
-                raise FetchFailedError(msg) from exc
-            last_exc = exc
-            last_msg = msg
-            if exc.headers:
-                retry_after = exc.headers.get("Retry-After")
-        except (
-            OSError,
-            urllib.error.URLError,
-            http.client.HTTPException,
-            gzip.BadGzipFile,
-            zlib.error,
-            EOFError,
-        ) as exc:
-            last_exc = exc
-            last_msg = f"fetch failed: {url} ({exc})"
-
-        if attempt + 1 < attempts:
-            delay = _retry_sleep_seconds(attempt, backoff, retry_after)
-            log(f"[Pottage] 请求失败，{delay:.1f}s 后第 {attempt + 2}/{attempts} 次重试：{last_msg}")
-            if delay > 0:
-                time.sleep(delay)
-
-    raise FetchFailedError(last_msg or f"fetch failed: {url}") from last_exc
+                raise FetchFailedError(f"fetch failed: HTTP {exc.code} ({url})") from exc
+            reason = f"HTTP {exc.code}"
+        except TRANSIENT_ERRORS as exc:
+            reason = _describe(exc)
+        if progressed():
+            failures = 0
+            log(f"[Pottage] {reason}，立即从断点续传...")
+            continue
+        failures += 1
+        if failures >= limit:
+            raise FetchFailedError(f"fetch failed: {url}（{reason}，已连续失败 {limit} 次）")
+        log(f"[Pottage] {reason}，第 {failures + 1}/{limit} 次重试...")
+        time.sleep(RETRY_DELAY)
 
 
 def fetch_birthright_bytes(
     url: str,
     retries: int = DEFAULT_RETRIES,
-    backoff: float = DEFAULT_RETRY_BACKOFF,
     user_agent: str = DEFAULT_USER_AGENT,
     timeout: float = HTTP_TIMEOUT,
 ) -> bytes:
     """Fetch Birthright.html bytes; raise FetchFailedError on any network or HTTP error."""
-    req = _build_request(url, accept_encoding="gzip", user_agent=user_agent)
 
-    def _fetch() -> bytes:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+    def attempt() -> bytes:
+        with _open(
+            url, user_agent=user_agent, timeout=timeout, headers={"Accept-Encoding": "gzip"}
+        ) as resp:
             if resp.status != 200:
-                if resp.status in RETRYABLE_HTTP_CODES:
-                    raise urllib.error.HTTPError(
-                        url, resp.status, f"HTTP {resp.status}", resp.headers, None
-                    )
                 raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
-            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            return _decode_gzip(resp_headers, resp.read())
+            body = resp.read()
+            if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+                body = gzip.decompress(body)
+            return body
 
-    return _run_with_retry(url, retries, backoff, _fetch)
+    return _retry_loop(url, retries, attempt)
 
 
-def _resolve_resume_mode(
-    resp: http.client.HTTPResponse,
-    existing: int,
-    dest: Path,
-) -> tuple[str, int, int]:
-    """Determine file open mode ('wb'/'ab'), starting offset, and total size."""
-    if resp.status == 206 and existing > 0:
-        cr_match = _CONTENT_RANGE_RE.match(resp.headers.get("Content-Range", "").strip())
-        if not cr_match or int(cr_match.group(1)) != existing:
-            dest.unlink(missing_ok=True)
-            raise OSError(f"unexpected Content-Range for offset {existing}: {resp.headers.get('Content-Range')}")
-        total_str = cr_match.group(3)
-        if total_str != "*":
-            total = int(total_str)
+class _Progress:
+    """Log download progress in 10% steps (or every 256 KB when size is unknown)."""
+
+    def __init__(self) -> None:
+        self.total = 0
+        self.next_mark = 0
+
+    def _schedule(self, received: int) -> None:
+        if self.total:
+            step = received * 10 // self.total + 1
+            self.next_mark = (step * self.total + 9) // 10
         else:
-            cl = int(resp.headers.get("Content-Length") or 0)
-            total = existing + cl if cl > 0 else 0
-        return "ab", existing, total
-    total = int(resp.headers.get("Content-Length") or 0)
-    return "wb", 0, total
+            self.next_mark = received + 256 * 1024
+
+    def reset(self, received: int, total: int) -> None:
+        self.total = total
+        self._schedule(received)
+
+    def update(self, received: int) -> None:
+        if received < self.next_mark:
+            return
+        if self.total:
+            log(f"[Pottage] 已下载 {_mb(received)} / {_mb(self.total)}（{received * 100 // self.total}%）")
+        else:
+            log(f"[Pottage] 已下载 {_mb(received)}")
+        self._schedule(received)
+
+
+class _ArchiveDownload:
+    """One resumable download: each attempt continues from the current size of `dest`."""
+
+    def __init__(self, url: str, dest: Path, user_agent: str, timeout: float) -> None:
+        self.url, self.dest, self.user_agent, self.timeout = url, dest, user_agent, timeout
+        self.validator: str | None = None  # ETag / Last-Modified，用于 If-Range 防拼接错版
+        self.got = 0  # 本次尝试新到账字节数，>0 即视为有进展
+        self.progress = _Progress()
+
+    def _restart(self, reason: str) -> ConnectionError:
+        self.dest.unlink(missing_ok=True)
+        self.validator = None
+        return ConnectionError(f"{reason}，改为从头下载")
+
+    def _connect(self, start: int) -> http.client.HTTPResponse:
+        headers = {"Accept-Encoding": "identity"}
+        if start:
+            headers["Range"] = f"bytes={start}-"
+            if self.validator:
+                headers["If-Range"] = self.validator
+        try:
+            return _open(self.url, user_agent=self.user_agent, timeout=self.timeout, headers=headers)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 416 or not start:
+                raise
+            exc.close()
+            raise self._restart("HTTP 416 断点失效") from exc
+
+    def _plan(self, resp: http.client.HTTPResponse, start: int) -> tuple[str, int, int]:
+        """Return (file mode, resume offset, total size or 0) for this response."""
+        length = int(resp.headers.get("Content-Length") or 0)
+        if resp.status == 200:
+            log(f"[Pottage] 已连接，开始下载（{_mb(length) if length else '未知大小'}）...")
+            return "wb", 0, length
+        if resp.status != 206 or not start:
+            raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({self.url})")
+        cr = resp.headers.get("Content-Range", "").strip()
+        m = _CONTENT_RANGE_RE.match(cr)
+        if not m or int(m.group(1)) != start:
+            raise self._restart(f"Content-Range 与断点 {start} 不符（{cr}）")
+        total = int(m.group(3)) if m.group(3) != "*" else (start + length if length else 0)
+        log(f"[Pottage] 断点续传：{_mb(start)} / {_mb(total) if total else '未知大小'}")
+        return "ab", start, total
+
+    def attempt(self) -> int:
+        self.got = 0
+        start = self.dest.stat().st_size if self.dest.exists() else 0
+        with self._connect(start) as resp:
+            mode, received, total = self._plan(resp, start)
+            etag = resp.headers.get("ETag") or ""
+            strong = etag and not etag.startswith("W/")
+            self.validator = etag if strong else resp.headers.get("Last-Modified")
+            self.progress.reset(received, total)
+            with self.dest.open(mode) as fh:
+                # read1：有多少收多少，停滞超时前到账的字节都已落盘，可续传
+                while chunk := resp.read1(CHUNK_BYTES):
+                    fh.write(chunk)
+                    received += len(chunk)
+                    self.got += len(chunk)
+                    self.progress.update(received)
+        if total and received != total:
+            raise http.client.IncompleteRead(b"", max(0, total - received))
+        return received
 
 
 def download_to_file(
     url: str,
     dest: Path,
     retries: int = DEFAULT_RETRIES,
-    backoff: float = DEFAULT_RETRY_BACKOFF,
     user_agent: str = DEFAULT_USER_AGENT,
     timeout: float = HTTP_TIMEOUT,
 ) -> int:
-    """Stream Pottage.tar.zst to local file with Range resume and retries."""
-    state: dict[str, str | None] = {"etag": None}
-
-    def _download() -> int:
-        existing = dest.stat().st_size if dest.exists() else 0
-        extra: dict[str, str] = {}
-        if existing > 0:
-            extra["Range"] = f"bytes={existing}-"
-            if state["etag"]:
-                extra["If-Range"] = state["etag"]
-        req = _build_request(
-            url,
-            accept_encoding="identity",
-            user_agent=user_agent,
-            extra_headers=extra,
-        )
-        try:
-            resp_ctx = urllib.request.urlopen(req, timeout=timeout)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 416 and existing > 0:
-                dest.unlink(missing_ok=True)
-                state["etag"] = None
-                raise OSError("HTTP 416 range mismatch, restarting download") from exc
-            raise
-
-        with resp_ctx as resp:
-            if resp.status not in (200, 206):
-                if resp.status in RETRYABLE_HTTP_CODES:
-                    raise urllib.error.HTTPError(
-                        url, resp.status, f"HTTP {resp.status}", resp.headers, None
-                    )
-                raise FetchFailedError(f"fetch failed: HTTP {resp.status} ({url})")
-            if resp.headers.get("ETag"):
-                state["etag"] = resp.headers.get("ETag")
-            mode, received, total = _resolve_resume_mode(resp, existing, dest)
-            total_mb = f"{total / 1024 / 1024:.2f} MB" if total else "未知大小"
-            if mode == "ab":
-                log(f"[Pottage] 断点续传（{received / 1024 / 1024:.2f} / {total_mb}）...")
-            else:
-                log(f"[Pottage] 已连接，开始下载（{total_mb}）...")
-
-            next_bytes_report = received + 128 * 1024
-            last_report_at = time.monotonic()
-            with dest.open(mode) as fh:
-                while chunk := resp.read(CHUNK_BYTES):
-                    fh.write(chunk)
-                    received += len(chunk)
-                    now = time.monotonic()
-                    if received >= next_bytes_report or (now - last_report_at >= 2.0):
-                        pct = f" ({received * 100 // total}%)" if total else ""
-                        log(f"[Pottage] 已下载 {received / 1024 / 1024:.2f} MB{pct}...")
-                        next_bytes_report = received + 128 * 1024
-                        last_report_at = now
-            if total > 0 and received != total:
-                raise http.client.IncompleteRead(b"", max(0, total - received))
-            return received
-
+    """Stream Pottage.tar.zst to `dest`; on stall/disconnect reconnect and resume via Range."""
+    job = _ArchiveDownload(url, dest, user_agent, timeout)
     try:
-        return _run_with_retry(url, retries, backoff, _download)
-    except Exception:
+        return _retry_loop(url, retries, job.attempt, progressed=lambda: job.got > 0)
+    except BaseException:
         dest.unlink(missing_ok=True)
         raise
+
+
+# ---------------------------------------------------------------- 解析与解包
 
 
 def extract_machine_hash(html_bytes: bytes) -> str | None:
@@ -553,7 +553,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--retries",
         type=int,
         default=DEFAULT_RETRIES,
-        help=f"网络或临时 HTTP 异常时的最大尝试次数（默认 {DEFAULT_RETRIES}）",
+        help=f"连续无进展失败的最大尝试次数，有新字节到账即清零（默认 {DEFAULT_RETRIES}）",
     )
     parser.add_argument(
         "--user-agent",
@@ -564,7 +564,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--timeout",
         type=float,
         default=HTTP_TIMEOUT,
-        help=f"单次连接/读取超时秒数（默认 {HTTP_TIMEOUT}）",
+        help=f"连接/读取停滞超时秒数，超时即断开重连并断点续传（默认 {HTTP_TIMEOUT:g}）",
     )
     return parser
 
@@ -579,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
             args.url,
             retries=args.retries,
             user_agent=args.user_agent,
-            timeout=max(1.0, args.timeout),
+            timeout=max(0.5, args.timeout),
         )
     except FetchFailedError as exc:
         print(f"[Pottage] {exc}", file=sys.stderr, flush=True)

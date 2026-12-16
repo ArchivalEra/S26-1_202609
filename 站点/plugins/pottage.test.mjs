@@ -140,6 +140,12 @@ function serveArchive(state, req, res, archive) {
     'Content-Length': String(archive.length),
     ETag: '"mock-etag-v1"',
   });
+  if (state.stallArchiveOnce > 0) {
+    // 发半包后既不结束也不断开，模拟弱网链路停滞
+    state.stallArchiveOnce -= 1;
+    res.write(archive.subarray(0, Math.max(1, Math.floor(archive.length / 2))));
+    return;
+  }
   if (state.truncateArchiveOnce > 0) {
     state.truncateArchiveOnce -= 1;
     res.end(archive.subarray(0, Math.max(1, Math.floor(archive.length / 2))));
@@ -244,10 +250,10 @@ test('Pottage.py 在网络异常或非 200 时报错 fetch failed 且退出非�
   const workspace = mkdtempSync(path.join(os.tmpdir(), 'pottage-err-'));
   try {
     await assert.rejects(
-      runPottage(['-u', `${state.baseUrl}Birthright.html`], workspace),
-      (err) => err.code === 1 && /fetch failed/.test(err.stderr),
+      runPottage(['-u', `${state.baseUrl}Birthright.html`, '--retries', '3'], workspace),
+      (err) => err.code === 1 && /fetch failed/.test(err.stderr) && /已连续失败 3 次/.test(err.stderr),
     );
-    assert.equal(state.hits.length, 5, '502 应按默认 retries=5 重试 5 次');
+    assert.equal(state.hits.length, 3, '502 应按 --retries 3 连续尝试 3 次');
 
     state.hits.length = 0;
     state.failMode = false;
@@ -305,6 +311,27 @@ test('Pottage.py 发送 User-Agent 并在 Birthright/大包临时失败或截断
     await runPottage(['-u', birthrightUrl, '--user-agent', 'CustomAgent/2.0'], workspace);
     assert.deepEqual(state.userAgents, ['CustomAgent/2.0']);
   } finally {
+    server.close();
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('Pottage.py 链路停滞超过 --timeout 即断开重连，并用 Range 从断点续传', async () => {
+  const state = { rev: 1, failMode: false, stallArchiveOnce: 1, hits: [], ranges: [], baseUrl: '' };
+  const server = await startMockServer(state);
+  const workspace = mkdtempSync(path.join(os.tmpdir(), 'pottage-stall-'));
+  try {
+    const t0 = Date.now();
+    const out = await runPottage(['-u', `${state.baseUrl}Birthright.html`, '--timeout', '1', '--retries', '1'], workspace);
+    const elapsed = Date.now() - t0;
+    assert.match(out, /停滞超时，立即从断点续传/);
+    assert.match(out, /完成/);
+    assert.ok(elapsed < 8000, `停滞后应约 1s 内重连，实际耗时 ${elapsed}ms`);
+    assert.deepEqual(state.hits, ['/machine/Birthright.html', '/machine/Pottage.tar.zst', '/machine/Pottage.tar.zst']);
+    assert.equal(state.ranges.length, 1, '停滞重连必须带 Range 续传而非从头下载');
+    assert.ok(existsSync(path.join(workspace, CARRIER, '旧课/旧笔记.json')));
+  } finally {
+    server.closeAllConnections();
     server.close();
     rmSync(workspace, { recursive: true, force: true });
   }
