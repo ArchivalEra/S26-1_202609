@@ -8,7 +8,7 @@
 - **活状态与计数**：住 [STATE.md](./STATE.md) 与 `FACTS.json`（只采集一次，引用写 `[[键名]]`）。
 - **门禁、配置与自检**：`knobs.json`；总入口 `python3 zreflect/registry.py --run commit`（已关闭 `check_readme_sync.py` 与 `README.md` 自动改写）；新会话状态现算 `python3 zreflect/next.py`。
 - **悬案与历史**：未决事项与外包建单住 `questions/*.md`（带 `**Status:**` 与可执行 `**Settling:**`），已定案不变式进 `invariants.json`；已定案踩坑背景住 [HISTORY.md](./HISTORY.md)（非扫描面）。
-- **技能与外部工具**：入库/抓题/读图/作业运维用 `course-intake`，盲测验算用 `double-sign`，理论闭环复核用 `triple-sign`，实验报告三端防崩排版、过程 `.tsr` 存证与多人脱敏合集用 `report-release`；CLI 工具见 `/mnt/hdd/agent-tools/README.md`（`chaoxing-diff`/`hw-diff`、`docfix`、`ocr`），学习通抓取协议见 `/mnt/hdd/study/工具/查学习通作业.md`。
+- **技能与外部工具**：入库/抓题/读图/作业运维用 `course-intake`，盲测验算用 `double-sign`，理论闭环复核用 `triple-sign`，实验报告三端防崩排版、过程 `.tsr` 存证与多人脱敏合集用 `report-release`，将实验报告或课程作业按实拍真迹转为手写扫描版 PDF 时显式调用仓内 `handwritten-scan-report`（单一真集位于 `/mnt/hdd/handwriting_lab/profiles/<person_id>/canonical/`）；CLI 工具见 `/mnt/hdd/agent-tools/README.md`（`chaoxing-diff`/`hw-diff`、`docfix`、`ocr`），学习通抓取协议见 `/mnt/hdd/study/工具/查学习通作业.md`。
 
 ## 钩子边界与无法钩子化的常驻红线
 

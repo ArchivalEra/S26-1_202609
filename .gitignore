@@ -354,6 +354,7 @@
 !/课程总览/电子技术/作业/2026-9-28作业.md
 !/课程总览/电子技术/作业/2026-9-30作业.md
 !/课程总览/电子技术/作业/index.md
+!/课程总览/电子技术/作业/figures/fig-1-05.svg
 !/课程总览/电子技术/作业/figures/fig-2-02a.webp
 !/课程总览/电子技术/作业/figures/fig-2-03.webp
 !/课程总览/电子技术/作业/figures/fig-2-05.webp
@@ -644,6 +645,13 @@
 !/.agents/skills/course-intake/references/subagent-prompts.md
 !/.agents/skills/double-sign/ratfmt.m
 !/.agents/skills/double-sign/SKILL.md
+!/.agents/skills/report-release/SKILL.md
+!/.agents/skills/handwritten-scan-report/SKILL.md
+!/.agents/skills/handwritten-scan-report/scripts/check_layout.py
+!/.agents/skills/handwritten-scan-report/scripts/glyph_render.py
+!/.agents/skills/handwritten-scan-report/scripts/hand_plot_primitives.py
+!/.agents/skills/handwritten-scan-report/scripts/homework_render.py
+!/.agents/skills/handwritten-scan-report/scripts/ppocr_extract.py
 !/.agents/skills/triple-sign/SKILL.md
 !/docs/icon.svg
 !/FACTS.json
