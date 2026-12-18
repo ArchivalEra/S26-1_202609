@@ -1772,13 +1772,12 @@ for (const relPath of TARGET_FILES) {
               <p class="site-footer__legal">
                 © 2026 ArchivalEra ·
                 内容 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a> ·
-                Skills <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans" target="_blank" rel="license noopener">CC0</a> ·
                 代码 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a> ·
                 <a href="https://isui.ren/repo/S26-1_202609/licenses.json" target="_blank" rel="noopener">许可清单</a> ·
                 <a href="https://github.com/ArchivalEra/S26-1_202609" target="_blank" rel="noopener">GitHub</a>
               </p>
               <p class="site-footer__disclaimer">
-                原创学习内容按 CC BY-NC-SA 4.0 授权，Skills 与模板按 CC0 1.0 奉献至公有领域，自研代码按 AGPL-3.0-only 授权；教材原题版权归原书作者与出版社所有，本站仅作个人学习整理。
+                教材原题版权归原书作者与出版社所有，本站仅作个人学习整理。
               </p>
             </footer>
           </article>
