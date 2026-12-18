@@ -56,8 +56,13 @@ function applyJson(json) {
     var liExpanded = isGroup && !!expandedIds[id];
     li.classList.toggle("active", liActive);
     if (isGroup) {
-      li.classList.toggle("expanded", liExpanded);
-      li.classList.toggle("collapsed", !liExpanded);
+      if (!li.hasAttribute("data-nav-manual")) {
+        li.classList.toggle("expanded", liExpanded);
+        li.classList.toggle("collapsed", !liExpanded);
+      } else if (liExpanded) {
+        li.classList.add("expanded");
+        li.classList.remove("collapsed");
+      }
     }
     if (liActive && !hit) hit = li.querySelector("a.drawer-nav-link");
   }
@@ -88,6 +93,8 @@ function isMobile() { return window.innerWidth <= MOBILE_MAX; }
 
 /** SPA 换页后：手机关抽屉 → 重算并按需水合新路径 → （重开时）滚到高亮。 */
 function onNavigate() {
+  var manuals = document.querySelectorAll("li[data-nav-manual]");
+  for (var m = 0; m < manuals.length; m++) manuals[m].removeAttribute("data-nav-manual");
   if (isMobile()) {
     var d = document.querySelector(".m3-drawer");
     var b = document.querySelector(".drawer-backdrop");

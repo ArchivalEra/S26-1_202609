@@ -129,20 +129,19 @@
 
     function toggleGroup(group) {
       if (!group) return;
+      group.setAttribute("data-nav-manual", "1");
       if (group.classList.contains("expanded")) {
         group.classList.remove("expanded");
         group.classList.add("collapsed");
         updateToggleAllButtonState();
         return;
       }
-      const finishExpand = () => {
-        group.classList.remove("collapsed");
-        group.classList.add("expanded");
-        updateToggleAllButtonState();
-      };
+      group.classList.remove("collapsed");
+      group.classList.add("expanded");
+      updateToggleAllButtonState();
       if (group.hasAttribute("data-nav-lazy") && window.__navStructure?.ensureHydrated) {
-        window.__navStructure.ensureHydrated(group).then(finishExpand);
-      } else finishExpand();
+        window.__navStructure.ensureHydrated(group);
+      }
     }
 
     if (drawer) {
