@@ -1,0 +1,25 @@
+Creative Commons Zero v1.0 Universal (CC0 1.0) — Public Domain Dedication
+
+Scope / 适用范围
+----------------
+本公有领域奉献声明仅适用于本仓库（S26-1_202609）中的 **Agent Skills、提示词规范与文档模板**，包括：
+- `.agents/skills/` 目录下的全部 Skill 定义（`SKILL.md`）、参考提示词与配套辅助脚本；
+- `模板/` 目录下的课程文档模板；
+- `AGENTS.md` 中的通用工作流约定（不含特定第三方教材数据）。
+
+本仓库中的其他部分分别适用：
+- **自研软件代码**（`站点/`、`tools/`、`zreflect/`、`reflect-local/`、`.githooks/` 等）：根目录 `LICENSE`（`AGPL-3.0-only`）；
+- **原创学习内容**（`课程总览/` 下的笔记、作业解析、备考梳理与自绘配图等）：根目录 `LICENSE-CONTENT`（`CC-BY-NC-SA-4.0`）；
+- **教材原题与第三方引用**：版权归原书作者、出版社或原权利人所有。
+
+Statement of Purpose / 声明摘要
+-------------------------------
+SPDX-License-Identifier: CC0-1.0
+Canonical URL: https://creativecommons.org/publicdomain/zero/1.0/
+Legal Code: https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt
+
+在法律允许的最大范围内，作者（ArchivalEra, 2026）放弃上述适用范围内作品在全球范围内的所有著作权及相关邻接权，将其奉献给公有领域。您可以自由复制、修改、分发及使用（包括用于商业目的），无需署名或取得额外许可。
+
+---
+完整具有法律约束力的 CC0 1.0 Universal 法律文本以 Creative Commons 官方发布为准：
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt

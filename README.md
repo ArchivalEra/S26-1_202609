@@ -66,4 +66,4 @@
 
 - **架构定型声明**：本仓库阅读站与构建管线架构已于 2026-11-27 正式收尾定型，后续**不再进行架构层面改动**，仅持续更新课程笔记、作业与纠错内容
 - **缺件跟踪**：[GitHub issues](https://github.com/ArchivalEra/S26-1_202609/issues)（原始资料底稿存本地 `/mnt/hdd/study/` 不入库）
-- **许可**：自研代码与原创文字按 AGPL-3.0-only 发布（[`licenses.json`](https://isui.ren/repo/S26-1_202609/licenses.json)），教材原题版权归原书作者与出版社所有
+- **许可（三轨分立）**：原创学习内容（笔记、作业解析、自绘配图等）按 [CC BY-NC-SA 4.0](./LICENSE-CONTENT) 发布（署名：ArchivalEra, 2026）；Agent Skills 与文档模板（`.agents/skills/`、`模板/`）按 [CC0 1.0](./LICENSE-SKILLS) 奉献至公有领域；自研软件代码（阅读站与构建工具等）按 [AGPL-3.0-only](./LICENSE) 发布（第三方依赖清单见 [`licenses.json`](https://isui.ren/repo/S26-1_202609/licenses.json)）；教材原题与第三方引用版权归原书作者与出版社所有
