@@ -256,7 +256,7 @@ def _cases():
          lambda: _fold_mode_case(empty_code, wrong_kind)),
         ("\u2605 history.fold_mode_forbids_history_md", _fold_stray_md_case),
         ("history.this_repo_is_exempt",
-         lambda: problems() == []),
+         lambda: is_configured() or problems() == []),
     ]
 
 

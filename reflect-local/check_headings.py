@@ -31,18 +31,22 @@ S_DEP = _u(0x4F9D, 0x8D56)
 S_CALC = _u(0x8BA1, 0x7B97, 0x9898)
 
 # PINNED: allowed H2 titles in note pages (2026-11-23 unified skeleton)
+LEAN_NOTE_CUTOFF = "2026-12-15"
+RETIRED_LEAN_NOTE_H2 = frozenset({
+    _u(0x8BFE, 0x4EF6, 0x8865, 0x5145),
+    _u(0x672C, 0x7BC7, 0x6CA1, 0x8BB2, 0x7684),
+    _u(0x8F6C, 0x5199, 0x4E0E, 0x672F, 0x8BED),
+    _u(0x8F6C, 0x5199, 0x4E0E, 0x672F, 0x8BED, 0xFF08, 0x6709, 0x624D, 0x5199, 0xFF09),
+})
 ALLOWED_NOTE_H2 = frozenset({
     S_WHAT,
     _u(0x884C, 0x653F, 0x4E0E, 0x8003, 0x6838),
     _u(0x884C, 0x653F, 0x4E0E, 0x8003, 0x6838, 0xFF08, 0x6709, 0x624D, 0x5199, 0xFF09),
     S_ITEMS,
     _u(0x6CA1, 0x7F16, 0x53F7, 0x4F46, 0x8BB2, 0x4E86, 0x7684, 0x77E5, 0x8BC6, 0x70B9),
-    _u(0x8BFE, 0x4EF6, 0x8865, 0x5145),
-    _u(0x672C, 0x7BC7, 0x6CA1, 0x8BB2, 0x7684),
-    _u(0x8F6C, 0x5199, 0x4E0E, 0x672F, 0x8BED),
-    _u(0x8F6C, 0x5199, 0x4E0E, 0x672F, 0x8BED, 0xFF08, 0x6709, 0x624D, 0x5199, 0xFF09),
     WB_TITLE,
-})
+}) | RETIRED_LEAN_NOTE_H2
+NOTE_DATE_RE = re.compile(r'^date:\s*["\']?(\d{4}-\d{2}-\d{2})["\']?\s*$', re.MULTILINE)
 
 HW_H2_RE = re.compile(
     r"^(?:\d+\.|[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+\u3001"
@@ -77,12 +81,20 @@ def _managed_md(repo):
         return found
 
 
-def _check_h2(h2, lineno, is_note, is_hw, in_wb):
+def _note_date(text):
+    m = NOTE_DATE_RE.search(text[:800])
+    return m.group(1) if m else ""
+
+
+def _check_h2(h2, lineno, is_note, is_hw, in_wb, note_date=""):
     probs = []
     if in_wb:
         probs.append((lineno, f"H2 after {WB_TITLE}: ## {h2}"))
-    if is_note and h2 not in ALLOWED_NOTE_H2:
-        probs.append((lineno, f"disallowed {NOTES_DIR} H2: ## {h2}"))
+    if is_note:
+        if h2 not in ALLOWED_NOTE_H2:
+            probs.append((lineno, f"disallowed {NOTES_DIR} H2: ## {h2}"))
+        elif note_date >= LEAN_NOTE_CUTOFF and h2 in RETIRED_LEAN_NOTE_H2:
+            probs.append((lineno, f"disallowed lean {NOTES_DIR} H2 (>= {LEAN_NOTE_CUTOFF}): ## {h2} (merge courseware notes into body/lead quote)"))
     elif is_hw and not HW_H2_RE.match(h2):
         probs.append((lineno, f"disallowed {HW_DIR} H2: ## {h2}"))
     return probs
@@ -93,6 +105,7 @@ def check_file(rel, text):
     parts = rel.split("/")
     is_note = len(parts) == 4 and parts[2] == NOTES_DIR and parts[3] != "index.md"
     is_hw = len(parts) == 4 and parts[2] == HW_DIR and parts[3] != "index.md"
+    note_date = _note_date(text) if is_note else ""
     probs = []
     in_fence = False
     in_wb = False
@@ -106,7 +119,7 @@ def check_file(rel, text):
             probs.append((lineno, f"retired/forbidden heading: {line.strip()}"))
         elif line.startswith("## "):
             h2 = line[3:].strip()
-            probs.extend(_check_h2(h2, lineno, is_note, is_hw, in_wb))
+            probs.extend(_check_h2(h2, lineno, is_note, is_hw, in_wb, note_date))
             in_wb = (h2 == WB_TITLE)
         elif in_wb and line.startswith("### ") and not WB_H3_RE.match(line[4:].strip()):
             probs.append((lineno, f"disallowed H3 under {WB_TITLE}: {line.strip()}"))
@@ -148,6 +161,20 @@ def run(_argv):
     for rel, ln, msg in probs:
         print(f"  · {rel}:{ln} -> {msg}")
     return 1
+
+
+def _lean_note_retired_h2_caught():
+    note = f"{COURSES_DIR}/A/{NOTES_DIR}/11-11-demo.md"
+    retired = next(iter(RETIRED_LEAN_NOTE_H2))
+    files = {note: f'---\ndate: "{LEAN_NOTE_CUTOFF}"\n---\n\n# demo\n\n## {retired}\n'}
+    return len(problems(files_map=files)) == 1
+
+
+def _legacy_note_old_h2_allowed():
+    note = f"{COURSES_DIR}/A/{NOTES_DIR}/11-11-demo.md"
+    retired = next(iter(RETIRED_LEAN_NOTE_H2))
+    files = {note: f'---\ndate: "2026-12-14"\n---\n\n# demo\n\n## {retired}\n'}
+    return problems(files_map=files) == []
 
 
 def _cases():
@@ -200,6 +227,8 @@ def _cases():
         ("h2_after_wb_caught", h2_after_wb_caught),
         ("bad_wb_h3_caught", bad_wb_h3_caught),
         ("fenced_heading_ignored", fenced_heading_ignored),
+        ("lean_note_retired_h2_caught", _lean_note_retired_h2_caught),
+        ("legacy_note_old_h2_allowed", _legacy_note_old_h2_allowed),
     ]
 
 

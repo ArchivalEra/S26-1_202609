@@ -363,6 +363,49 @@ def _semantic_case():
         return all(str(w).startswith("SENTENCE ") for _k, w in sem)
 
 
+def _restore_env(saved):
+    for k, v in saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
+def _get_helpers_case():
+    import tempfile  # noqa: PLC0415
+    watched = (
+        "REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_INVARIANTS",
+        "REFLECT_HISTORY", "REFLECT_HISTORY_MODE",
+    )
+    saved = {k: os.environ.pop(k, None) for k in watched}
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            cfg_p = os.path.join(d, CONFIG_NAME)
+            defaults_ok = (
+                get("REFLECT_FACTS", d) == REGISTRY["REFLECT_FACTS"][1]
+                and questions_dir(d) == REGISTRY["REFLECT_QUESTIONS"][1]
+                and repo_path("REFLECT_FACTS", d) == os.path.join(d, REGISTRY["REFLECT_FACTS"][1])
+                and repo_path("REFLECT_INVARIANTS", d) is None
+                and history_mode(d) == "file"
+                and history_target_name(d) == REGISTRY["REFLECT_HISTORY"][1]
+            )
+            open(cfg_p, "w", encoding="utf-8").write('{"REFLECT_HISTORY_MODE": "fold"}\n')
+            fold_ok = history_mode(d) == "folder" and history_target_name(d) == _HISTORY_FOLDER_DEFAULT
+            open(cfg_p, "w", encoding="utf-8").write(
+                '{"REFLECT_HISTORY_MODE": "folder", "REFLECT_HISTORY": "notes/history"}\n')
+            custom_fold_ok = history_mode(d) == "folder" and history_target_name(d) == "notes/history"
+    finally:
+        _restore_env(saved)
+    return (
+        defaults_ok and fold_ok and custom_fold_ok
+        and isinstance(repo_config(), dict)
+        and config_problems() == []
+        and isinstance(history_secs(), tuple)
+        and "\n" not in str(_RawMsg("c", err="a\nb"))
+        and len(knobs_table().splitlines()) > 10
+    )
+
+
 def _cases():
     return [
         ("knobs.registry_entry_shape",
@@ -372,18 +415,7 @@ def _cases():
         ("★ knobs.flag_three_states", lambda: _flag_case()),
         ("★ knobs.docs_names_follow_registry", lambda: _docs_follow_case()),
         ("★ knobs.config_problems_detected", lambda: _config_problems_case()),
-        ("knobs.get_and_helpers",
-         lambda: get("REFLECT_FACTS") == REGISTRY["REFLECT_FACTS"][1]
-         and questions_dir() == REGISTRY["REFLECT_QUESTIONS"][1]
-         and repo_path("REFLECT_FACTS", "/r") == os.path.join("/r", REGISTRY["REFLECT_FACTS"][1])
-         and repo_path("REFLECT_INVARIANTS", "/r") is None
-         and isinstance(repo_config(), dict)
-         and config_problems() == []
-         and isinstance(history_secs(), tuple)
-         and history_mode() == "file"
-         and history_target_name() == REGISTRY["REFLECT_HISTORY"][1]
-         and "\n" not in str(_RawMsg("c", err="a\nb"))
-         and len(knobs_table().splitlines()) > 10),
+        ("knobs.get_and_helpers", _get_helpers_case),
     ]
 
 

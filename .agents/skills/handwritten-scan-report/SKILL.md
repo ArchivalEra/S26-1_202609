@@ -35,15 +35,17 @@ disable-model-invocation: true
 3. **STOP GATE — 缺字预检、稀疏重抄与逐字审批台**：
    - 渲染任何报告或作业前，先跑 `PYMUPDF_PYTHON` / `/usr/bin/python3 scripts/check_layout.py missing-chars <内容文件> [--person <pid>]`。
    - 有缺字或粘连废字时：**绝不烧配额反复盲扫**；直接用 `ppocr_extract.py rewrite-grid "<缺字串>" /tmp/rewrite.png` 生成 `>=18 mm` 稀疏白纸方格让用户补写一遍，再用 `ppocr_extract.py contact-sheet` 派只读 `research` 子代理目视复核。
-   - 笔画粗细、瑕疵字修补或逐字定稿统一启 `/mnt/hdd/handwriting_lab/tools/glyph_workbench.py --person <pid>`（笔/橡皮擦/句 preview/审核状态），定稿后必须执行：
-     `cd /mnt/hdd/handwriting_lab && python3 reflect-local/check_glyph_bank.py && python3 zreflect/registry.py --run commit`。
+   - 笔画粗细、瑕疵字修补或逐字定稿统一启 `/mnt/hdd/handwriting_lab/tools/glyph_workbench.py --person <pid>`（笔/橡皮擦/句 preview/审核状态），定稿后跑 `cd /mnt/hdd/handwriting_lab && python3 reflect-local/check_glyph_bank.py` 后直接 `git commit`（钩子自动过门禁）。
 
 ## 2. 字形排版、防重复变体与模板排版检查
 
-1. **数字多变体与笔画一致性**：`GlyphBank` 对数字 `0`–`9` 等多变体字元强制启用**连续防重选（`_pick_variant_idx`）**，避免同一表格/数字串内多个 `0` 长得完全一致；若扫描原稿笔迹偏淡或偏粗，通过 `stroke_gain`（默认 `1.0`）微调 alpha 伽马或工作台定稿。
-2. **公式与狭义汉字增强 (`scripts/glyph_render.py`)**：
-   - 原生支持 `\overline{...}`（含双重 `\overline{\overline{...}}`）、`\frac{a}{b}`、`\sqrt{...}`、`\dot{x}`、`_{sub}`、`^{sup}`、`\cdot`/`·`、`<=`/`≤`、`>=`/`≥`、`!=`/`≠`、`->`/`→`。
-   - 对 `一`、`串`、`呈` 等窄体汉字在压缩进格宽内自动水平居中，消除行内虚假大空隙；多行块自动监测末行 `<=6` 单位并打印 `[WIDOW WARN]`。
+1. **实时不重样变体与防断笔（`scripts/glyph_render.py`）**：
+   - 多变体字元（如数字 `0`–`9`）由 `_pick_variant_idx` 连续防重选；单样本字元（如大多数汉字）在 `draw_char(..., jitter=True)` 时经 `_apply_hand_variant()` 实时施加独立宽高微调（`0.93–1.07 × 0.94–1.06`）、随机斜切（`±0.065`）、`3×3` 平滑网格微形变、`±2.6°` 旋转与墨色浓淡微扰（`0.92–1.08`），避免同字连续出现时像复制粘贴。
+   - `_ink_crop` 采用柔和阈值（`noise_floor = max(16.0, bg * 0.08)`、`gamma = 0.78`），且对 `>= 3×` 降采样字形先对高分辨率 alpha 做 `MaxFilter(3)` 护笔再 `BICUBIC` 缩放，防止细笔画拉细断笔；若扫描原稿笔迹偏淡或偏粗，再通过 `stroke_gain` 微调。
+2. **字宽归一化、运算符与狭义汉字增强（`scripts/glyph_render.py`）**：
+   - 汉字（`一二三` 除外）强制横向比例下限 `min_w = 0.74 * em_px`、上限 `1.05 * em_px`（防止 `常` 等窄高字形过窄）；`一`/`串`/`呈` 等窄体汉字在压缩进格宽内自动水平居中。
+   - `FULL_TO_HALF` 严禁把 `'×'` 映射到 `'*'`（直接走 `u_00d7.png` 并纳入运算符尺寸档）；减号 `'-'` 宽度上限收紧到 `0.45 * em_px` 并垂直居中于 `0.43 * em_px`，避免与汉字 `一` 混同。
+   - 原生支持 `\overline{...}`（含双重 `\overline{\overline{...}}`）、`\frac{a}{b}`、`\sqrt{...}`、`\dot{x}`、`_{sub}`、`^{sup}`、`\cdot`/`·`、`<=`/`≤`、`>=`/`≥`、`!=`/`≠`、`->`/`→`；多行块自动监测末行 `<=6` 单位并打印 `[WIDOW WARN]`。
 3. **模板 `.docx` 底版与三端防断表**：
    - 从 `profiles/<pid>/reports/base_docx/` 导出无水印底版 PDF（`$LIBREOFFICE_BIN`）及 `200 DPI` `base_pages` + `base_geom.json`；保留嵌套 `<w:tbl>` 后的 `<w:p>`（防 LibreOffice 丢外框）。
    - 用 `check_layout.py check-docx` / `check-pdf` 拦截印刷题干硬断行与孤立短尾行；渲染手写正文与表注优先用 `find_text_y(page_geom, ...)` 与表格 `bbox[3]` 动态锚定，不写死易漂移的绝对 Y 坐标。

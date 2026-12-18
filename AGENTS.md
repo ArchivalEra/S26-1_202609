@@ -9,10 +9,10 @@
 
 ## 无法钩子化的常驻红线
 
-1. **钩子兜底与审批面**：排版、白名单、`Walkthrough`、自足、隐私与 `zreflect` 门禁均由 `git commit` 钩子自动拦停，触发后直接按报错提示修复；修改 `reflect-local/`、`knobs.json`、`PRINCIPLES.md`、`questions/*.md` 须先过 `trust.py --sync` 的 `Einfacht-approver` 审批面，且钩子改动须带报错与修法提示。
+1. **钩子兜底与审批面**：排版、白名单、`Walkthrough`、自足、隐私与门禁均由 `git commit` 钩子自动拦停，触发后直接按报错提示修复；若修改 `reflect-local/`、`knobs.json`、`PRINCIPLES.md`、`questions/*.md`，按 `einfacht` skill 走审批与封缄，且钩子改动须带报错与修法提示。
 2. **固定课表先行**：周一 `08:00` 电路原理 / `09:50` 电气前沿 / `18:00` 电子技术；周二 `13:30` 电力大数据；周三 `09:50` 电路原理 / `18:00` 电子技术；周四上午 电机学 / `13:30` 工程数学。星期或时段对不上时，**不打开转写正文、不做解析**，直接列文件名给用户确认。
 3. **主线程绝不看图**：主线程禁止用读图工具打开任何原图/题图/电路图；`ocr` 严禁识别电路/波形拓扑连线，含图件须经 `prepare-photos.py` 转 JPG 副本派只读子代理。
-4. **不猜补与单一边界**：缺条件/原图/板书/电路图一律不猜补，收敛到 GitHub Issue（`是否缺件 / 是否双签 / 是否三签`）与 `questions/*.md`，页内只在 `## 完成边界` 留唯一 `[issue #N](...)` 指针。
+4. **不猜补、跨项目外包 `GeneralElectric` 与单一边界**：缺条件/原图/板书/电路图一律不猜补，收敛到 GitHub Issue（`是否缺件 / 是否双签 / 是否三签`）与 `questions/*.md`；电路模拟与出图外包给 `GeneralElectric`（`/mnt/hdd/t3code-projects/GeneralElectric`）时，**必须用 T3 `t3_project_list` + `t3_thread_launch` 在 `GeneralElectric` 项目下创建顶层线程发要求**（严禁用 `delegate_task` 或本仓子代理代画）；页内只在 `## 完成边界` 留唯一 `[issue #N](...)` 指针。
 5. **来源区分与归档格式**：教材原文、整理补充、学生草稿严格区分；正式作业题号与截止时间只认学习通。`/mnt/hdd/study/` 原件按 `yyyymmdd_hhmmhhmm-原文.<ext>` 归进 `<课>/原始资料/`（无损 JXL），读图用 JPG，站点用 WebP。
 6. **本地 `act` 与推送边界**：不擅自 `git push`；本地 `act` 必须带 `--action-offline-mode`（建议加 `--reuse`）：
    `act push -W .github/workflows/deploy.yml -P ubuntu-latest=catthehacker/ubuntu:act-latest --container-architecture linux/amd64 --action-offline-mode --reuse`

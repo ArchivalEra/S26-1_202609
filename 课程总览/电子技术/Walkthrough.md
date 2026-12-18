@@ -3,7 +3,7 @@ id: okf.course.electronics.walkthrough
 name: Walkthrough
 type: Guide
 spec_version: "0.2"
-last_updated: "2026-12-16"
+last_updated: "2026-12-18"
 stewards:
   - team: 电子技术课程学习记录
 course: 电子技术
@@ -449,3 +449,13 @@ category: Walkthrough
 - **理想运放与负反馈选型**：稳静态用直流负反馈、稳 $u_o$ 用电压负反馈、稳 $i_o$ 用电流负反馈、增 $R_i$ 用串联负反馈、减 $R_i$ 用并联负反馈；深度负反馈 $A_f \approx 1/F$。
 
 → [详细：模电总复习与核心电路（12-14）](./课堂笔记/12-14-模电总复习与核心电路.md)
+
+## 12-16：小测验主观题讲评与数电总复习
+
+**带走这三条**：
+
+- **分压式共射放大与 $R_e$ 旁路**：$R_e$ 无旁路电容时微变等效电路与 $A_u, R_i$ 必须计入 $(1+\beta)R_e$；$r_{be}$ 基准项按本课教材 $200\,\Omega$ 代入，计算步骤写全按步给分。
+- **组合逻辑与 74LS138 规范**：三人表决器化简得 $Y=AB+BC+CA$；用 74LS138 + 4 输入与非门实现 $\sum m(3,5,6,7)$ 时必须接 $\overline{Y_3},\overline{Y_5},\overline{Y_6},\overline{Y_7}$ 并核对使能端与位权，严禁「线与」。
+- **边沿触发器波形**：先标定上升沿/下降沿采样时刻，再按特性方程 $Q^{n+1}=J\overline{Q}^n+\overline{K}Q^n$ 与 $Q^{n+1}=D$ 逐拍画波形。
+
+→ [详细：小测验主观题讲评与数电总复习（12-16）](./课堂笔记/12-16-小测验与数电复习.md)

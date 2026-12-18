@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -47,6 +51,8 @@ def default_system_pub_dir():
 
 
 DEFAULT_APPROVER_URL = "http://127.0.0.1:18443"
+AUTO_MIN_WAIT_SEC = 120
+AUTO_POLL_INTERVAL_SEC = 2.0
 _INIT_SYSTEM_PUB_PATH = os.path.join(default_system_pub_dir(), "signing_pub.pem")
 _INIT_SYSTEM_PQ_PUB_PATH = os.path.join(default_system_pub_dir(), "pq_signing_pub.pem")
 SYSTEM_PUB_PATH = _INIT_SYSTEM_PUB_PATH
@@ -1175,10 +1181,22 @@ def _run_anchor_gate(root, receipt, auto_sync, eval_fn):
     return out
 
 
+def _file_stat_sig(path):
+    try:
+        st = os.stat(path)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def _anchor_memo_key(tag, root):
     base = root or gate.GATE_REPO
     r_env = tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith(("REFLECT_", "EINFACHT_"))))
-    return f"{tag}|{os.path.abspath(base)}|{r_env!r}"
+    sigs = (
+        _file_stat_sig(os.path.join(base, ANCHORS_FILE)),
+        _file_stat_sig(os.path.join(base, ".git", _RECEIPT_FILE)),
+    )
+    return f"{tag}|{os.path.abspath(base)}|{r_env!r}|{sigs!r}"
 
 
 def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
@@ -3470,6 +3488,91 @@ def _selftest_submit_reconcile():
             gate.GATE_REPO = old_repo
 
 
+def _init_auto_test_repo(rt, pub_pem, genv):
+    _init_reconcile_repo(rt, genv)
+    write_anchors(rt, {
+        "schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem, "lock_core": True,
+        "revoked_ids": [], "suite_seq": 1,
+        "suite_tree_sha256": (load_seal(seal_path(os.path.join(rt, "zreflect")))[0] or {})["tree_sha256"],
+        "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
+        "off_gates": [], "principles": {}, "questions": {},
+    })
+    subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE], check=True, env=genv)
+    subprocess.run(["git", "-C", rt, "commit", "-qm", "pub"], check=True, env=genv)
+    with open(os.path.join(rt, _KNOBS_JSON), "w", encoding="utf-8") as fh:
+        fh.write('{"REFLECT_READMES": "README.md"}\n')
+    return _sha256_norm_file(os.path.join(rt, _KNOBS_JSON))
+
+
+def _auto_sigint_and_timeout_ok(rt):
+    if _main_cli(["--auto", "30"]) != 2 or _main_cli(["--auto=abc"]) != 2 or _main_cli(["--auto", "--submit"]) != 2:
+        return False
+    sig_hit = {"done": False}
+    orig_sync = globals()["_sync_settled"]
+
+    def _sig_sync(root, *, fetcher=None):
+        if threading.current_thread() is threading.main_thread():
+            os.kill(os.getpid(), signal.SIGINT)
+        sig_hit["done"] = True
+        return 0
+
+    globals()["_sync_settled"] = _sig_sync
+    try:
+        if _sync_settled_uninterrupted(rt) != 0 or not sig_hit["done"]:
+            return False
+    finally:
+        globals()["_sync_settled"] = orig_sync
+    globals()["_approver_json"] = lambda _u, _p, _pl=None, **_kw: ({"repo": _TEST_ORG, "receipts": [], "pending_count": 1}, None)
+    ticks = iter([0.0, 0.0, 121.0])
+    return _wait_pending_clear(DEFAULT_APPROVER_URL, _TEST_ORG, 120, mono_fn=lambda: next(ticks, 121.0)) == 1
+
+
+def _make_auto_mock_flow(rec_ok, poll_n):
+    def _mock_flow(_u, path, payload=None, **_kw):
+        if path == "/requests/reconcile":
+            return None, "HTTP 404: not_found"
+        if path == "/requests":
+            return {"id": "req-1", "status": "pending", "action": (payload or {}).get("action", "")}, None
+        if path.startswith("/receipts"):
+            poll_n["n"] += 1
+            return {"repo": _TEST_ORG, "receipts": [] if poll_n["n"] < 2 else [rec_ok],
+                    "pending_count": 1 if poll_n["n"] < 2 else 0}, None
+        return {}, None
+    return _mock_flow
+
+
+def _selftest_auto_mode():
+    try:
+        from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+    except ImportError:
+        return True
+    priv = Ed25519PrivateKey.generate()
+    pub_pem = priv.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode("ascii")
+    with tempfile.TemporaryDirectory() as rt:
+        ksha = _init_auto_test_repo(rt, pub_pem, _clean_git_env())
+        rec_ok = _selftest_gc_sign(priv, {
+            "id": "r-auto-1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+            "prev_sha256": "NONE", "target_sha256": ksha, "expires_at": _EXP_FUTURE,
+        })
+        poll_n = {"n": 0}
+        orig_json, orig_sleep, old_repo = globals()["_approver_json"], time.sleep, gate.GATE_REPO
+        try:
+            gate.GATE_REPO = rt
+            time.sleep = lambda _s: None
+            globals()["_approver_json"] = lambda _u, _p, _pl=None, **_kw: ({"repo": _TEST_ORG, "receipts": []}, None)
+            if _main_cli(["--auto"]) != 2:
+                return False
+            globals()["_approver_json"] = _make_auto_mock_flow(rec_ok, poll_n)
+            if _main_cli(["--auto", "180"]) != 0 or poll_n["n"] != 3 or (load_anchors(rt) or {}).get("knobs_sha256") != ksha:
+                return False
+            return _auto_sigint_and_timeout_ok(rt)
+        finally:
+            globals()["_approver_json"] = orig_json
+            time.sleep = orig_sleep
+            gate.GATE_REPO = old_repo
+
+
 def _selftest_v1_sig19_bridge():
     genv = _clean_git_env()
     with tempfile.TemporaryDirectory() as rt:
@@ -3586,6 +3689,7 @@ def _cases():
         ("★ trust.submit_reconcile_and_fallback", _selftest_submit_reconcile),
         ("★ trust.v1_sig19_upgrade_bridge", _selftest_v1_sig19_bridge),
         ("★ trust.suite_security_hardening", _selftest_suite_security_hardening),
+        ("★ trust.auto_wait_and_sync", _selftest_auto_mode),
         ("trust.question_shared_evaluation", _selftest_question_evaluation_shared),
     ]
 
@@ -3654,6 +3758,93 @@ def _reconcile_clean_repo(base):
     url = (os.environ.get(APPROVER_URL_ENV) or DEFAULT_APPROVER_URL).rstrip("/")
     out_path = os.environ.get(RECEIPT_ENV) or _default_receipt_path(base)
     _reconcile_requests(url, anc.get("repo") or repo_id(base), [], out_path, allow_offline=True)
+
+
+def _parse_auto_wait(argv):
+    """Parse standalone `--auto` / `--auto <sec>` / `--auto=<sec>` (default and minimum `120`s)."""
+    if len(argv) == 1 and argv[0] == "--auto":
+        return AUTO_MIN_WAIT_SEC, None
+    if len(argv) == 1 and argv[0].startswith("--auto="):
+        raw = argv[0].split("=", 1)[1]
+    elif len(argv) == 2 and argv[0] == "--auto" and (not argv[1].startswith("-") or argv[1][1:].isdigit()):
+        raw = argv[1]
+    else:
+        return None, M("trust.unknown_command")
+    if not raw or not (raw.isascii() and raw.isdigit()):
+        return None, M("approval.auto_bad_timeout", value=raw, min_sec=AUTO_MIN_WAIT_SEC)
+    sec = int(raw)
+    if sec < AUTO_MIN_WAIT_SEC:
+        return None, M("approval.auto_bad_timeout", value=raw, min_sec=AUTO_MIN_WAIT_SEC)
+    return sec, None
+
+
+def _sync_settled_uninterrupted(root, *, fetcher=None):
+    """Run `_sync_settled` while deferring SIGINT/SIGTERM until writes finish."""
+    if threading.current_thread() is not threading.main_thread():
+        return _sync_settled(root, fetcher=fetcher)
+    caught = []
+    prev = {}
+    sigs = [signal.SIGINT] + ([signal.SIGTERM] if hasattr(signal, "SIGTERM") else [])
+
+    def _defer(signum, frame):
+        caught.append((signum, frame))
+
+    for sig in sigs:
+        with contextlib.suppress(OSError, ValueError):
+            prev[sig] = signal.getsignal(sig)
+            signal.signal(sig, _defer)
+    try:
+        return _sync_settled(root, fetcher=fetcher)
+    finally:
+        for sig, old in prev.items():
+            with contextlib.suppress(OSError, ValueError):
+                signal.signal(sig, old)
+        _ = caught
+
+
+def _wait_pending_clear(url, rname, wait_sec, *, mono_fn=time.monotonic):
+    """Poll `GET /receipts?repo=...` until `pending_count == 0` or `wait_sec` expires."""
+    deadline = mono_fn() + wait_sec
+    announced = False
+    path = f"/receipts?{urllib.parse.urlencode({'repo': rname})}"
+    while True:
+        data, err = _approver_json(url, path)
+        if err or data is None:
+            return fatal(str(err or M("approval.auto_unsupported", url=url)))
+        pending_cnt = data.get("pending_count")
+        if isinstance(pending_cnt, bool) or not isinstance(pending_cnt, int):
+            return fatal(M("approval.auto_unsupported", url=url))
+        if pending_cnt <= 0:
+            return 0
+        if not announced:
+            print(M("approval.auto_waiting", count=pending_cnt, seconds=wait_sec, url=url))
+            announced = True
+        rem = deadline - mono_fn()
+        if rem <= 0:
+            print("  · %s" % M("approval.auto_timeout", count=pending_cnt, seconds=wait_sec),
+                  file=sys.stderr)
+            return 1
+        time.sleep(min(AUTO_POLL_INTERVAL_SEC, rem))
+
+
+def _cmd_auto(argv):
+    wait_sec, arg_err = _parse_auto_wait(argv)
+    if arg_err is not None:
+        return fatal(arg_err)
+    base = gate.GATE_REPO
+    _zd, data, disk_probs = load_verified_seal(base)
+    if disk_probs or not data:
+        return _fail_probs(disk_probs)
+    submit_rc = _cmd_submit([])
+    anchors = load_anchors(base)
+    if not _has_git(base) or not ((anchors or {}).get("approver_pub") or "").strip():
+        return submit_rc
+    url = (os.environ.get(APPROVER_URL_ENV) or DEFAULT_APPROVER_URL).rstrip("/")
+    rname = anchors.get("repo") or repo_id(base)
+    wait_rc = _wait_pending_clear(url, rname, wait_sec)
+    if wait_rc != 0:
+        return wait_rc
+    return _sync_settled_uninterrupted(base)
 
 
 def _cmd_submit(_argv):
@@ -3791,12 +3982,14 @@ def _cmd_reseal(argv):
 
 _TRUST_FLAGS = frozenset({
     "--verify-seal", "--verify-pr-base", "--init", "--keygen", "--pq",
-    "--sync", "--submit", "--migrate", "--upgrade", "--repo", "--upstream-workflow",
+    "--sync", "--submit", "--auto", "--migrate", "--upgrade", "--repo", "--upstream-workflow",
     "--upstream-ref", "--check-upgrade", "--force", "--bump-seq", "--selftest",
 })
 
 
 def _main_cli(argv):
+    if any(a == "--auto" or a.startswith("--auto=") for a in argv):
+        return _cmd_auto(argv)
     for a in argv:
         if a.startswith("-") and not a.startswith("--reseal=") and a not in _TRUST_FLAGS:
             return fatal(M("registry.unknown_flag", flag=a))

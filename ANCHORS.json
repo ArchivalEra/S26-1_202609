@@ -3,7 +3,7 @@
   "knobs_sha256": "f86e77e3fa9a2a93f20dc8feec24020b27419a52c8f57320a2f0fc45d4d66820",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "d7b7eb8be0bcffc4663da88c95aabf3c8e278399ec4a4c9e12c2fb69faa9d21e",
-    "reflect-local/check_headings.py": "6bdef31dbc45de20e196a53b113056fe0e6f1c6848da0e670bf3105e28d0647d",
+    "reflect-local/check_headings.py": "d710cbe651c4fd2673b624e6251fe505454ed0525684c38232d6301e14b313f8",
     "reflect-local/check_license.py": "7a3ef6cfaa1a6ae49a520f2b8cdf7f1a72be6e38216324f52c1cc7521b45a7cb",
     "reflect-local/check_study.py": "768437bc5cb812ac1f4a72decd7905b26cb064db505fab95f71babfb32b94628",
     "reflect-local/check_tools_untracked.py": "ab90f159080139c215e3d56cb489993fc06d0c428f06bc2a67245e7d8266bb4e",
@@ -90,8 +90,8 @@
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 33,
-  "suite_tree_sha256": "216cd38715abded2f2b587200260b24aa2090c2f5fffdcbeda8bd2e4a52dd934",
+  "suite_seq": 35,
+  "suite_tree_sha256": "05ad13bba544847f4079ce99a1195a47a6efa827e9fcc35a70d05f51f1d2c14e",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

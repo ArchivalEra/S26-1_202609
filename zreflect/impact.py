@@ -189,8 +189,11 @@ def _cases():
         return {os.path.basename(g["file"]) for g in plan["selected"]}
     return [
         ("impact.question_only_scopes",
-         lambda: not affected_plan(["questions/28-foo.md"], fake_gates)["full_fallback"]
-                 and names(affected_plan(["questions/28-foo.md"], fake_gates))
+         lambda: not affected_plan(["questions/28-foo.md"], fake_gates, knob_values={})["full_fallback"]
+                 and names(affected_plan(["questions/28-foo.md"], fake_gates, knob_values={}))
+                 == {"check_questions.py", "check_secrets.py"}
+                 and names(affected_plan(["tasks/28-foo.md"], fake_gates,
+                                         knob_values={"REFLECT_QUESTIONS": "tasks"}))
                  == {"check_questions.py", "check_secrets.py"}),
         ("impact.suite_edit_full_fallback",
          lambda: affected_plan(["zreflect/gate.py"], fake_gates)["full_fallback"]
