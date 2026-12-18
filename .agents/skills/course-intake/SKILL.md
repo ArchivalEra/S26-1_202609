@@ -1,22 +1,21 @@
 ---
 name: course-intake
 description: >-
-  Invoke when scanning Chaoxing homework gaps (`chaoxing-diff`/`hw-diff`),
-  crawling questions or images, running `docfix`/`ocr` or photo transcription,
-  writing homework/note solutions with `double-sign` and `triple-sign`,
-  archiving transcripts in `/mnt/hdd/study/`, or syncing `通用电气` and site
-  gates.
+  Invoke when scanning Chaoxing homework gaps (`chaoxing-diff`),
+  fetching questions or images via `Chaoxing-Full-Control` (`chaoxing_mcp`/`chaoxing-fc`),
+  running `docfix`/`ocr` or photo transcription, writing homework/note solutions
+  with `double-sign` and `triple-sign`, archiving transcripts in `/mnt/hdd/study/`,
+  or syncing `通用电气` and site gates.
 ---
 
 # 课程资料整理与作业运维（Failure Delta 版）
 
 凡有 `.githooks/`、`reflect-local/`、`站点/plugins/` 钩子机械拦停的格式与结构约束（标题、编号、反人类词、解答自足、白名单、`Walkthrough` 入口、`FACTS`），以钩子报错提示为准，本 skill 不重复复述。
 
-## 1. 学习通扫缺与抓题陷阱
+## 1. 学习通扫缺与抓题陷阱（`Chaoxing-Full-Control` 单入口）
 
-- **先过滤通识课**：跑 `hw-diff --missing-only`（扩展未连加 `--launch-browser`）后剔除 `劳动教育`、`形势与政策` 等非仓库课程，只抓本仓专业课。
-- **过期未提交作业禁拼裸 URL**：`mtaskmsgspecial` 不渲染入口、裸拼 `doHomeWorkNew` 会因缺 `cpi`/`enc` 报「无效的用户！」；必须按 `/mnt/hdd/study/工具/查学习通作业.md` 2026-11-27 节走 `space/index` → `mooc2/work/list` 拿签名地址。
-- **`ananas` 题图跨域**：禁止在页面 JS 里 `fetch` `p.ananas.chaoxing.com`，必须宿主机 `curl -sL -H "Referer: https://mooc1-api.chaoxing.com/"` 下载后归档 `.jxl`。
+- **扫缺后过滤两类假缺口**：跑 `/mnt/hdd/t3code-projects/Chaoxing-Full-Control/.venv/bin/chaoxing-diff --repo . --missing-only --json` 后，剔除 `劳动教育`、`形势与政策` 等非仓库通识课，并对旧 `MISSING` 核对仓内是否已有重命名页（如 `1概述部分客观题.md`、`2.1变压器认识与生产.md`），只抓真正未入库作业。
+- **单入口抓题与字体门禁**：统一通过 `chaoxing_mcp`（`get_assignment_detail` / `download_file`）或同源 CLI（`chaoxing-fc --json work-detail` / `download`）拉取题面与附件（不再手拼签名 URL 或页面 JS 抓取）；**若返回 `font_unmapped_chars > 0` 或认证失败，严禁猜字**，先按 `chaoxing-full-control` skill 排查（`chaoxing-fc doctor` / 补字体表），下载题图归档 `.jxl`。
 
 ## 2. 图片分流与防烧钱（`docfix` / `ocr` / 读图）
 

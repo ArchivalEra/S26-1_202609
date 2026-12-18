@@ -648,6 +648,7 @@
 !/.agents/skills/course-intake/references/subagent-prompts.md
 !/.agents/skills/double-sign/ratfmt.m
 !/.agents/skills/double-sign/SKILL.md
+!/.agents/skills/handwrite-homework/SKILL.md
 !/.agents/skills/report-release/SKILL.md
 !/.agents/skills/handwritten-scan-report/SKILL.md
 !/.agents/skills/handwritten-scan-report/scripts/check_layout.py

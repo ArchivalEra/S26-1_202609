@@ -10,7 +10,7 @@ import os
 import random
 import re
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageFilter
 
 DPI = 200
 SCALE = DPI / 72.0
@@ -19,7 +19,7 @@ DEFAULT_LAB_ROOT = os.environ.get('HANDWRITING_LAB_ROOT', '/mnt/hdd/handwriting_
 
 FULL_TO_HALF = {
     '（': '(', '）': ')', '，': ',', '：': ':', '；': ';',
-    'Σ': '∑', '′': "'", '·': '.', '−': '-', '×': '*',
+    'Σ': '∑', '′': "'", '·': '.', '−': '-',
     '—': '-', '–': '-', '“': '"', '”': '"', '？': '?',
     '！': '!', '＝': '=', '＋': '+', '＜': '<', '＞': '>', '～': '~',
 }
@@ -101,9 +101,9 @@ def _ink_crop(img_path: str, ink_rgb=(22, 30, 48), stroke_gain: float = 1.0) -> 
     arr = np.asarray(im, dtype=np.float32)
     bg = max(float(np.percentile(arr, 90)), 185.0)
     diff = np.clip(bg - arr, 0.0, 255.0)
-    noise_floor = max(24.0, bg * 0.13)
-    gamma = 1.05 / max(0.5, min(2.0, stroke_gain))
-    alpha = np.power(np.clip((diff - noise_floor) / max(52.0, bg * 0.36), 0.0, 1.0), gamma) * 255.0
+    noise_floor = max(16.0, bg * 0.08)
+    gamma = 0.78 / max(0.5, min(2.0, stroke_gain))
+    alpha = np.power(np.clip((diff - noise_floor) / max(44.0, bg * 0.28), 0.0, 1.0), gamma) * 255.0
     ys, xs = np.where(alpha > 14)
     if len(xs) == 0 or len(ys) == 0:
         return Image.new('RGBA', (16, 16), (0, 0, 0, 0))
@@ -174,10 +174,11 @@ class GlyphBank:
         if c in "'°\"": return em_px * 0.36, em_px * 0.03, 0.34
         if c == ':': return em_px * 0.54, em_px * 0.22, 0.34
         if c == ';': return em_px * 0.60, em_px * 0.22, 0.36
-        if c in '-~': return em_px * 0.32, em_px * 0.32, 0.52
+        if c == '-': return em_px * 0.16, em_px * 0.43, 0.50
+        if c == '~': return em_px * 0.32, em_px * 0.32, 0.52
         if c == '≈': return em_px * 0.44, em_px * 0.26, 0.60
         if c == '=': return em_px * 0.40, em_px * 0.28, 0.58
-        if c in '+*<>': return em_px * 0.62, em_px * 0.18, 0.56
+        if c in '+*<>×': return em_px * 0.56, em_px * 0.21, 0.56
         if c in '()/|[]': return em_px * 0.88, em_px * 0.04, 0.40
         if c == '%': return em_px * 0.86, em_px * 0.06, 0.80
         if c in '→∈∞': return em_px * 0.58, em_px * 0.20, 0.70
@@ -204,10 +205,15 @@ class GlyphBank:
         scale_jit = self.rng.uniform(0.96, 1.04) if jitter else 1.0
         th_j = max(4.0, th * scale_jit)
         tw = max(3, int(round(th_j * (glyph.width / max(1.0, glyph.height)))))
-        max_w = em_px * (1.12 if '\u4e00' <= c <= '\u9fff' else 0.92)
+        is_cjk = '\u4e00' <= c <= '\u9fff'
+        max_w = em_px * (1.05 if is_cjk else (0.45 if c == '-' else 0.92))
         if tw > max_w:
             th_j *= max_w / tw
             tw = int(round(max_w))
+        if is_cjk and c not in '一二三':
+            min_w = em_px * 0.74
+            if tw < min_w:
+                tw = int(round(min_w))
         th_i = max(3, int(round(th_j)))
         adv = max(tw + em_px * 0.07, em_px * adv_k) * adv_compress
         if jitter:
@@ -230,11 +236,71 @@ class GlyphBank:
             ImageDraw.Draw(canvas).text((int(x), int(y_top + dy)), FULL_TO_HALF.get(ch, ch), fill=(180, 30, 30, 255))
             return adv
         glyph, tw, th_i, _ = spec
-        g_rs = glyph.resize((tw, th_i), Image.Resampling.LANCZOS)
+        down_ratio = max(glyph.width / max(1, tw), glyph.height / max(1, th_i))
+        g_src = glyph
+        if down_ratio >= 3.0:
+            # Prevent 2-3px strokes in high-res canonical glyphs from breaking under >=3x downsampling
+            r, g, b, a = glyph.split()
+            a = a.filter(ImageFilter.MaxFilter(3))
+            g_src = Image.merge('RGBA', (r, g, b, a))
+        g_rs = g_src.resize((tw, th_i), Image.Resampling.BICUBIC)
         if jitter:
-            g_rs = g_rs.rotate(self.rng.uniform(-2.2, 2.2), expand=True, resample=Image.Resampling.BICUBIC)
+            g_rs = _apply_hand_variant(g_rs, self.rng, is_cjk=('\u4e00' <= ch <= '\u9fff'))
+            g_rs = g_rs.rotate(self.rng.uniform(-2.6, 2.6), expand=True, resample=Image.Resampling.BICUBIC)
         canvas.alpha_composite(g_rs, (max(0, int(round(x_draw))), max(0, int(round(y_top + dy + jy)))))
         return adv
+
+
+def _apply_hand_variant(img: Image.Image, rng: random.Random, is_cjk: bool = False) -> Image.Image:
+    """Generate a natural per-occurrence handwritten variant (aspect, shear, smooth 3x3 warp, ink weight)."""
+    w, h = img.size
+    if w < 6 or h < 6:
+        return img
+    # 1. Subtle independent aspect ratio jitter
+    sx = rng.uniform(0.93, 1.07)
+    sy = rng.uniform(0.94, 1.06)
+    nw = max(4, int(round(w * sx)))
+    nh = max(4, int(round(h * sy)))
+    if (nw, nh) != (w, h):
+        img = img.resize((nw, nh), Image.Resampling.BICUBIC)
+        w, h = nw, nh
+
+    # 2. Pad slightly so shear + smooth warp never clip edge pixels
+    pad = 3
+    arr = np.zeros((h + 2 * pad, w + 2 * pad, 4), dtype=np.float32)
+    arr[pad:pad + h, pad:pad + w] = np.asarray(img, dtype=np.float32)
+    H, W = arr.shape[:2]
+
+    # 3. Smooth 3x3 control-grid displacement + mild horizontal shear
+    amp = min(w, h) * (0.055 if is_cjk else 0.04)
+    dx_grid = np.array([[rng.uniform(-amp, amp) for _ in range(3)] for _ in range(3)], dtype=np.float32)
+    dy_grid = np.array([[rng.uniform(-amp, amp) for _ in range(3)] for _ in range(3)], dtype=np.float32)
+    shear = rng.uniform(-0.065, 0.065)
+
+    # Upsample 3x3 displacement smoothly to (H, W) via PIL BICUBIC
+    dx_map = np.asarray(Image.fromarray(dx_grid, mode='F').resize((W, H), Image.Resampling.BICUBIC), dtype=np.float32)
+    dy_map = np.asarray(Image.fromarray(dy_grid, mode='F').resize((W, H), Image.Resampling.BICUBIC), dtype=np.float32)
+
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    yc = (ys - H * 0.5)
+    src_x = np.clip(xs + dx_map + shear * yc, 0.0, W - 1.001)
+    src_y = np.clip(ys + dy_map, 0.0, H - 1.001)
+
+    x0 = np.floor(src_x).astype(np.int32)
+    y0 = np.floor(src_y).astype(np.int32)
+    fx = (src_x - x0)[..., None]
+    fy = (src_y - y0)[..., None]
+    out = (
+        arr[y0, x0] * (1.0 - fx) * (1.0 - fy)
+        + arr[y0, x0 + 1] * fx * (1.0 - fy)
+        + arr[y0 + 1, x0] * (1.0 - fx) * fy
+        + arr[y0 + 1, x0 + 1] * fx * fy
+    )
+
+    # 4. Subtle ink weight jitter
+    ink_gain = rng.uniform(0.92, 1.08)
+    out[..., 3] = np.clip(out[..., 3] * ink_gain, 0.0, 255.0)
+    return Image.fromarray(np.clip(out, 0.0, 255.0).astype(np.uint8), 'RGBA')
 
 
 def _read_braced(s: str, start: int):

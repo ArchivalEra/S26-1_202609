@@ -58,12 +58,6 @@ disable-model-invocation: true
 - 默认使用 `apply_flat_scanner_pass`（**`0.0°` 零倾角平板扫描底噪**：`0.18 px` 轻微墨水晕染 + 正片叠底 + 暖白纸底 `[250.5, 250.0, 247.5]/255` + `sigma=1.15` 传感器颗粒），**禁止对实验表格或方格作业页施加歪斜旋转**。
 - 多页合成使用 `batch_composite_scan_pages(..., workers=4)` 并发处理，再用 `$PYMUPDF_PYTHON` 调 `pack_scanned_pdfs` 压缩封装 A4 纯图 PDF。
 
-## 5. 手写作业流水线 (`scripts/homework_render.py`)
+## 5. 手写作业直出
 
-面向日常课程手写作业（先经 `course-intake` 录题与 `double-sign` / `triple-sign` 验算闭环后再渲染）：
-
-1. **纸张与内容 JSON**：构造标准作业 JSON（`paper` 支持 `lined` 横线作业纸 / `grid` 方格纸 / `blank` A4 空白纸；`items` 含 `q`、`paras` 与可选手绘配图 `plot`）。
-2. **缺字拦截**：运行 `/usr/bin/python3 scripts/homework_render.py render <spec.json> <scan_dir> <out.pdf> --emit-rewrite /tmp/rewrite.png`；若有缺字立即停手并输出稀疏补采网格，零缺字则自动完成**题干不与首行拆页**的跨页测量与并发扫描渲染。
-3. **打包与最终目视门禁（STOP GATE）**：
-   - 用 `$PYMUPDF_PYTHON scripts/homework_render.py pack <scan_dir> <out.pdf>` 封装 A4 PDF。
-   - **主线程禁止直接读图**；必须派只读 `research` 子代理逐张核验所有独立手绘图 PNG 与每一页 `scan_*.jpg`（核查连线/轴点完整性、单 `'0'`、数字不撞脸、下标与分式不重叠、无溢出、无末行 `<=6` 字寡行），全部 `PASS` 后方可交付。
+独立课程作业的笔记本/横线/方格/空白 A4 渲染与 `.heic` 导出已拆出至 [handwrite-homework](../handwrite-homework/SKILL.md)（共用本目录 `scripts/homework_render.py` 与 `scripts/glyph_render.py`）。
