@@ -1123,4 +1123,49 @@
     }
   }
   initAnchorFocus();
+
+  function showStaleToast() {
+    if (document.getElementById("stale-page-toast")) return;
+    const bar = document.createElement("div");
+    bar.id = "stale-page-toast";
+    bar.className = "stale-page-toast";
+    bar.setAttribute("role", "status");
+    const msg = document.createElement("span");
+    msg.textContent = "当前浏览的是旧网页，请刷新";
+    const reloadBtn = document.createElement("button");
+    reloadBtn.type = "button";
+    reloadBtn.className = "stale-page-toast__btn";
+    reloadBtn.textContent = "刷新";
+    reloadBtn.addEventListener("click", () => location.reload());
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "stale-page-toast__close";
+    closeBtn.setAttribute("aria-label", "关闭提示");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => bar.remove());
+    bar.append(msg, reloadBtn, closeBtn);
+    document.body.appendChild(bar);
+  }
+
+  function initStaleCheck() {
+    const meta = document.querySelector('meta[name="page-ver"]');
+    const curVer = meta?.getAttribute("content");
+    if (!curVer || typeof fetch !== "function") return;
+    const startPath = location.pathname + location.search;
+    const run = () => {
+      fetch(startPath, { cache: "no-cache", credentials: "same-origin" })
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((html) => {
+          const m = html.match(/<meta\s+name="page-ver"\s+content="([^"]+)"/i);
+          if (m && m[1] !== curVer && (location.pathname + location.search) === startPath) {
+            showStaleToast();
+          }
+        })
+        .catch(() => {});
+    };
+    const schedule = () => setTimeout(run, 1500);
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+  }
+  initStaleCheck();
 })();

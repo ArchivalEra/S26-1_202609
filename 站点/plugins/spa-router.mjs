@@ -151,8 +151,13 @@ function navigate(rawUrl, hash, push, opts4) {
       else if (layoutBox) layoutBox.appendChild(nextToc);
     }
 
-    // ③ 标题
+    // ③ 标题与 page-ver
     if (doc.title) document.title = doc.title;
+    var nextVer = doc.querySelector('meta[name="page-ver"]');
+    var curVer = document.querySelector('meta[name="page-ver"]');
+    if (nextVer && curVer) curVer.setAttribute("content", nextVer.getAttribute("content") || "");
+    var staleToast = document.getElementById("stale-page-toast");
+    if (staleToast) staleToast.remove();
 
     // ③b data-root 同步：html[data-root] 是每页的回根前缀，SPA 不换 <html> 就
     // 要把新页的值搬过来——否则后续侧栏点击用旧页前缀拼 URL（子路径/深层页下错位）。

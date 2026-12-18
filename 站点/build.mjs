@@ -1536,6 +1536,7 @@ for (const relPath of TARGET_FILES) {
 
   const hasMath = mathBlocks.length > 0;
   const hasGlossary = Object.keys(glossaryJsonPayload.terms || {}).length > 0 || /data-term=/.test(htmlContent);
+  const pageVer = createHash('sha1').update(`${htmlContent}|${NAV_JSON_ASSET_URL}`).digest('hex').slice(0, 10);
 
   // Final HTML Document
   const finalHtml = `<!DOCTYPE html>
@@ -1543,6 +1544,7 @@ for (const relPath of TARGET_FILES) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="page-ver" content="${pageVer}">
   <title>${pageMeta.title === SITE_NAME ? SITE_NAME : `${pageMeta.title} | ${SITE_NAME}`}</title>
   <script>
   /* 首帧前应用已保存的主题色与明暗，避免先用默认色渲染再变色（闪光弹 + 二次全量重绘） */

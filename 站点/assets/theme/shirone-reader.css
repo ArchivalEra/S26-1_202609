@@ -863,7 +863,7 @@ body.sidebar-resizing .m3-drawer {
 
 .nav-group-header {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
   border-radius: 10px;
   transition: background-color 0.2s;
@@ -942,14 +942,14 @@ body.sidebar-resizing .m3-drawer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  align-self: stretch;
   border: none;
   background: transparent;
   color: var(--md-sys-color-outline);
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
-  margin-right: 2px;
+  margin-right: 0;
   flex-shrink: 0;
   transition: all 0.2s;
 }
@@ -2135,3 +2135,43 @@ body.search-open {
 /* 作业配图（习题册原图）：限宽随版心缩放；与背景对比度过低时自动反色 */
 .article-content img { max-width: 100%; height: auto; }
 .article-content img.img-auto-invert { filter: invert(1) hue-rotate(180deg); }
+
+.stale-page-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  background-color: var(--md-sys-color-inverse-surface, #303033);
+  color: var(--md-sys-color-inverse-on-surface, #f2f0f4);
+  font-size: 0.86rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  max-width: calc(100vw - 2rem);
+}
+
+.stale-page-toast__btn {
+  border: none;
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: 8px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stale-page-toast__close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.75;
+  padding: 0 0.2rem;
+}
