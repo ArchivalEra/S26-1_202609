@@ -281,7 +281,8 @@ document.addEventListener("click", function (ev) {
         el.scrollIntoView({ block: "start" });
       }
     }
-    return; // 同页无锚点 → 让默认行为（一般不会发生）
+    ev.preventDefault();
+    return; // 同页无锚点 → 禁止重复跳/重载，与面包屑行为一致
   }
   ev.preventDefault();
   navigate(target, hash, true);

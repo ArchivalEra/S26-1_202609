@@ -926,6 +926,8 @@ body.sidebar-resizing .m3-drawer {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   font-weight: 600;
+  pointer-events: none;
+  cursor: default;
 }
 
 .drawer-nav-item {
