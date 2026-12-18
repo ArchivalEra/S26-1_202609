@@ -985,6 +985,37 @@ body.sidebar-resizing .m3-drawer {
   pointer-events: none;
 }
 
+/* 侧栏水波（shirone-reader.js initDrawerRipple，照 material-web md-ripple）：
+   从按压点起、边放大边漂向栏中心的软边水波。
+   宿主 isolate 自成层叠上下文，水波 z-index:-1 垫在文字下、宿主底色上；
+   外层 span 负责按圆角裁切与淡入淡出，内层 span 是水波本体（软边径向渐变）。 */
+.drawer-nav-link,
+.nav-group-header,
+.nav-collapse-btn {
+  position: relative;
+  isolation: isolate;
+}
+
+.drawer-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.drawer-ripple > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  transform-origin: center center;
+  /* md-ripple 同款软边：内圈实色、外圈约 70px 渐隐到透明 */
+  background: radial-gradient(closest-side, var(--md-sys-color-primary) max(calc(100% - 70px), 65%), transparent 100%);
+  opacity: 0.16;
+}
+
 .nav-nested {
   margin-left: 0.75rem;
   padding-left: 0.4rem;

@@ -173,6 +173,108 @@
   }
   initNavGroups();
 
+  // 侧栏水波（2026-12-18 v2：照 material-web `md-ripple` 的按压水波复刻）。
+  //   · 起点＝按下的那个点（键盘回车/空格没有坐标，才从正中起）；
+  //   · 初始是栏长边 20% 的小软圆，450ms 内一边放大一边**向栏中心漂移**，
+  //     放到盖满整栏（对角线 + 10px + 软边）；
+  //   · 软边：radial-gradient 外圈渐隐，再被栏的圆角裁切——看上去不是硬边正圆；
+  //   · 松手后至少按满 225ms，再 375ms 淡出并移除；若先到了新页面
+  //     （SPA 换页会重写 body[data-site-path]，见 spa-router ③c）则 150ms 快速收掉。
+  // 自始至终只有一圈：新的按压先清掉上一圈。取色 M3E primary（见 CSS .drawer-ripple）。
+  // 不新增任何全局接口/事件：换页信号复用 spa-router 已有的那次属性写入。
+  // 承载栏的优先级：链接本身 → 无索引页的可点组标题（整行）→ 单独的折叠按钮。
+  function initDrawerRipple() {
+    if (!drawer || typeof Element.prototype.animate !== "function") return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const GROW_MS = 450;
+    const MIN_PRESS_MS = 225;
+    const FADE_MS = 375;
+    const ARRIVE_FADE_MS = 150;
+    const STANDARD = "cubic-bezier(0.2, 0, 0, 1)";
+    let current = null; // { layer, startedAt, released, fading }
+
+    function fadeOut(r, ms) {
+      if (!r || r.fading) return;
+      r.fading = true;
+      const out = r.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "linear", fill: "forwards" });
+      const done = () => { r.layer.remove(); if (current === r) current = null; };
+      out.onfinish = done;
+      out.oncancel = done;
+    }
+
+    function release(r) {
+      if (!r || r.released) return;
+      r.released = true;
+      const wait = Math.max(0, MIN_PRESS_MS - (performance.now() - r.startedAt));
+      setTimeout(() => fadeOut(r, FADE_MS), wait);
+    }
+
+    // 逐级 closest 才是「优先级」：逗号并列选择器只会返回**最近**的匹配，
+    // 无索引页组里点折叠钮会只亮钮、不亮整行（drawer-ripple.test.mjs 守着）。
+    function hostOf(t) {
+      if (!t?.closest) return null;
+      return t.closest(".drawer-nav-link")
+        || t.closest(".nav-group-header.nav-header-clickable")
+        || t.closest(".nav-collapse-btn");
+    }
+
+    // 几何与 md-ripple 同款：size=长边×0.2，scale=(对角线+10+软边)/size，
+    // 软边=max(长边×0.35, 75px)；起点为按压点、终点为栏中心（均取圆心）。
+    function geometry(rect, x, y) {
+      const maxDim = Math.max(rect.width, rect.height);
+      const size = Math.max(1, Math.floor(maxDim * 0.2));
+      const softEdge = Math.max(maxDim * 0.35, 75);
+      const scale = (Math.hypot(rect.width, rect.height) + 10 + softEdge) / size;
+      const from = `translate(${x - size / 2}px, ${y - size / 2}px) scale(1)`;
+      const to = `translate(${(rect.width - size) / 2}px, ${(rect.height - size) / 2}px) scale(${scale})`;
+      return { size, from, to };
+    }
+
+    function press(host, clientX, clientY) {
+      if (current) { current.layer.remove(); current = null; }
+      const rect = host.getBoundingClientRect();
+      const keyboard = typeof clientX !== "number";
+      const g = geometry(rect,
+        keyboard ? rect.width / 2 : clientX - rect.left,
+        keyboard ? rect.height / 2 : clientY - rect.top);
+      const layer = document.createElement("span");
+      layer.className = "drawer-ripple";
+      layer.setAttribute("aria-hidden", "true");
+      const wave = document.createElement("span");
+      wave.style.width = wave.style.height = g.size + "px";
+      layer.appendChild(wave);
+      host.appendChild(layer);
+      wave.animate([{ transform: g.from }, { transform: g.to }], { duration: GROW_MS, easing: STANDARD, fill: "forwards" });
+      layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 105, easing: "linear", fill: "forwards" });
+      current = { layer, startedAt: performance.now(), released: false, fading: false };
+      return current;
+    }
+
+    function pressTarget(e) {
+      if (reduceMotion?.matches) return null;
+      const host = hostOf(e.target);
+      return host && drawer.contains(host) ? host : null;
+    }
+
+    drawer.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.isPrimary === false) return;
+      const host = pressTarget(e);
+      if (host) press(host, e.clientX, e.clientY);
+    });
+    window.addEventListener("pointerup", () => release(current));
+    window.addEventListener("pointercancel", () => release(current));
+    // 键盘激活（click.detail === 0，无指针坐标）：从正中起，按下即松开
+    drawer.addEventListener("click", (e) => {
+      if (e.detail !== 0) return;
+      const host = pressTarget(e);
+      if (host) release(press(host));
+    });
+
+    new MutationObserver(() => fadeOut(current, ARRIVE_FADE_MS))
+      .observe(document.body, { attributes: true, attributeFilter: ["data-site-path"] });
+  }
+  initDrawerRipple();
+
   // Copy Code —— **事件委托**（2026-10-31 修 issue #17）。
   //
   // 旧实现是启动时 `querySelectorAll(".copy-btn").forEach(绑定)`：只在首屏那一次

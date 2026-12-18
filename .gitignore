@@ -600,6 +600,7 @@
 !/站点/plugins/copy-button.test.mjs
 !/站点/plugins/disclosure-anchor.mjs
 !/站点/plugins/disclosure-anchor.test.mjs
+!/站点/plugins/drawer-ripple.test.mjs
 !/站点/plugins/drawer-sync.mjs
 !/站点/plugins/glossary-bubble.test.mjs
 !/站点/plugins/image-serving.test.mjs
