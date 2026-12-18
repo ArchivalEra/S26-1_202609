@@ -93,8 +93,6 @@ function isMobile() { return window.innerWidth <= MOBILE_MAX; }
 
 /** SPA 换页后：手机关抽屉 → 重算并按需水合新路径 → （重开时）滚到高亮。 */
 function onNavigate() {
-  var manuals = document.querySelectorAll("li[data-nav-manual]");
-  for (var m = 0; m < manuals.length; m++) manuals[m].removeAttribute("data-nav-manual");
   if (isMobile()) {
     var d = document.querySelector(".m3-drawer");
     var b = document.querySelector(".drawer-backdrop");
