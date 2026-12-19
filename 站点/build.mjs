@@ -594,6 +594,7 @@ const NAV_STRUCTURE = [
         path: "课程总览/电路原理/index.md",
         children: [
           { label: "Walkthrough", path: "课程总览/电路原理/Walkthrough.md" },
+          { label: "备考", path: "课程总览/电路原理/备考.md" },
           { label: "作业", path: "课程总览/电路原理/作业/index.md",
             children: [
               { label: "习题册第一章", path: "课程总览/电路原理/作业/习题册第一章.md" },
