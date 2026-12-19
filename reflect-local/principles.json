@@ -1,6 +1,11 @@
 {
   "rules": [
     {
+      "id": "course_status_single_source",
+      "text": "课程开课/结课状态唯一产地为 README.md 的 COURSE-STATUS 块；课程页禁写 frontmatter status，课程总索引与各课首页禁手写已结课/已开课/未结课或独立结课/开课标记（仅改 README.md）",
+      "cmd": "python3 -c \"import os,re,sys;d='课程总览';ps=(re.compile('已结课'),re.compile('已开课'),re.compile('未结课'),re.compile(r'[（(，,；;]\\s*结课\\s*(?=[）)。；;，,\\n])'),re.compile(r'[（(，,；;]\\s*开课\\s*(?=[）)。；;，,\\n])'));fm=re.compile(r'(?m)^status:');bad=[p for r,_,fs in os.walk(d) for f in fs if f.endswith('.md') for p in [os.path.join(r,f)] for t in [open(p,encoding='utf-8').read()+'\\n'] if fm.search(t) or (p.count(os.sep) in (1,2) and f=='index.md' and any(x.search(re.sub(r'\\x60\\x60\\x60.*?\\x60\\x60\\x60','',t,flags=re.S)) for x in ps))];print('course_status_violations='+str(len(bad)),bad);sys.exit(1 if bad else 0)\""
+    },
+    {
       "id": "markdown_wellformed",
       "text": "Markdown 结构与数学规范：标题不跳级、围栏与数学定界符闭合、数学模式中文用 \\\\text{} 包裹、折叠面板标题裸词、全站「依赖」裸标题及序号连续",
       "cmd": "python3 .githooks/check-markdown.py"

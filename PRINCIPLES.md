@@ -11,6 +11,7 @@
 |---|---|---|
 | `comments_earn_their_place` | explanation volume must fit AST complexity under `mismatch`, or carry no docstrings under `strict` | `python3 zreflect/registry.py --enforce check_explain.py` |
 | `core_sealed` | shared suite core modules, gates, hooks, and language packs match `zreflect/SEAL.json` | `python3 zreflect/trust.py --verify-seal` |
+| `course_status_single_source` | 课程开课/结课状态唯一产地为 README.md 的 COURSE-STATUS 块；课程页禁写 frontmatter status，课程总索引与各课首页禁手写已结课/已开课/未结课或独立结课/开课标记（仅改 README.md） | `python3 -c "import os,re,sys;d='课程总览';ps=(re.compile('已结课'),re.compile('已开课'),re.compile('未结课'),re.compile(r'[（(，,；;]\s*结课\s*(?=[）)。；;，,\n])'),re.compile(r'[（(，,；;]\s*开课\s*(?=[）)。；;，,\n])'));fm=re.compile(r'(?m)^status:');bad=[p for r,_,fs in os.walk(d) for f in fs if f.endswith('.md') for p in [os.path.join(r,f)] for t in [open(p,encoding='utf-8').read()+'\n'] if fm.search(t) or (p.count(os.sep) in (1,2) and f=='index.md' and any(x.search(re.sub(r'\x60\x60\x60.*?\x60\x60\x60','',t,flags=re.S)) for x in ps))];print('course_status_violations='+str(len(bad)),bad);sys.exit(1 if bad else 0)"` |
 | `dag_no_upward_imports` | non-check modules in `zreflect/` never import any `check_*` gate module | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;bad=doc.boundary_problems('dag_no_upward_imports');[print(x) for x in bad] or print('dag_no_upward_imports=ok');sys.exit(1 if bad else 0)"` |
 | `declared_not_globbed` | predicates are declarations, not filenames: the execution surface reads registry --run <phase> | `python3 zreflect/registry.py --gates` |
 | `exec_position_is_a_command` | every execution position (stamp cmd / pin cmd / Settling / evidence) must hold a runnable command | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;bad=doc.all_exec_position_problems();[print(p) for p in bad] or print('prose_positions=0');sys.exit(1 if bad else 0)"` |
@@ -36,5 +37,5 @@
 | `whitelist_and_site_sync` | 精确白名单禁通配符、课程 status 仅「开课/结课」两档、资料与各级索引同进同出、侧栏标签等于 H1 且在宽度预算内、站点与构建清单一致 | `python3 -c "import sys;sys.path.insert(0,'.githooks');import hook_lib;f=hook_lib.snapshot(worktree=True);hook_lib.validate(f);print('validated_files=%d' % len(f))"` |
 | `zero_language` | zero language in the core: user-visible messages go through M(code); machine contracts are untranslatable by construction | `python3 zreflect/registry.py --enforce check_i18n.py` |
 
-26 principles -- each with a judging command that **really runs**.
+27 principles -- each with a judging command that **really runs**.
 <!-- /AUTO:RULES -->
