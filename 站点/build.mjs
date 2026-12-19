@@ -1468,11 +1468,23 @@ for (const relPath of TARGET_FILES) {
   const courseName = frontmatter.course || (relPath.startsWith('课程总览/') ? relPath.split('/')[1] : '');
   const inheritedStatus = courseName ? COURSE_STATUS.get(courseName) : undefined;
   let metaChipsHtml = '';
-  if (frontmatter.course) metaChipsHtml += `<span class="meta-chip primary">📚 ${frontmatter.course}</span>`;
-  if (frontmatter.category) metaChipsHtml += `<span class="meta-chip">🏷️ ${frontmatter.category}</span>`;
-  if (inheritedStatus) metaChipsHtml += `<span class="meta-chip">⚡ 状态: ${inheritedStatus}</span>`;
-  if (frontmatter.last_updated) metaChipsHtml += `<span class="meta-chip">📅 更新: ${frontmatter.last_updated}</span>`;
-  if (frontmatter.sources) metaChipsHtml += `<span class="meta-chip">📖 来源: ${Array.isArray(frontmatter.sources) ? frontmatter.sources.join(', ') : frontmatter.sources}</span>`;
+  if (frontmatter.course) metaChipsHtml += `<span class="meta-chip primary">📚 ${attrEsc(frontmatter.course)}</span>`;
+  if (frontmatter.category) metaChipsHtml += `<span class="meta-chip">🏷️ ${attrEsc(frontmatter.category)}</span>`;
+  if (inheritedStatus) metaChipsHtml += `<span class="meta-chip">⚡ 状态: ${attrEsc(inheritedStatus)}</span>`;
+  if (frontmatter.date) metaChipsHtml += `<span class="meta-chip">🗓️ 日期: ${attrEsc(frontmatter.date)}</span>`;
+  if (frontmatter.last_updated) metaChipsHtml += `<span class="meta-chip">📅 更新: ${attrEsc(frontmatter.last_updated)}</span>`;
+  if (frontmatter.sources) {
+    const srcText = Array.isArray(frontmatter.sources) ? frontmatter.sources.join(', ') : frontmatter.sources;
+    if (String(srcText).trim()) metaChipsHtml += `<span class="meta-chip">📖 来源: ${attrEsc(srcText)}</span>`;
+  }
+  if (Array.isArray(frontmatter.stewards)) {
+    const teams = frontmatter.stewards.map((s) => (s && typeof s === 'object' ? s.team : s)).filter(Boolean);
+    if (teams.length) metaChipsHtml += `<span class="meta-chip">👥 维护: ${attrEsc(teams.join(', '))}</span>`;
+  }
+  if (Array.isArray(frontmatter.tags)) {
+    const tags = frontmatter.tags.map((t) => String(t).trim()).filter(Boolean);
+    if (tags.length) metaChipsHtml += `<span class="meta-chip">🔖 标签: ${attrEsc(tags.join(', '))}</span>`;
+  }
 
   // Helper to format paging cards cleanly and prevent orphan single character on line break
   function formatPagingCard(page) {

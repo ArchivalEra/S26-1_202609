@@ -67,15 +67,19 @@ test('SPA 换页必须同步顶栏面包屑与 meta chip 条（2026-10-28 修的
   assert.ok(src.includes('".top-bar-breadcrumbs"'), '未同步顶栏面包屑');
   assert.ok(!src.includes('".m3-breadcrumb"'), '正文面包屑已删，不该再出现在换页清单里');
   assert.ok(src.includes('".meta-chip-bar"'), '未同步 meta chip 条');
-  // 新页没有 chip 条时要删掉旧页的，否则会挂着上一页的课程总览/状态
+  // 新页没有 chip 条时要删掉旧页的；旧页没有而新页有时必须补插到正文前
   assert.match(src, /curChips\.remove\(\)/, '新页无 chip 条时未删除旧页的');
+  assert.match(src, /nextMain\.before\(nextChips\)/, '无→有跳转时未补插 meta chip 条');
+  assert.ok(src.includes('".m3-paging-container"'), '未同步分页卡 .m3-paging-container');
+  assert.match(src, /curPaging\.remove\(\)/, '新页无分页卡时未删除旧页的');
+  assert.match(src, /nextMain\.after\(nextPaging\)/, '无→有跳转时未补插分页卡');
 });
 
 test('SPA 换页清单：注释里列的块数与代码实际替换的一致', () => {
   // 防止「注释说换三块、代码悄悄少换一块」这类不一致再回来
   const src = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
   for (const sel of ['.article-content', '.m3-toc', '.top-bar-breadcrumbs',
-                     '.meta-chip-bar']) {
+                     '.meta-chip-bar', '.m3-paging-container']) {
     assert.ok(src.includes(sel), `替换清单漏了 ${sel}`);
   }
 });

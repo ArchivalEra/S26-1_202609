@@ -418,41 +418,61 @@ def validate(files):
 # 否则钩子自己的纠正会让日期永漂不居）。钩子每次提交自动改写并 git add，手抄作废；
 # 只改日期行不算内容变化——不能充当「索引已更新」。
 # （开课/结课的 status 不同：那是上位事实，仍由 README 课程状态表统一传导。）
-LAST_UPDATED_LINE_RE = re.compile(r'(?m)^(last_updated:[ \t]*"?)[^"\n]*("?[ \t]*)$')
+LAST_UPDATED_LINE_RE = re.compile(r'(?m)^(last_updated:[ \t]*"?)([^"\n]*)("?[ \t]*)$')
+LAST_UPDATED_FULL_LINE_RE = re.compile(r'(?m)^last_updated:[^\n]*\n?')
+OKF_IDENTITY_LINE_RE = re.compile(r'(?m)^(spec_version|id):[^\n]*\n')
+
+
+def _frontmatter_bounds(path, data):
+    """md 带有效 frontmatter ⇒ (全文文本, end索引)；否则 None。"""
+    if not path.endswith('.md'):
+        return None
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return None
+    if not text.startswith('---\n'):
+        return None
+    end = text.find('\n---', 4)
+    if end < 0:
+        return None
+    return text, end
 
 
 def _frontmatter_date_match(path, data):
     """md 带 frontmatter 且含 last_updated 键 ⇒ (全文文本, 行匹配)；否则 None。"""
-    if not path.endswith('.md'):
+    bounds = _frontmatter_bounds(path, data)
+    if bounds is None:
         return None
-    try:
-        text = data.decode('utf-8')
-    except UnicodeDecodeError:
-        return None
-    if not text.startswith('---\n'):
-        return None
-    end = text.find('\n---', 4)
-    if end < 0:
-        return None
+    text, end = bounds
     m = LAST_UPDATED_LINE_RE.search(text[:end])
     return (text, m) if m else None
 
 
+def _frontmatter_missing_date_slot(path, data, allow_restore=False):
+    """课程总览下带 id/spec_version 的 OKF md（或需恢复旧键的 md）若缺 last_updated ⇒ (全文, 插入点, 前缀, 后缀)。"""
+    bounds = _frontmatter_bounds(path, data)
+    if bounds is None:
+        return None
+    text, end = bounds
+    head = text[:end + 1]
+    if LAST_UPDATED_FULL_LINE_RE.search(head):
+        return None
+    if not allow_restore and not (path.startswith('课程总览/') and OKF_IDENTITY_LINE_RE.search(head)):
+        return None
+    sv = re.search(r'(?m)^spec_version:[^\n]*\n', head)
+    pos = sv.end() if sv else end + 1
+    return (text, pos, 'last_updated: "', '"\n')
+
+
 def normalized_for_compare(path, data):
-    """比较用的规范化内容：md 的 last_updated 行值抹平（日期是推导字段，不算内容）。"""
-    if not path.endswith('.md'):
+    """比较用的规范化内容：md 的 last_updated 整行移除（增删改日期行都不算内容变化）。"""
+    bounds = _frontmatter_bounds(path, data)
+    if bounds is None:
         return data
-    try:
-        text = data.decode('utf-8')
-    except UnicodeDecodeError:
-        return data
-    if not text.startswith('---\n'):
-        return data
-    end = text.find('\n---', 4)
-    if end < 0:
-        return data
-    head = LAST_UPDATED_LINE_RE.sub(lambda m: m.group(1) + '@' + m.group(2), text[:end], count=1)
-    return (head + text[end:]).encode('utf-8')
+    text, end = bounds
+    head = LAST_UPDATED_FULL_LINE_RE.sub('', text[:end + 1])
+    return (head + text[end + 1:]).encode('utf-8')
 
 
 def _git_blob(ref, path):
@@ -499,40 +519,87 @@ def last_commit_dates(paths):
 
 def _apply_last_updated_targets(files, entries, targets, today, worktree):
     changed = []
-    for path, text, m in entries:
+    for path, text, start, end, prefix, suffix in entries:
         target = targets.get(path, today)
-        if m.group(0) == m.group(1) + target + m.group(2):
+        replacement = prefix + target + suffix
+        if text[start:end] == replacement:
             continue
         p = Path(path)
         if not worktree and (not p.is_file() or p.read_bytes() != files[path]):
             print(f'[last_updated] {path}：工作区与暂存不一致，跳过日期对齐')
             continue
-        new = (text[:m.start()] + m.group(1) + target + m.group(2) + text[m.end():]).encode('utf-8')
+        new = (text[:start] + replacement + text[end:]).encode('utf-8')
         p.write_bytes(new)
         files[path] = new
         changed.append(path)
     if changed and not worktree:
         git('add', '--', *changed)
+    return changed
 
 
-def sync_last_updated(files, base, worktree=False):
-    """把 md frontmatter 的 last_updated 对齐为该文件自己的最后一次实质修改日期。"""
-    base = base or {}
-    today = datetime.date.today().isoformat()
-    entries = []
+def _collect_last_updated_state(files, base):
+    items = []
     for path, data in sorted(files.items()):
         if path.startswith('模板/'):
             continue
-        hit = _frontmatter_date_match(path, data)
-        if hit:
-            entries.append((path, *hit))
+        cur_hit = _frontmatter_date_match(path, data)
+        base_data = base.get(path)
+        base_hit = _frontmatter_date_match(path, base_data) if base_data is not None else None
+        if cur_hit or base_hit:
+            items.append((path, data, cur_hit, base_hit))
+            continue
+        if _frontmatter_missing_date_slot(path, data) is not None:
+            items.append((path, data, None, None))
+    return items
+
+
+def _plan_last_updated_item(path, data, cur_hit, base_hit, target, worktree):
+    cur_val = cur_hit[1].group(2).strip() if cur_hit else None
+    base_val = base_hit[1].group(2).strip() if base_hit else None
+    if not worktree and base_hit is not None and cur_hit is None:
+        return None, (
+            f'{path}：禁止手动删除 last_updated（推导值应为 "{target}"）。'
+            '修法：运行 python3 .githooks/hook_lib.py --worktree 后重新暂存提交。'
+        )
+    if not worktree and cur_hit is not None and cur_val != target and cur_val != base_val:
+        return None, (
+            f'{path}：禁止手动修改 last_updated（检测到 "{cur_val}"，推导值应为 "{target}"）。'
+            '修法：不要手写该行，运行 python3 .githooks/hook_lib.py --worktree 自动对齐后重新暂存提交。'
+        )
+    if cur_hit:
+        text, m = cur_hit
+        return (path, text, m.start(), m.end(), m.group(1), m.group(3)), None
+    slot = _frontmatter_missing_date_slot(path, data, allow_restore=base_hit is not None)
+    if slot:
+        text, pos, prefix, suffix = slot
+        return (path, text, pos, pos, prefix, suffix), None
+    return None, None
+
+
+def sync_last_updated(files, base, worktree=False):
+    """last_updated 为 git 推导字段（禁手动修改/删除）：
+    - 正文有改动但未动 last_updated，或缺键 OKF 文档：自动对齐/补入；
+    - 手动修改或删除 last_updated：提交模式直接拦停并给出修法，--worktree 模式自动修复。"""
+    base = base or {}
+    today = datetime.date.today().isoformat()
+    items = _collect_last_updated_state(files, base)
     unchanged, targets = [], {}
-    for path, _text, _m in entries:
-        if path not in base or normalized_for_compare(path, files[path]) != normalized_for_compare(path, base[path]):
+    for path, data, _cur_hit, _base_hit in items:
+        if path not in base or normalized_for_compare(path, data) != normalized_for_compare(path, base[path]):
             targets[path] = today
         else:
             unchanged.append(path)
     targets.update(last_commit_dates(unchanged))
+
+    entries, errors = [], []
+    for path, data, cur_hit, base_hit in items:
+        entry, err = _plan_last_updated_item(path, data, cur_hit, base_hit, targets.get(path, today), worktree)
+        if err:
+            errors.append(err)
+        elif entry:
+            entries.append(entry)
+    if errors:
+        raise ValueError('last_updated 校验失败（禁止手动修改或删除）：\n  - ' + '\n  - '.join(errors))
     changed = _apply_last_updated_targets(files, entries, targets, today, worktree)
     if changed:
         print(f'last_updated 已按各文件自己的提交日期自动对齐：{len(changed)} 个文件。')

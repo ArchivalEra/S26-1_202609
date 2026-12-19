@@ -2,12 +2,13 @@
 //
 // ## 设计（2026-10-17 大重构方案 §4）
 // 首屏完整 HTML（服务端渲染照旧——直接访问与爬虫拿到全页）；站内点击链接时：
-//   fetch 目标页 → DOMParser 解析 → 替换五块：
+//   fetch 目标页 → DOMParser 解析 → 替换六块：
 //     ① .article-content（正文）
 //     ② .m3-toc（右侧目录）
 //     ③ <title>
 //     ④ 面包屑：**只有顶栏** .top-bar-breadcrumbs（正文那条 2026-10-30 已删）
-//     ⑤ .meta-chip-bar（来源/状态/更新日期三颗 chip）
+//     ⑤ .meta-chip-bar（课程/分类/状态/日期/更新/来源/维护/标签 chip，三态同步）
+//     ⑥ .m3-paging-container（上一节/下一节分页卡，三态同步）
 //
 // ⚠️ 2026-10-28 修（站长指出「大标题上方那栏永远是刚进站那页的信息」）：
 // 面包屑此前**不在替换清单里**，所以站点内跳转后它一直显示初页的路径。
@@ -176,12 +177,20 @@ function navigate(rawUrl, hash, push, opts4) {
     var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
     var curCrumb = document.querySelector(".top-bar-breadcrumbs");
     if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
-    // meta chip 条可能在新页不存在（例如 README / 课程索引没有 course 字段）——
-    // 那种情况要**删掉旧页的**，否则会挂着上一页的课程/状态标签。
+    // meta chip 条做完整三态同步：有→有替换、有→无删除（免得挂上一页标签）、
+    // 无→有插在正文 .article-content 之前（否则从 index/README/符号总览跳进课程页永远不出泡泡）。
     var nextChips = doc.querySelector(".meta-chip-bar");
     var curChips = document.querySelector(".meta-chip-bar");
     if (nextChips && curChips) curChips.replaceWith(nextChips);
     else if (curChips && !nextChips) curChips.remove();
+    else if (nextChips && !curChips) nextMain.before(nextChips);
+
+    // 分页卡片（上一节/下一节）同样在 .article-content 之外，必须三态同步。
+    var nextPaging = doc.querySelector(".m3-paging-container");
+    var curPaging = document.querySelector(".m3-paging-container");
+    if (nextPaging && curPaging) curPaging.replaceWith(nextPaging);
+    else if (curPaging && !nextPaging) curPaging.remove();
+    else if (nextPaging && !curPaging) nextMain.after(nextPaging);
 
     // ③e 按页烘焙的 JSON 数据块：它们在 main 之后、article-content 之外，
     // SPA 不换就永远停留在初页那份。2026-11-06 站长实测的

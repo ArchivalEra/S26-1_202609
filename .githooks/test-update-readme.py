@@ -119,41 +119,70 @@ class ReadmeHookTest(unittest.TestCase):
         self.git('push')
 
     def test_last_updated_is_derived_not_handwritten(self):
-        """last_updated 是推导字段（2026-10-17 定案）：钩子按各文件自己的提交日期写，手抄无效。"""
+        """last_updated 是推导字段（禁止手动修改或删除）：新文件手写错值/旧文件手改或删键直接拦停，--worktree 自动对齐。"""
         note = self.write('课程总览/工程数学/课堂笔记/2026-09-18-日期.md',
-                          '---\nlast_updated: "2000-01-01"\n---\n\n# 日期测试\n')
+                          '---\nid: demo.date\nspec_version: "0.2"\nlast_updated: "2000-01-01"\n---\n\n# 日期测试\n')
         self.index.write_text('[笔记](行列式学习.md)\n[日期](2026-09-18-日期.md)\n')
         self.append('课程总览/工程数学/index.md', '新增日期笔记。')
         self.append('课程总览/index.md', '新增日期笔记。')
         self.stage()
-        self.git('commit', '-m', '新资料：手抄日期被提交日覆盖')
+        bad_new = self.git('commit', '-m', '新资料：手写错日期应被拦停', success=False)
+        self.assertIn('禁止手动修改 last_updated', bad_new.stdout.decode())
+        self.assertIn('--worktree', bad_new.stdout.decode())
+
+        # 去掉手写行后由钩子自动补入今日日期
+        note.write_text('---\nid: demo.date\nspec_version: "0.2"\n---\n\n# 日期测试\n')
+        self.stage()
+        self.git('commit', '-m', '新资料：不手写日期由钩子自动补入')
         today = datetime.date.today().isoformat()
         self.assertIn(f'last_updated: "{today}"', note.read_text())
 
-        # 回溯提交日期后，未再改动的文件日期对齐为**它自己的**提交日
+        # 模拟历史上回溯入库的缺键 OKF 文件，未再改动时自动补入其真实的最后实质提交日
         back = self.write('课程总览/工程数学/课堂笔记/2026-09-19-回溯.md',
-                          '---\nlast_updated: "2000-01-01"\n---\n\n# 回溯测试\n')
+                          '---\nid: demo.back\nspec_version: "0.2"\n---\n\n# 回溯测试\n')
         self.index.write_text('[笔记](行列式学习.md)\n[日期](2026-09-18-日期.md)\n'
                               '[回溯](2026-09-19-回溯.md)\n')
         self.append('课程总览/工程数学/index.md', '新增回溯笔记。')
         self.append('课程总览/index.md', '新增回溯笔记。')
         self.stage()
-        self.git('commit', '--date=2026-09-01', '-m', '回溯日期提交')
-        self.note.write_text(self.note.read_text() + '\n补充。\n')
+        self.git('commit', '--no-verify', '--date=2026-09-01', '-m', '模拟历史上缺日期键的OKF文件')
+        self.assertNotIn('last_updated:', back.read_text())
+        self.git('commit', '--allow-empty', '-m', '触发钩子自动补入历史提交日期')
+        self.assertIn('last_updated: "2026-09-01"', back.read_text())
+
+        # 正文改动但不手改 last_updated：钩子自动推进为今日日期
+        note.write_text(note.read_text() + '\n补充正文。\n')
         self.index.write_text('[笔记](行列式学习.md)\n[日期](2026-09-18-日期.md)\n'
                               '[回溯](2026-09-19-回溯.md)\n\n更新。\n')
         self.append('课程总览/工程数学/index.md', '更新。')
         self.append('课程总览/index.md', '更新。')
         self.stage()
-        self.git('commit', '-m', '无关改动：回溯文件日期对齐回 2026-09-01')
+        self.git('commit', '-m', '改正文未动日期：钩子自动推进')
+        self.assertIn(f'last_updated: "{today}"', note.read_text())
         self.assertIn('last_updated: "2026-09-01"', back.read_text())
 
-        # 手改日期行：不算内容变化（不要求同步索引），且提交时被钩子改回正确值
+        # 手改已有 last_updated：提交直接拦停并给出 --worktree 修法
         back.write_text(back.read_text().replace('last_updated: "2026-09-01"',
                                                  'last_updated: "1999-12-31"'))
         self.stage()
-        self.git('commit', '--allow-empty', '-m', '手改日期被纠正')
+        bad_edit = self.git('commit', '--allow-empty', '-m', '手改日期应被拦停', success=False)
+        self.assertIn('禁止手动修改 last_updated', bad_edit.stdout.decode())
+        self.assertIn('2026-09-01', bad_edit.stdout.decode())
+        self.assertIn('--worktree', bad_edit.stdout.decode())
+
+        # 手动删掉 last_updated 行：提交同样直接拦停
+        back.write_text(back.read_text().replace('last_updated: "1999-12-31"\n', ''))
+        self.stage()
+        bad_del = self.git('commit', '--allow-empty', '-m', '删日期行应被拦停', success=False)
+        self.assertIn('禁止手动删除 last_updated', bad_del.stdout.decode())
+        self.assertIn('--worktree', bad_del.stdout.decode())
+
+        # 按报错提示运行 --worktree 自动恢复后可正常提交
+        subprocess.run(['python3', str(self.repo / '.githooks/hook_lib.py'), '--worktree'],
+                       cwd=self.repo, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertIn('last_updated: "2026-09-01"', back.read_text())
+        self.stage()
+        self.git('commit', '--allow-empty', '-m', '按提示修复后通过')
 
     def test_deep_link_anchor_validation(self):
         """深链接的锚点在目标文件里必须真实存在，否则提交被拒。"""

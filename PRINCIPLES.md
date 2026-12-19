@@ -20,6 +20,7 @@
 | `hard_needs_criterion` | a rule is hard only if it has a machine criterion; without one it does not enter the table at all | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;p=doc._cmd_shape_problems();print('shape_problems=%d' % len(p));sys.exit(1 if p else 0)"` |
 | `hook_not_a_gate` | `reflect-local/hook.py` is a hook adapter, never declaring `GATE = meta(...)` | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;bad=doc.boundary_problems('hook_not_a_gate');[print(x) for x in bad] or print('hook_not_a_gate=ok');sys.exit(1 if bad else 0)"` |
 | `host_agnostic` | the suite's source recognizes no host's directory names or config formats | `python3 -c "import os,sys;w=['.'+chr(122)+chr(99)+chr(111)+chr(100)+chr(101)+'/','ZCODE_'+'PROJECT_DIR','hook'+'SpecificOutput'];bad=[(d,f) for d in ('zreflect','reflect-local') for r,_,fs in os.walk(d) for f in fs if f.endswith('.py') and any(k in open(os.path.join(r,f),encoding='utf-8',errors='replace').read() for k in w)];print('host_coupled=%d' % len(bad));sys.exit(1 if bad else 0)"` |
+| `last_updated_derived_only` | last_updated 为 git 推导字段，禁手改/删键：新文件不写或与今日一致，改正文时不改该行，缺键 OKF 课程页由钩子按实质提交日自动补入；手改或删键直接拦停提交（--worktree 可修复） | `python3 -c "import subprocess,sys;r=subprocess.run([sys.executable,'.githooks/test-update-readme.py','ReadmeHookTest.test_last_updated_is_derived_not_handwritten'],capture_output=True,text=True);print('last_updated_derived_only=ok' if r.returncode==0 else (r.stdout+r.stderr));sys.exit(r.returncode)"` |
 | `layer_dag_acyclic` | production import graph of suite core modules obeys one-way layering `knobs < i18n < gate < trust_core/impact < doc < trust/next < registry < facts` | `python3 -c "import sys;sys.path.insert(0,'zreflect');import doc;bad=doc.boundary_problems('layer_dag_acyclic');[print(x) for x in bad] or print('layer_dag_acyclic=ok');sys.exit(1 if bad else 0)"` |
 | `machine_rows` | machine rows are defined in one place (`i18n.ROWS`) for both producers and consumers | `python3 -c "import sys;sys.path.insert(0,'zreflect');import i18n;print('rows=%d' % len(i18n.ROWS));sys.exit(0 if i18n.ROWS else 1)"` |
 | `markdown_wellformed` | Markdown 结构与数学规范：标题不跳级、围栏与数学定界符闭合、数学模式中文用 \\text{} 包裹、折叠面板标题裸词、全站「依赖」裸标题及序号连续 | `python3 .githooks/check-markdown.py` |
@@ -37,5 +38,5 @@
 | `whitelist_and_site_sync` | 精确白名单禁通配符、课程 status 仅「开课/结课」两档、资料与各级索引同进同出、侧栏标签等于 H1 且在宽度预算内、站点与构建清单一致 | `python3 -c "import sys;sys.path.insert(0,'.githooks');import hook_lib;f=hook_lib.snapshot(worktree=True);hook_lib.validate(f);print('validated_files=%d' % len(f))"` |
 | `zero_language` | zero language in the core: user-visible messages go through M(code); machine contracts are untranslatable by construction | `python3 zreflect/registry.py --enforce check_i18n.py` |
 
-27 principles -- each with a judging command that **really runs**.
+28 principles -- each with a judging command that **really runs**.
 <!-- /AUTO:RULES -->

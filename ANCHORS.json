@@ -11,7 +11,7 @@
     "reflect-local/check_walkthrough.py": "256161fdcbfaade40777969dcf6b3c9bcc9b837eda367c990b48b2c03f63de1f",
     "reflect-local/hook.py": "133ef51078819b0c09e9da75d2630a389b991b465991380dfb748a58318fbeea",
     "reflect-local/measure_edu.py": "1a05fa7c0a84ff9487835c95510ecf6512f93fa209f7d11c82baafca5d8748f9",
-    "reflect-local/principles.json": "ed0173931268b5cba2876d161104356eb73650e7bbe41522dabd4d65f8500d20"
+    "reflect-local/principles.json": "72b223286aba5006cc6ce508702c256e687c02a0d3444233611a36e08099b83a"
   },
   "lock_core": true,
   "off_gates": [
@@ -28,7 +28,7 @@
   },
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "97f4677aef8521dfe92fcbd0d4838b6632eb2ec9573221327842c4c75425b988"
+    "principles_md_sha256": "1ce527e3ec54a64648a0d6144e1be7c2009c7144d076a89ad56ec39e7a833bcc"
   },
   "questions": {
     "questions/07-通用电气重写-模块一数学矩阵.md": {
