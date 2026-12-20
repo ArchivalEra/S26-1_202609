@@ -67,12 +67,12 @@ test('SPA 换页必须同步顶栏面包屑与 meta chip 条（2026-10-28 修的
   assert.ok(src.includes('".top-bar-breadcrumbs"'), '未同步顶栏面包屑');
   assert.ok(!src.includes('".m3-breadcrumb"'), '正文面包屑已删，不该再出现在换页清单里');
   assert.ok(src.includes('".meta-chip-bar"'), '未同步 meta chip 条');
-  // 新页没有 chip 条时要删掉旧页的；旧页没有而新页有时必须补插到正文前
-  assert.match(src, /curChips\.remove\(\)/, '新页无 chip 条时未删除旧页的');
-  assert.match(src, /nextMain\.before\(nextChips\)/, '无→有跳转时未补插 meta chip 条');
+  // 统一走 syncOptionalBlock 做三态同步：有→有替换、有→无删除、无→有插回
+  assert.match(src, /function syncOptionalBlock\(doc, sel, placeFn\)/, '缺少三态同步 helper');
+  assert.match(src, /else if \(curEl && !nextEl\) curEl\.remove\(\)/, '新页无可选块时未删除旧页的');
+  assert.match(src, /syncOptionalBlock\(doc, "\.meta-chip-bar", function \(el\) \{ nextMain\.before\(el\); \}\)/, '无→有跳转时未补插 meta chip 条');
   assert.ok(src.includes('".m3-paging-container"'), '未同步分页卡 .m3-paging-container');
-  assert.match(src, /curPaging\.remove\(\)/, '新页无分页卡时未删除旧页的');
-  assert.match(src, /nextMain\.after\(nextPaging\)/, '无→有跳转时未补插分页卡');
+  assert.match(src, /syncOptionalBlock\(doc, "\.m3-paging-container", function \(el\) \{ nextMain\.after\(el\); \}\)/, '无→有跳转时未补插分页卡');
 });
 
 test('SPA 换页清单：注释里列的块数与代码实际替换的一致', () => {
@@ -149,9 +149,10 @@ test('④ 锚点跳转单次返回与原点滚动恢复（不重复入栈、不�
 
 test('⑤ SPA 换页 TOC 三态同步：有→有替换、有→无移除、无→有插回', () => {
   const spa = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
-  assert.match(spa, /curToc\.replaceWith\(nextToc\)/, '有→有必须 replaceWith');
-  assert.match(spa, /curToc\.remove\(\)/, '有→无必须删除旧 TOC');
-  assert.match(spa, /contentWrap\.after\(nextToc\)|layoutBox\.appendChild\(nextToc\)/, '无→有必须插入新 TOC');
+  assert.match(spa, /if \(nextEl && curEl\) curEl\.replaceWith\(nextEl\)/, '有→有必须 replaceWith');
+  assert.match(spa, /else if \(curEl && !nextEl\) curEl\.remove\(\)/, '有→无必须删除旧 TOC');
+  assert.match(spa, /syncOptionalBlock\(doc, "\.m3-toc",/, 'TOC 必须走三态同步 helper');
+  assert.match(spa, /cw\.after\(el\)|lb\.appendChild\(el\)/, '无→有必须插入新 TOC');
   assert.ok(spa.includes('__focusAnchorTarget'), '跨页带 hash 跳转应交由 __focusAnchorTarget 对齐并跟随高亮');
 });
 
@@ -261,22 +262,39 @@ test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳�
   assert.equal(env.activeId(), 's1', '向上回滚离开目标后应切回上方节 s1');
 });
 
-test('⑧ 旧网页悬浮窗：pageVer 覆盖壳层与资产哈希，且支持切回标签页/bfcache/SPA 复检', () => {
+test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底部悬浮窗，原地热替换不整页刷新', () => {
   const buildSrc = fs.readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
-  const pvBlock = buildSrc.match(/const pageVer = [\s\S]*?;/);
-  assert.ok(pvBlock, '未找到 pageVer 计算语句');
-  for (const part of ['htmlContent', 'metaChipsHtml', 'pagingHtml', 'breadcrumbs', 'NAV_JSON_ASSET_URL', "assets/app.js", "assets/theme/shirone-reader.css"]) {
-    assert.ok(pvBlock[0].includes(part), `pageVer 漏算 ${part}，改泡泡/样式/脚本后悬浮窗不会触发`);
-  }
+  assert.ok(buildSrc.includes('id="stale-page-indicator"'), '顶栏缺少 #stale-page-indicator');
+  assert.ok(buildSrc.includes('id="stale-refresh-btn"'), '顶栏缺少 #stale-refresh-btn 小漩涡按钮');
+  assert.ok(buildSrc.includes('patchMachineHash'), 'build.mjs 未将 Birthright machineHash 回填全站 HTML');
+
+  const cssSrc = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  assert.ok(!cssSrc.includes('.stale-page-toast'), '底部悬浮窗 CSS 应已彻底移除');
+  assert.ok(cssSrc.includes('.stale-top-indicator'), '缺少顶栏提示条样式');
 
   const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
-  assert.ok(readerJs.includes('cache: "no-store"'), '旧页检查必须用 no-store 绕过本地缓存/304');
-  assert.ok(readerJs.includes('"visibilitychange"'), '切回标签页时必须复检 page-ver');
-  assert.ok(readerJs.includes('e.persisted'), 'bfcache 恢复（pageshow）时必须复检 page-ver');
-  assert.ok(readerJs.includes('window.__staleShow'), '须暴露 __staleShow 供 SPA 壳层版本不一致时直接触发');
-  assert.ok(readerJs.includes('window.__staleCheck'), '须暴露 __staleCheck 供 SPA 换页后复检');
+  assert.ok(!readerJs.includes('stale-page-toast'), '底部悬浮窗 JS 应已彻底移除');
+  assert.ok(readerJs.includes('cache: "reload"'), '后台比对必须用 reload 顺手覆盖 HTTP 缓存');
+  assert.ok(readerJs.includes('diffVersionModules'), '缺少模块化版本 diff');
+  assert.ok(readerJs.includes('window.__spaApplyHtml'), '小漩涡点击须优先原地热替换不刷新页面');
+  assert.ok(readerJs.includes('"visibilitychange"'), '切回标签页时必须懒检查');
+  assert.ok(readerJs.includes('e.persisted'), 'bfcache 恢复时必须懒检查');
 
   const spaSrc = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
-  assert.ok(spaSrc.includes('shellStale'), 'SPA 换页前须比对 app.js / shirone-reader.css 版本哈希');
-  assert.ok(spaSrc.includes('window.__staleShow'), 'SPA 检测到壳层资产版本变化时须弹出旧页提示');
+  assert.ok(!spaSrc.includes('stale-page-toast'), 'SPA 路由不应再残留底部悬浮窗引用');
+  assert.ok(spaSrc.includes('window.__spaApplyHtml'), 'SPA 路由须暴露 __spaApplyHtml 供模块化热替换');
+  assert.ok(spaSrc.includes('swapThemeCss'), 'SPA 路由须支持样式表无闪烁热替换');
+  assert.ok(spaSrc.includes('window.__staleCheck(true)'), 'SPA 秒开切页后须在后台异步比对');
+
+  // 产物校验：Birthright 与首页 machine-hash 必须完全同源，且无占位符残留
+  const birthright = fs.readFileSync(path.join(HERE, '../dist/machine/Birthright.html'), 'utf8');
+  const bMatch = /<meta\s+name="machine-hash"\s+content="([^"]+)"/i.exec(birthright);
+  assert.ok(bMatch, 'Birthright.html 缺少 machine-hash');
+  const indexHtml = fs.readFileSync(path.join(HERE, '../dist/index.html'), 'utf8');
+  assert.ok(!indexHtml.includes('__SITE_MACHINE_HASH__'), 'index.html 残留 machine-hash 占位符');
+  assert.ok(indexHtml.includes(`<meta name="machine-hash" content="${bMatch[1]}">`),
+    'index.html 的 machine-hash 必须与 Birthright.html 完全一致');
+  assert.ok(indexHtml.includes('id="stale-page-indicator"') && indexHtml.includes('id="stale-refresh-btn"'),
+    'index.html 顶栏缺少旧页提示或小漩涡按钮');
+  assert.ok(!indexHtml.includes('stale-page-toast'), 'index.html 不得残留底部悬浮窗');
 });

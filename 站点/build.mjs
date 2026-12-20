@@ -1544,9 +1544,6 @@ for (const relPath of TARGET_FILES) {
     metaChipsHtml,
     pagingHtml,
     JSON.stringify(breadcrumbs),
-    NAV_JSON_ASSET_URL,
-    assetUrl('assets/app.js'),
-    assetUrl('assets/theme/shirone-reader.css'),
   ].join('|')).digest('hex').slice(0, 10);
 
   // Final HTML Document
@@ -1556,6 +1553,7 @@ for (const relPath of TARGET_FILES) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="page-ver" content="${pageVer}">
+  <meta name="machine-hash" content="__SITE_MACHINE_HASH__">
   <title>${pageMeta.title === SITE_NAME ? SITE_NAME : `${pageMeta.title} | ${SITE_NAME}`}</title>
   <script>
   /* 首帧前应用已保存的主题色与明暗，避免先用默认色渲染再变色（闪光弹 + 二次全量重绘） */
@@ -1638,6 +1636,15 @@ for (const relPath of TARGET_FILES) {
         </div>
 
         <div class="top-bar-right">
+          <div class="stale-top-indicator" id="stale-page-indicator" role="status" aria-live="polite" hidden>
+            <span class="stale-top-indicator__text">当前查看的是旧页面，点击右侧按钮刷新</span>
+            <button class="m3-icon-btn stale-top-indicator__btn" id="stale-refresh-btn" type="button" aria-label="更新页面" title="原地更新最新模块">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
+                <path d="M21 3v5h-5"/>
+              </svg>
+            </button>
+          </div>
           <button class="m3-icon-btn" id="palette-toggle" aria-label="调色盘" title="主题与调色盘" aria-expanded="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
@@ -2326,6 +2333,25 @@ a:hover{text-decoration:underline}
   fs.writeFileSync(path.join(DIST_DIR, 'machine', 'Birthright.html'), html, 'utf-8');
   console.log(`[Birthright] ${links.length} 条完整镜像链接 → dist/machine/Birthright.html`
     + `（${Buffer.byteLength(html)} bytes，逐条校验文件存在）`);
+
+  // 回填 Birthright 的 machineHash 到全站 HTML 头部，供前台零额外请求模块化比对
+  let patchedHtml = 0;
+  (function patchMachineHash(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name !== 'machine') patchMachineHash(p);
+      } else if (ent.name.endsWith('.html')) {
+        const raw = fs.readFileSync(p, 'utf-8');
+        if (raw.includes('__SITE_MACHINE_HASH__')) {
+          const next = raw.replaceAll('__SITE_MACHINE_HASH__', machineHash);
+          fs.writeFileSync(p, next, 'utf-8');
+          patchedHtml += 1;
+        }
+      }
+    }
+  })(DIST_DIR);
+  console.log(`[build] Patched machine-hash=${machineHash} into ${patchedHtml} HTML pages`);
 }
 
 // 硬守门：dist/ 内禁止存在任何 .png 文件（serve 阶段禁 PNG；MCP canvas 截图不落盘不受影响）

@@ -78,7 +78,6 @@ function syncOptAssets(doc, baseUrl) {
   }
 }
 
-// 换页：fetch → 解析 → 替换三块 → reset 钩子
 var inflight = null;
 var currentPathKey = location.pathname + location.search;
 
@@ -95,6 +94,106 @@ function restoreScroll(y) {
   requestAnimationFrame(function () { window.scrollTo(0, y); });
 }
 
+function queryVerOf(url) {
+  var s = String(url || "");
+  var i = s.indexOf("?v=");
+  return i < 0 ? "" : s.slice(i + 3).split("&")[0].split("#")[0];
+}
+
+function swapThemeCss(doc, baseUrl) {
+  var nextLink = doc.querySelector('link[href*="shirone-reader.css?v="]');
+  var curLink = document.querySelector('link[href*="shirone-reader.css?v="]');
+  if (!nextLink || !curLink) return;
+  var nextHref = nextLink.getAttribute("href") || "";
+  if (queryVerOf(nextHref) === queryVerOf(curLink.getAttribute("href"))) return;
+  var el = document.createElement("link");
+  el.rel = "stylesheet";
+  el.href = new URL(nextHref, baseUrl).href;
+  el.addEventListener("load", function () { curLink.remove(); }, { once: true });
+  el.addEventListener("error", function () { el.remove(); }, { once: true });
+  curLink.after(el);
+}
+
+function syncMetaTag(doc, name) {
+  var next = doc.querySelector('meta[name="' + name + '"]');
+  var cur = document.querySelector('meta[name="' + name + '"]');
+  if (next && cur) cur.setAttribute("content", next.getAttribute("content") || "");
+  else if (cur && !next) cur.removeAttribute("content");
+}
+
+function syncDocAttrs(doc) {
+  var nr = doc.documentElement && doc.documentElement.getAttribute("data-root");
+  if (nr) document.documentElement.setAttribute("data-root", nr);
+  var np = doc.documentElement && doc.documentElement.getAttribute("data-nav-path");
+  if (np) document.documentElement.setAttribute("data-nav-path", np);
+  var pp = doc.documentElement && doc.documentElement.getAttribute("data-pages-path");
+  if (pp) document.documentElement.setAttribute("data-pages-path", pp);
+  var sp = doc.body && doc.body.getAttribute("data-site-path");
+  if (sp) document.body.setAttribute("data-site-path", sp);
+}
+
+function syncOptionalBlock(doc, sel, placeFn) {
+  var nextEl = doc.querySelector(sel);
+  var curEl = document.querySelector(sel);
+  if (nextEl && curEl) curEl.replaceWith(nextEl);
+  else if (curEl && !nextEl) curEl.remove();
+  else if (nextEl && !curEl) placeFn(nextEl);
+}
+
+function applyDocModules(doc, baseUrl, opts) {
+  var o = opts || {};
+  var modules = Array.isArray(o.modules) ? o.modules : null;
+  var wantContent = !modules || modules.indexOf("content") >= 0;
+  var wantNav = !modules || modules.indexOf("nav") >= 0;
+  var wantCss = !modules || modules.indexOf("css") >= 0;
+  if (wantContent) {
+    var nextMain = doc.querySelector(".article-content");
+    var curMain = document.querySelector(".article-content");
+    if (!nextMain || !curMain) return false;
+    curMain.replaceWith(nextMain);
+    syncOptionalBlock(doc, ".m3-toc", function (el) {
+      var cw = document.querySelector(".layout-container > .content-wrapper");
+      var lb = document.querySelector(".layout-container");
+      if (cw) cw.after(el);
+      else if (lb) lb.appendChild(el);
+    });
+    if (doc.title) document.title = doc.title;
+    syncMetaTag(doc, "page-ver");
+    syncMetaTag(doc, "machine-hash");
+    var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
+    var curCrumb = document.querySelector(".top-bar-breadcrumbs");
+    if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
+    syncOptionalBlock(doc, ".meta-chip-bar", function (el) { nextMain.before(el); });
+    syncOptionalBlock(doc, ".m3-paging-container", function (el) { nextMain.after(el); });
+    var PER_PAGE_JSON_IDS = ["sym-glossary-json", "figure-index-json"];
+    for (var pi = 0; pi < PER_PAGE_JSON_IDS.length; pi += 1) {
+      var pid = PER_PAGE_JSON_IDS[pi];
+      var nextJson = doc.getElementById(pid);
+      var curJson = document.getElementById(pid);
+      if (nextJson && curJson) curJson.replaceWith(nextJson);
+      else if (nextJson && !curJson) document.body.appendChild(nextJson);
+      else if (curJson && !nextJson) curJson.remove();
+    }
+    syncOptAssets(doc, baseUrl);
+  }
+  if (wantNav || wantContent) syncDocAttrs(doc);
+  if (wantCss) swapThemeCss(doc, baseUrl);
+  return true;
+}
+
+window.__spaApplyHtml = function (html, opts) {
+  var savedY = window.scrollY || window.pageYOffset || 0;
+  var doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  if (!applyDocModules(doc, location.href, opts)) return false;
+  try { if (window.__drawerSync) window.__drawerSync.onNavigate(); } catch (e) {}
+  try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
+  try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
+  try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+  if (opts && opts.keepScroll) restoreScroll(savedY);
+  return true;
+};
+
+// 换页：fetch → 解析 → 替换六块 → reset 钩子
 function navigate(rawUrl, hash, push, opts4) {
   // 第 4 参「soft」（2026-10-29）：**不许整页重载**。
   //
@@ -127,112 +226,12 @@ function navigate(rawUrl, hash, push, opts4) {
     if (inflight !== ctl) return; // 已被更新的一次导航取代
     inflight = null;
     var doc = new DOMParser().parseFromString(html, "text/html");
-
-    // ① 正文：article-content（容器 article-container 一并换，保 frontmatter 区域结构）
-    var nextMain = doc.querySelector(".article-content");
-    var curMain = document.querySelector(".article-content");
-    if (!nextMain || !curMain) {
+    var ok = applyDocModules(doc, u.href, { modules: ["content", "nav"] });
+    if (!ok) {
       // 结构不符 → 整页跳转兜底（soft 模式改为上报失败，见函数头）
       if (soft) throw new Error("not_a_site_page");
       location.href = url; return;
     }
-    curMain.replaceWith(nextMain);
-
-    // ② TOC：m3-toc（aside）——支持有→有替换、有→无移除、无→有插回 .layout-container
-    var nextToc = doc.querySelector(".m3-toc");
-    var curToc = document.querySelector(".m3-toc");
-    if (nextToc && curToc) {
-      curToc.replaceWith(nextToc);
-    } else if (curToc && !nextToc) {
-      curToc.remove();
-    } else if (nextToc && !curToc) {
-      var contentWrap = document.querySelector(".layout-container > .content-wrapper");
-      var layoutBox = document.querySelector(".layout-container");
-      if (contentWrap) contentWrap.after(nextToc);
-      else if (layoutBox) layoutBox.appendChild(nextToc);
-    }
-
-    // ③ 标题、page-ver 与壳层资产版本比对
-    if (doc.title) document.title = doc.title;
-    var nextVer = doc.querySelector('meta[name="page-ver"]');
-    var curVer = document.querySelector('meta[name="page-ver"]');
-    var shellStale = (function () {
-      var pickVer = function (root, sel, attr) {
-        var el = root && root.querySelector(sel);
-        var val = (el && el.getAttribute(attr)) || "";
-        var i = val.indexOf("?v=");
-        if (i < 0) return "";
-        return val.slice(i + 3).split("&")[0].split("#")[0];
-      };
-      var curApp = pickVer(document, 'script[src*="assets/app.js?v="]', "src");
-      var nextApp = pickVer(doc, 'script[src*="assets/app.js?v="]', "src");
-      var curCss = pickVer(document, 'link[href*="shirone-reader.css?v="]', "href");
-      var nextCss = pickVer(doc, 'link[href*="shirone-reader.css?v="]', "href");
-      return Boolean((curApp && nextApp && curApp !== nextApp) || (curCss && nextCss && curCss !== nextCss));
-    })();
-    if (shellStale) {
-      if (typeof window.__staleShow === "function") window.__staleShow(nextVer ? nextVer.getAttribute("content") || "shell" : "shell");
-    } else {
-      if (nextVer && curVer) curVer.setAttribute("content", nextVer.getAttribute("content") || "");
-      var staleToast = document.getElementById("stale-page-toast");
-      if (staleToast) staleToast.remove();
-      if (typeof window.__staleCheck === "function") window.__staleCheck(false);
-    }
-
-    // ③b data-root 同步：html[data-root] 是每页的回根前缀，SPA 不换 <html> 就
-    // 要把新页的值搬过来——否则后续侧栏点击用旧页前缀拼 URL（子路径/深层页下错位）。
-    var nr = doc.documentElement && doc.documentElement.getAttribute("data-root");
-    if (nr) document.documentElement.setAttribute("data-root", nr);
-    // ③c data-site-path 同步：body[data-site-path] 是本页的仓库相对路径，
-    // drawer-sync 用它做【纯字符串】 active 判定——零 pathname 解析、部署前缀无关。
-    var sp = doc.body && doc.body.getAttribute("data-site-path");
-    if (sp) document.body.setAttribute("data-site-path", sp);
-
-    // ③d 面包屑 + meta chip 条：这两处烘死在每页 HTML 里、又都在
-    // .article-content 之外，SPA 不换就永远是初页的信息（2026-10-28 修）。
-    // 整块 replaceWith 而不是改文字：面包屑的**层级深度随页面变**
-    // （课程页 2 段、教材解析章节页 5 段），逐段改会留下残段。
-    // 只有顶栏一条（正文那条 2026-10-30 已删，见 build.mjs 模板注释）。
-    var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
-    var curCrumb = document.querySelector(".top-bar-breadcrumbs");
-    if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
-    // meta chip 条做完整三态同步：有→有替换、有→无删除（免得挂上一页标签）、
-    // 无→有插在正文 .article-content 之前（否则从 index/README/符号总览跳进课程页永远不出泡泡）。
-    var nextChips = doc.querySelector(".meta-chip-bar");
-    var curChips = document.querySelector(".meta-chip-bar");
-    if (nextChips && curChips) curChips.replaceWith(nextChips);
-    else if (curChips && !nextChips) curChips.remove();
-    else if (nextChips && !curChips) nextMain.before(nextChips);
-
-    // 分页卡片（上一节/下一节）同样在 .article-content 之外，必须三态同步。
-    var nextPaging = doc.querySelector(".m3-paging-container");
-    var curPaging = document.querySelector(".m3-paging-container");
-    if (nextPaging && curPaging) curPaging.replaceWith(nextPaging);
-    else if (curPaging && !nextPaging) curPaging.remove();
-    else if (nextPaging && !curPaging) nextMain.after(nextPaging);
-
-    // ③e 按页烘焙的 JSON 数据块：它们在 main 之后、article-content 之外，
-    // SPA 不换就永远停留在初页那份。2026-11-06 站长实测的
-    // 「符号冒泡会在 SPA 后失效」正是这里——
-    //   sym-glossary-json：气泡词典。__glossaryReset() 只清缓存，
-    //     清完再读仍是 old DOM 那份，新页符号的 data-term 键
-    //     （如 电路原理:sym-Tperiod）查不到词条，点了弹不出气泡。
-    //   figure-index-json：图元索引（图内符号与交互读它）。
-    // 整块 script 元素替换。必须逐块换——漏一块就是一类功能在新页静默失效。
-    // 排序要求：必须排在 __glossaryReset / __readerRescan 之前，
-    // 那些钩子会立刻重新读这些块。
-    var PER_PAGE_JSON_IDS = ["sym-glossary-json", "figure-index-json"];
-    for (var pi = 0; pi < PER_PAGE_JSON_IDS.length; pi += 1) {
-      var pid = PER_PAGE_JSON_IDS[pi];
-      var nextJson = doc.getElementById(pid);
-      var curJson = document.getElementById(pid);
-      if (nextJson && curJson) curJson.replaceWith(nextJson);
-      else if (nextJson && !curJson) document.body.appendChild(nextJson);
-      else if (curJson && !nextJson) curJson.remove();
-    }
-
-    // ③f 按页按需资产同步（从零公式/零图元首页跳入含公式/图元/符号页时动态补齐样式与脚本）
-    syncOptAssets(doc, u.href);
 
     // ④ 侧栏 active 态（drawer 里当前页高亮由 theme 脚本管；这里触发它的重扫）
     // （shirone-reader 的 active 类基于 URL data 属性——换页后由 __readerRescan 处理）
@@ -255,6 +254,8 @@ function navigate(rawUrl, hash, push, opts4) {
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+    // 前台切页已完成（秒开）；后台异步 reload 比对当前页版本并顺手刷新缓存
+    try { if (window.__staleCheck) window.__staleCheck(true); } catch (e) {}
     if (restoreY === null && hash) {
       if (typeof window.__focusAnchorTarget === "function") {
         if (!document.getElementById(hash)) window.scrollTo(0, 0);

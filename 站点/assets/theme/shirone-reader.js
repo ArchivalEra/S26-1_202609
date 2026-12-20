@@ -1226,63 +1226,165 @@
   }
   initAnchorFocus();
 
-  let dismissedStaleVer = "";
+  const STALE_SCROLL_KEY = "stale-reload-scroll-y";
 
-  function extractPageVer(html) {
-    const m = /<meta\s+name="page-ver"\s+content="([^"]+)"/i.exec(html || "");
+  function extractQueryVer(url) {
+    const s = String(url || "");
+    const i = s.indexOf("?v=");
+    return i < 0 ? "" : s.slice(i + 3).split("&")[0].split("#")[0];
+  }
+
+  function readMetaVal(doc, name) {
+    return doc?.querySelector?.(`meta[name="${name}"]`)?.getAttribute("content") || "";
+  }
+
+  function readAttr(doc, sel, attr) {
+    const el = doc?.querySelector?.(sel);
+    return el ? (el.getAttribute(attr) || "") : "";
+  }
+
+  function readVersionFromDoc(doc) {
+    const root = doc?.documentElement;
+    return {
+      machineHash: readMetaVal(doc, "machine-hash"),
+      pageVer: readMetaVal(doc, "page-ver"),
+      navVer: root ? (root.getAttribute("data-nav-path") || "") : "",
+      pagesVer: root ? (root.getAttribute("data-pages-path") || "") : "",
+      cssVer: extractQueryVer(readAttr(doc, 'link[href*="shirone-reader.css?v="]', "href")),
+      jsVer: extractQueryVer(readAttr(doc, 'script[src*="assets/app.js?v="]', "src")),
+    };
+  }
+
+  function matchAttr(html, re) {
+    const m = re.exec(html || "");
     return m ? m[1] : "";
   }
 
-  function showStaleToast(newVer) {
-    if (newVer && newVer === dismissedStaleVer) return;
-    if (document.getElementById("stale-page-toast")) return;
-    const bar = document.createElement("div");
-    bar.id = "stale-page-toast";
-    bar.className = "stale-page-toast";
-    bar.setAttribute("role", "status");
-    const msg = document.createElement("span");
-    msg.textContent = "当前浏览的是旧网页，请刷新";
-    const reloadBtn = document.createElement("button");
-    reloadBtn.type = "button";
-    reloadBtn.className = "stale-page-toast__btn";
-    reloadBtn.textContent = "刷新";
-    reloadBtn.addEventListener("click", () => location.reload());
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "stale-page-toast__close";
-    closeBtn.setAttribute("aria-label", "关闭提示");
-    closeBtn.textContent = "×";
-    closeBtn.addEventListener("click", () => {
-      if (newVer) dismissedStaleVer = newVer;
-      bar.remove();
-    });
-    bar.append(msg, reloadBtn, closeBtn);
-    document.body.appendChild(bar);
+  function readVersionFromHtml(html) {
+    return {
+      machineHash: matchAttr(html, /<meta\s+name="machine-hash"\s+content="([^"]+)"/i),
+      pageVer: matchAttr(html, /<meta\s+name="page-ver"\s+content="([^"]+)"/i),
+      navVer: matchAttr(html, /data-nav-path="([^"]+)"/i),
+      pagesVer: matchAttr(html, /data-pages-path="([^"]+)"/i),
+      cssVer: extractQueryVer(matchAttr(html, /<link[^>]+href="([^"]*shirone-reader\.css\?v=[^"]+)"/i)),
+      jsVer: extractQueryVer(matchAttr(html, /<script[^>]+src="([^"]*assets\/app\.js\?v=[^"]+)"/i)),
+    };
+  }
+
+  function isContentStale(cached, remote) {
+    if (!cached.machineHash || !remote.machineHash) return true;
+    return cached.machineHash !== remote.machineHash || cached.pageVer !== remote.pageVer;
+  }
+
+  function isAssetStale(a, b) {
+    return Boolean(a && b && a !== b);
+  }
+
+  function diffVersionModules(cached, remote) {
+    const changed = [];
+    if (isContentStale(cached, remote)) changed.push("content");
+    if (cached.navVer !== remote.navVer || cached.pagesVer !== remote.pagesVer) changed.push("nav");
+    if (isAssetStale(cached.cssVer, remote.cssVer)) changed.push("css");
+    if (isAssetStale(cached.jsVer, remote.jsVer)) changed.push("js");
+    return changed;
+  }
+
+  const MODULE_LABELS = { content: "正文", nav: "导航", css: "样式", js: "脚本" };
+
+  function buildStaleLabel(changed) {
+    const parts = changed.map((m) => MODULE_LABELS[m]).filter(Boolean);
+    const detail = parts.length ? `（${parts.join("、")}）` : "";
+    return `当前查看的是旧页面${detail}，点击右侧按钮刷新`;
+  }
+
+  function saveReloadScroll() {
+    try { sessionStorage.setItem(STALE_SCROLL_KEY, String(window.scrollY || 0)); } catch (_e) { return; }
+  }
+
+  function restoreReloadScroll() {
+    try {
+      const saved = sessionStorage.getItem(STALE_SCROLL_KEY);
+      if (saved === null) return;
+      sessionStorage.removeItem(STALE_SCROLL_KEY);
+      const y = Number(saved);
+      if (Number.isFinite(y) && y > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+    } catch (_e) { return; }
+  }
+
+  function applyModularRefresh(state, btn) {
+    const { changed, html, path } = state;
+    const stillSame = (location.pathname + location.search) === path;
+    if (changed.includes("js") || !stillSame || !html || typeof window.__spaApplyHtml !== "function") {
+      saveReloadScroll();
+      location.reload();
+      return;
+    }
+    btn.classList.add("is-spinning");
+    Promise.resolve(window.__spaApplyHtml(html, { keepScroll: true, modules: changed }))
+      .then((ok) => {
+        if (!ok) {
+          saveReloadScroll();
+          location.reload();
+          return;
+        }
+        state.changed = [];
+        state.html = "";
+        updateStaleIndicator(state);
+      })
+      .finally(() => btn.classList.remove("is-spinning"));
+  }
+
+  function updateStaleIndicator(state) {
+    const bar = document.getElementById("stale-page-indicator");
+    if (!bar) return;
+    const textEl = bar.querySelector(".stale-top-indicator__text");
+    const show = state.changed.length > 0;
+    bar.hidden = !show;
+    if (show && textEl) textEl.textContent = buildStaleLabel(state.changed);
   }
 
   function initStaleCheck() {
+    restoreReloadScroll();
+    const state = { changed: [], html: "", path: "" };
+    const btn = document.getElementById("stale-refresh-btn");
+    if (btn) btn.addEventListener("click", () => applyModularRefresh(state, btn));
     if (typeof fetch !== "function") return;
+
     let lastCheckAt = 0;
     let inFlight = false;
+    const checkLocalMissing = () => {
+      const cached = readVersionFromDoc(document);
+      if (!cached.machineHash) {
+        state.changed = ["content"];
+        state.html = "";
+        state.path = location.pathname + location.search;
+        updateStaleIndicator(state);
+      }
+      return cached;
+    };
     const run = (force) => {
-      const curVer = document.querySelector('meta[name="page-ver"]')?.getAttribute("content") || "";
-      if (!curVer || inFlight) return;
       const now = Date.now();
-      if (!force && now - lastCheckAt < 15000) return;
+      if (inFlight || (!force && now - lastCheckAt < 15000)) return;
+      const cached = checkLocalMissing();
+      const checkPath = location.pathname + location.search;
       inFlight = true;
       lastCheckAt = now;
-      const checkPath = location.pathname + location.search;
-      fetch(checkPath, { cache: "no-store", credentials: "same-origin" })
+      fetch(checkPath, { cache: "reload", credentials: "same-origin" })
         .then((r) => (r.ok ? r.text() : ""))
         .then((html) => {
-          const nextVer = extractPageVer(html);
-          const samePage = (location.pathname + location.search) === checkPath;
-          if (nextVer && nextVer !== curVer && samePage) showStaleToast(nextVer);
+          if (!html || (location.pathname + location.search) !== checkPath) return;
+          const remote = readVersionFromHtml(html);
+          const changed = diffVersionModules(cached, remote);
+          state.changed = changed;
+          state.html = changed.length ? html : "";
+          state.path = checkPath;
+          updateStaleIndicator(state);
         })
         .catch(() => {})
         .finally(() => { inFlight = false; });
     };
-    window.__staleShow = showStaleToast;
     window.__staleCheck = (force) => run(Boolean(force));
     const schedule = () => setTimeout(() => run(true), 1500);
     if (document.readyState === "complete") schedule();
