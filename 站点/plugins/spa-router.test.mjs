@@ -260,3 +260,23 @@ test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳�
   env.scrollToY(250);
   assert.equal(env.activeId(), 's1', '向上回滚离开目标后应切回上方节 s1');
 });
+
+test('⑧ 旧网页悬浮窗：pageVer 覆盖壳层与资产哈希，且支持切回标签页/bfcache/SPA 复检', () => {
+  const buildSrc = fs.readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
+  const pvBlock = buildSrc.match(/const pageVer = [\s\S]*?;/);
+  assert.ok(pvBlock, '未找到 pageVer 计算语句');
+  for (const part of ['htmlContent', 'metaChipsHtml', 'pagingHtml', 'breadcrumbs', 'NAV_JSON_ASSET_URL', "assets/app.js", "assets/theme/shirone-reader.css"]) {
+    assert.ok(pvBlock[0].includes(part), `pageVer 漏算 ${part}，改泡泡/样式/脚本后悬浮窗不会触发`);
+  }
+
+  const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  assert.ok(readerJs.includes('cache: "no-store"'), '旧页检查必须用 no-store 绕过本地缓存/304');
+  assert.ok(readerJs.includes('"visibilitychange"'), '切回标签页时必须复检 page-ver');
+  assert.ok(readerJs.includes('e.persisted'), 'bfcache 恢复（pageshow）时必须复检 page-ver');
+  assert.ok(readerJs.includes('window.__staleShow'), '须暴露 __staleShow 供 SPA 壳层版本不一致时直接触发');
+  assert.ok(readerJs.includes('window.__staleCheck'), '须暴露 __staleCheck 供 SPA 换页后复检');
+
+  const spaSrc = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
+  assert.ok(spaSrc.includes('shellStale'), 'SPA 换页前须比对 app.js / shirone-reader.css 版本哈希');
+  assert.ok(spaSrc.includes('window.__staleShow'), 'SPA 检测到壳层资产版本变化时须弹出旧页提示');
+});

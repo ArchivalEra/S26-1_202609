@@ -152,13 +152,32 @@ function navigate(rawUrl, hash, push, opts4) {
       else if (layoutBox) layoutBox.appendChild(nextToc);
     }
 
-    // ③ 标题与 page-ver
+    // ③ 标题、page-ver 与壳层资产版本比对
     if (doc.title) document.title = doc.title;
     var nextVer = doc.querySelector('meta[name="page-ver"]');
     var curVer = document.querySelector('meta[name="page-ver"]');
-    if (nextVer && curVer) curVer.setAttribute("content", nextVer.getAttribute("content") || "");
-    var staleToast = document.getElementById("stale-page-toast");
-    if (staleToast) staleToast.remove();
+    var shellStale = (function () {
+      var pickVer = function (root, sel, attr) {
+        var el = root && root.querySelector(sel);
+        var val = (el && el.getAttribute(attr)) || "";
+        var i = val.indexOf("?v=");
+        if (i < 0) return "";
+        return val.slice(i + 3).split("&")[0].split("#")[0];
+      };
+      var curApp = pickVer(document, 'script[src*="assets/app.js?v="]', "src");
+      var nextApp = pickVer(doc, 'script[src*="assets/app.js?v="]', "src");
+      var curCss = pickVer(document, 'link[href*="shirone-reader.css?v="]', "href");
+      var nextCss = pickVer(doc, 'link[href*="shirone-reader.css?v="]', "href");
+      return Boolean((curApp && nextApp && curApp !== nextApp) || (curCss && nextCss && curCss !== nextCss));
+    })();
+    if (shellStale) {
+      if (typeof window.__staleShow === "function") window.__staleShow(nextVer ? nextVer.getAttribute("content") || "shell" : "shell");
+    } else {
+      if (nextVer && curVer) curVer.setAttribute("content", nextVer.getAttribute("content") || "");
+      var staleToast = document.getElementById("stale-page-toast");
+      if (staleToast) staleToast.remove();
+      if (typeof window.__staleCheck === "function") window.__staleCheck(false);
+    }
 
     // ③b data-root 同步：html[data-root] 是每页的回根前缀，SPA 不换 <html> 就
     // 要把新页的值搬过来——否则后续侧栏点击用旧页前缀拼 URL（子路径/深层页下错位）。

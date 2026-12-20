@@ -1539,7 +1539,15 @@ for (const relPath of TARGET_FILES) {
 
   const hasMath = mathBlocks.length > 0;
   const hasGlossary = Object.keys(glossaryJsonPayload.terms || {}).length > 0 || /data-term=/.test(htmlContent);
-  const pageVer = createHash('sha1').update(`${htmlContent}|${NAV_JSON_ASSET_URL}`).digest('hex').slice(0, 10);
+  const pageVer = createHash('sha1').update([
+    htmlContent,
+    metaChipsHtml,
+    pagingHtml,
+    JSON.stringify(breadcrumbs),
+    NAV_JSON_ASSET_URL,
+    assetUrl('assets/app.js'),
+    assetUrl('assets/theme/shirone-reader.css'),
+  ].join('|')).digest('hex').slice(0, 10);
 
   // Final HTML Document
   const finalHtml = `<!DOCTYPE html>

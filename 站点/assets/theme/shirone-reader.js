@@ -1226,7 +1226,15 @@
   }
   initAnchorFocus();
 
-  function showStaleToast() {
+  let dismissedStaleVer = "";
+
+  function extractPageVer(html) {
+    const m = /<meta\s+name="page-ver"\s+content="([^"]+)"/i.exec(html || "");
+    return m ? m[1] : "";
+  }
+
+  function showStaleToast(newVer) {
+    if (newVer && newVer === dismissedStaleVer) return;
     if (document.getElementById("stale-page-toast")) return;
     const bar = document.createElement("div");
     bar.id = "stale-page-toast";
@@ -1244,30 +1252,47 @@
     closeBtn.className = "stale-page-toast__close";
     closeBtn.setAttribute("aria-label", "关闭提示");
     closeBtn.textContent = "×";
-    closeBtn.addEventListener("click", () => bar.remove());
+    closeBtn.addEventListener("click", () => {
+      if (newVer) dismissedStaleVer = newVer;
+      bar.remove();
+    });
     bar.append(msg, reloadBtn, closeBtn);
     document.body.appendChild(bar);
   }
 
   function initStaleCheck() {
-    const meta = document.querySelector('meta[name="page-ver"]');
-    const curVer = meta?.getAttribute("content");
-    if (!curVer || typeof fetch !== "function") return;
-    const startPath = location.pathname + location.search;
-    const run = () => {
-      fetch(startPath, { cache: "no-cache", credentials: "same-origin" })
+    if (typeof fetch !== "function") return;
+    let lastCheckAt = 0;
+    let inFlight = false;
+    const run = (force) => {
+      const curVer = document.querySelector('meta[name="page-ver"]')?.getAttribute("content") || "";
+      if (!curVer || inFlight) return;
+      const now = Date.now();
+      if (!force && now - lastCheckAt < 15000) return;
+      inFlight = true;
+      lastCheckAt = now;
+      const checkPath = location.pathname + location.search;
+      fetch(checkPath, { cache: "no-store", credentials: "same-origin" })
         .then((r) => (r.ok ? r.text() : ""))
         .then((html) => {
-          const m = html.match(/<meta\s+name="page-ver"\s+content="([^"]+)"/i);
-          if (m && m[1] !== curVer && (location.pathname + location.search) === startPath) {
-            showStaleToast();
-          }
+          const nextVer = extractPageVer(html);
+          const samePage = (location.pathname + location.search) === checkPath;
+          if (nextVer && nextVer !== curVer && samePage) showStaleToast(nextVer);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { inFlight = false; });
     };
-    const schedule = () => setTimeout(run, 1500);
+    window.__staleShow = showStaleToast;
+    window.__staleCheck = (force) => run(Boolean(force));
+    const schedule = () => setTimeout(() => run(true), 1500);
     if (document.readyState === "complete") schedule();
     else window.addEventListener("load", schedule, { once: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") run(false);
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) run(true);
+    });
   }
   initStaleCheck();
 })();
