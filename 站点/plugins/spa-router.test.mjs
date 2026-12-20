@@ -262,39 +262,30 @@ test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳�
   assert.equal(env.activeId(), 's1', '向上回滚离开目标后应切回上方节 s1');
 });
 
-test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底部悬浮窗，原地热替换不整页刷新', () => {
+test('⑧ 已彻底移除旧页悬浮窗与顶栏小漩涡，仅保留静默后台缓存保鲜', () => {
   const buildSrc = fs.readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
-  assert.ok(buildSrc.includes('id="stale-page-indicator"'), '顶栏缺少 #stale-page-indicator');
-  assert.ok(buildSrc.includes('id="stale-refresh-btn"'), '顶栏缺少 #stale-refresh-btn 小漩涡按钮');
-  assert.ok(buildSrc.includes('patchMachineHash'), 'build.mjs 未将 Birthright machineHash 回填全站 HTML');
+  assert.ok(!buildSrc.includes('stale-page-indicator'), '顶栏不应再有旧页提示条');
+  assert.ok(!buildSrc.includes('stale-refresh-btn'), '顶栏不应再有小漩涡按钮');
+  assert.ok(!buildSrc.includes('__SITE_MACHINE_HASH__'), '普通 HTML 不应再回填 machine-hash');
+  assert.ok(!buildSrc.includes('name="page-ver"'), '不应再输出无消费者的 page-ver');
 
   const cssSrc = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
-  assert.ok(!cssSrc.includes('.stale-page-toast'), '底部悬浮窗 CSS 应已彻底移除');
-  assert.ok(cssSrc.includes('.stale-top-indicator'), '缺少顶栏提示条样式');
+  assert.ok(!cssSrc.includes('stale-page-toast') && !cssSrc.includes('stale-top-indicator'),
+    '不应再残留悬浮窗或顶栏小漩涡样式');
 
   const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
-  assert.ok(!readerJs.includes('stale-page-toast'), '底部悬浮窗 JS 应已彻底移除');
-  assert.ok(readerJs.includes('cache: "reload"'), '后台比对必须用 reload 顺手覆盖 HTTP 缓存');
-  assert.ok(readerJs.includes('diffVersionModules'), '缺少模块化版本 diff');
-  assert.ok(readerJs.includes('window.__spaApplyHtml'), '小漩涡点击须优先原地热替换不刷新页面');
-  assert.ok(readerJs.includes('"visibilitychange"'), '切回标签页时必须懒检查');
-  assert.ok(readerJs.includes('e.persisted'), 'bfcache 恢复时必须懒检查');
+  assert.ok(!readerJs.includes('stale-page-toast') && !readerJs.includes('stale-page-indicator'),
+    '不应再残留悬浮窗或顶栏小漩涡 JS');
+  assert.ok(readerJs.includes('initSilentCacheRefresh') && readerJs.includes('cache: "reload"'),
+    '须保留静默后台 cache:reload 保鲜逻辑');
 
   const spaSrc = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
-  assert.ok(!spaSrc.includes('stale-page-toast'), 'SPA 路由不应再残留底部悬浮窗引用');
-  assert.ok(spaSrc.includes('window.__spaApplyHtml'), 'SPA 路由须暴露 __spaApplyHtml 供模块化热替换');
-  assert.ok(spaSrc.includes('swapThemeCss'), 'SPA 路由须支持样式表无闪烁热替换');
-  assert.ok(spaSrc.includes('window.__staleCheck(true)'), 'SPA 秒开切页后须在后台异步比对');
+  assert.ok(!spaSrc.includes('stale-page-toast') && !spaSrc.includes('__spaApplyHtml'),
+    'SPA 路由不应再残留旧页提示或热替换壳层代码');
+  assert.ok(spaSrc.includes('window.__bgRevalidate(true)'), 'SPA 秒开切页后须触发静默后台保鲜');
 
-  // 产物校验：Birthright 与首页 machine-hash 必须完全同源，且无占位符残留
-  const birthright = fs.readFileSync(path.join(HERE, '../dist/machine/Birthright.html'), 'utf8');
-  const bMatch = /<meta\s+name="machine-hash"\s+content="([^"]+)"/i.exec(birthright);
-  assert.ok(bMatch, 'Birthright.html 缺少 machine-hash');
   const indexHtml = fs.readFileSync(path.join(HERE, '../dist/index.html'), 'utf8');
-  assert.ok(!indexHtml.includes('__SITE_MACHINE_HASH__'), 'index.html 残留 machine-hash 占位符');
-  assert.ok(indexHtml.includes(`<meta name="machine-hash" content="${bMatch[1]}">`),
-    'index.html 的 machine-hash 必须与 Birthright.html 完全一致');
-  assert.ok(indexHtml.includes('id="stale-page-indicator"') && indexHtml.includes('id="stale-refresh-btn"'),
-    'index.html 顶栏缺少旧页提示或小漩涡按钮');
-  assert.ok(!indexHtml.includes('stale-page-toast'), 'index.html 不得残留底部悬浮窗');
+  assert.ok(!indexHtml.includes('stale-page-toast') && !indexHtml.includes('stale-page-indicator')
+    && !indexHtml.includes('stale-refresh-btn') && !indexHtml.includes('machine-hash'),
+  'dist/index.html 不得残留旧页提示 UI 或 machine-hash meta');
 });
