@@ -3,12 +3,7 @@ id: "待填写：okf.course.<课程slug>.walkthrough"
 name: "待填写：<课程名> Walkthrough"
 type: Guide
 spec_version: "0.2"
-status: "状态由 README 课程状态表统一给出，资料页不写"
 last_updated: "待填写YYYY-MM-DD"
-stewards:
-  - team: "待填写整理者"
-course: "待填写中文课程名"
-category: Walkthrough
 ---
 
 # 待填写：<课程名> · Walkthrough

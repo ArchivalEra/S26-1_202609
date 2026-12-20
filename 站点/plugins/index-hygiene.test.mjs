@@ -28,7 +28,7 @@ const INDEX_BANNED = new RegExp([
   'SHA-256', '校验和', '踩坑', '回灌', '补跑',
 ].join('|'));
 
-const FM_KEY = /^(?:id|spec_version|stewards):/;
+const FM_KEY = /^(?:id|spec_version):/;
 const TABLE_SEP = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
 
 function walkMd(dir, out = []) {

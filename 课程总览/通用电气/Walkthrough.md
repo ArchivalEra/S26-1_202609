@@ -4,10 +4,6 @@ name: Walkthrough
 type: Guide
 spec_version: "0.2"
 last_updated: "2026-12-07"
-stewards:
-  - team: 通用电气交叉内容整理
-course: 通用电气
-category: Walkthrough
 sources:
   - 工程数学教材解析第 2、4 章
   - 电路原理课堂笔记 10-21 / 10-26

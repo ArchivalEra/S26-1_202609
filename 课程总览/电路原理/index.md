@@ -4,10 +4,6 @@ name: 电路原理
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-19"
-stewards:
-  - team: 电路原理课程学习记录
-course: 电路原理
-category: 课程索引
 sources:
   - 用户告知
   - 课堂转写 09-21

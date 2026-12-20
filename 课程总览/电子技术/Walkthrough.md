@@ -4,10 +4,6 @@ name: Walkthrough
 type: Guide
 spec_version: "0.2"
 last_updated: "2026-12-18"
-stewards:
-  - team: 电子技术课程学习记录
-course: 电子技术
-category: Walkthrough
 ---
 
 # Walkthrough

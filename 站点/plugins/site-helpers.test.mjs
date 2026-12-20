@@ -312,6 +312,17 @@ test('pageInfo：标题/课程/小节清单（课程 chip 取 primary，去掉 e
   assert.equal(info.sections[0].level, 2);
 });
 
+test('pageInfo：无 primary 课程 chip 时从 data-site-path 推导课程，不误吞状态气泡', () => {
+  const doc = fakeDoc();
+  const article = doc.children[0];
+  article.children = article.children.map((c) => (
+    c.className && c.className.includes('meta-chip')
+      ? el('span', '⚡ 状态: 开课', { className: 'meta-chip' })
+      : c
+  ));
+  assert.equal(createPageView(doc).pageInfo().course, '电机学');
+});
+
 test('pageInfo：含当前高亮目录项、面板统计、显示设置、阅读进度', () => {
   const view = createPageView(fakeDoc());
   const info = view.pageInfo();

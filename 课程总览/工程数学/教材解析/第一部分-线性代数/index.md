@@ -4,10 +4,6 @@ name: 第一部分 线性代数
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-07"
-stewards:
-  - team: 工程数学课程学习记录
-course: 工程数学
-category: 教材解析
 sources:
   - 教材目录页照片
 ---

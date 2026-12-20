@@ -4,10 +4,6 @@ name: 形势与政策
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-19"
-stewards:
-  - team: 形势与政策课程学习记录
-course: 形势与政策
-category: 课程索引
 sources:
   - 用户告知
   - 课堂转写 09-21

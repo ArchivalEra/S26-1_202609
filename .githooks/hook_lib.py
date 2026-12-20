@@ -328,7 +328,13 @@ INDEX_BANNED_RE = re.compile(
     r'|两道闸|三道闸|禁止反人类|盲测双签|图元管线已退役'
     r'|check-markdown\.py|solution-discipline|SHA-256|校验和|踩坑|回灌|补跑'
 )
-FM_KEY_RE = re.compile(r'^(?:id|spec_version|stewards):')
+FM_KEY_RE = re.compile(r'^(?:id|spec_version):')
+DEPRECATED_FM_KEYS = ('stewards', 'category', 'course', 'tags', 'status')
+ALLOWED_FM_KEYS = frozenset({
+    'id', 'name', 'type', 'spec_version', 'title',
+    'last_updated', 'date', 'sources',
+    '符号排除', '符号排除公式', '符号强制',
+})
 TABLE_SEP_RE = re.compile(r'^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$')
 MD_LINK_RE = re.compile(r'\[[^\]\n]*\]\(([^\s)#]+\.md)(#[^)\s]*)?\)')
 
@@ -371,12 +377,31 @@ def _check_index_dup_links(path, body):
     return None
 
 
+def _check_fm_banned_keys(path, text):
+    if not text.startswith('---\n'):
+        return []
+    end = text.find('\n---', 4)
+    if end < 0:
+        return []
+    out = []
+    allowed = '、'.join(sorted(ALLOWED_FM_KEYS))
+    for ln in text[4:end].splitlines():
+        m = re.match(r'^([A-Za-z0-9_\u4e00-\u9fff-]+):', ln)
+        if m and m.group(1) not in ALLOWED_FM_KEYS:
+            out.append(
+                f'{path}：frontmatter 禁止使用非白名单字段「{m.group(1)}」'
+                f'（仅允许：{allowed}）。请删除该字段（见 Q21）。'
+            )
+    return out
+
+
 def _check_course_md(path, data):
     problems = []
     text = data.decode('utf-8', errors='replace')
     err = _check_frontmatter_prefix(path, text.splitlines())
     if err:
         problems.append(err)
+    problems.extend(_check_fm_banned_keys(path, text))
     body = re.sub(r'```.*?```', '', text, flags=re.S)
     hit = COURSE_BANNED_RE.search(body)
     if hit:
@@ -387,11 +412,15 @@ def _check_course_md(path, data):
 
 
 def check_content_hygiene(files):
-    """拦截课程页与索引页的施工脏东西、定案套话、游离 frontmatter 与重复索引项。"""
+    """拦截课程页/符号页/模板/站点文档的施工脏东西、非白名单 frontmatter 字段与重复索引项。"""
     problems = []
     for path, data in sorted(files.items()):
-        if path.startswith('课程总览/') and path.endswith('.md'):
+        if not path.endswith('.md'):
+            continue
+        if path.startswith('课程总览/'):
             problems.extend(_check_course_md(path, data))
+        elif path.startswith(('符号总览/', '模板/')) or (path.startswith('站点/') and path.count('/') == 1):
+            problems.extend(_check_fm_banned_keys(path, data.decode('utf-8', errors='replace')))
     if problems:
         raise ValueError('内容卫生检查未过：' + '；'.join(problems))
 
@@ -465,13 +494,41 @@ def _frontmatter_missing_date_slot(path, data, allow_restore=False):
     return (text, pos, 'last_updated: "', '"\n')
 
 
+def _skip_deprecated_fm_block(lines, idx, key):
+    has_inline_val = bool(re.match(r'^[^:]+:\s*[^#\s]', lines[idx]))
+    idx += 1
+    if has_inline_val:
+        return idx
+    while idx < len(lines):
+        nxt = lines[idx]
+        if nxt.startswith((' ', '\t')) or (nxt.startswith('- ') and key in ('stewards', 'tags')):
+            idx += 1
+        else:
+            break
+    return idx
+
+
+def _strip_deprecated_fm_keys(head):
+    lines = head.splitlines(keepends=True)
+    kept, i = [], 0
+    while i < len(lines):
+        m = re.match(r'^([A-Za-z0-9_\u4e00-\u9fff-]+):', lines[i])
+        if m and m.group(1) in DEPRECATED_FM_KEYS:
+            i = _skip_deprecated_fm_block(lines, i, m.group(1))
+        else:
+            kept.append(lines[i])
+            i += 1
+    return ''.join(kept)
+
+
 def normalized_for_compare(path, data):
-    """比较用的规范化内容：md 的 last_updated 整行移除（增删改日期行都不算内容变化）。"""
+    """比较用的规范化内容：md 的 last_updated 与已废弃 frontmatter 键整行移除（清理历史废弃键不刷新更新日）。"""
     bounds = _frontmatter_bounds(path, data)
     if bounds is None:
         return data
     text, end = bounds
     head = LAST_UPDATED_FULL_LINE_RE.sub('', text[:end + 1])
+    head = _strip_deprecated_fm_keys(head)
     return (head + text[end + 1:]).encode('utf-8')
 
 

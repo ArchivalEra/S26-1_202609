@@ -4,10 +4,6 @@ name: 交叉内容
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-09"
-stewards:
-  - team: 通用电气交叉内容整理
-course: 通用电气
-category: 交叉内容
 sources:
   - 各门课的课堂笔记、教材解析与作业（页内逐条链接）
 ---

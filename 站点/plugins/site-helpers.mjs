@@ -345,10 +345,10 @@ export function createPageView(doc, loc, winOverride) {
       .filter((h) => h.title);
   }
 
-  /** 课程 chip：优先带 primary 的那个（首页/无课程页可能没有）。 */
+  /** 课程 chip：仅取带 primary 的那个（无 primary 时不误吞状态/日期等其他气泡）。 */
   function courseChip() {
     const chips = all(S.courseChip);
-    return chips.find((c) => hasClass(c, 'primary')) || chips[0] || null;
+    return chips.find((c) => hasClass(c, 'primary')) || null;
   }
 
   /** 当前 TOC 高亮项（滚动高亮由主题脚本维护 .active）。 */
@@ -414,7 +414,10 @@ export function createPageView(doc, loc, winOverride) {
 
   function readCourseLabel() {
     const chip = courseChip();
-    return chip ? textOf(chip).replace(/^\S+\s*/, '') : '';
+    if (chip) return textOf(chip).replace(/^\S+\s*/, '');
+    const p = doc?.body?.getAttribute('data-site-path') || '';
+    const m = /^课程总览\/([^/]+)\//.exec(p);
+    return m ? m[1] : '';
   }
 
   function readPageHeader() {

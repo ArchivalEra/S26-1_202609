@@ -84,6 +84,12 @@
       "settling": "python3 -c \"import subprocess,sys;sys.exit(subprocess.run(['npm','--prefix','站点','run','lint'],capture_output=True).returncode)\" -- rc=0 => 站点全部 JS/MJS 模块圈复杂度 <= 8；rc=1 => 仍有函数圈复杂度 > 8",
       "sha256": "794dd1cd63ccc41ee9707a170b8684d4978765abf48e58e4eeb00609e7e6d047",
       "status": "resolved"
+    },
+    "questions/21-禁止frontmatter非白名单字段与非四类气泡.md": {
+      "body_sha256": "8059891acbf68172ab5d236998c5a009d782c3ab58a5484142af15d93faf7798",
+      "settling": "python3 -c \"import glob,re,sys;ok={'id','name','type','spec_version','title','last_updated','date','sources','符号排除','符号排除公式','符号强制'};fs=glob.glob('课程总览/**/*.md',recursive=True)+glob.glob('符号总览/**/*.md',recursive=True)+glob.glob('模板/**/*.md',recursive=True)+glob.glob('站点/*.md');bad=[(p,m.group(1)) for p in fs for t in [open(p,encoding='utf-8').read()] if t.startswith('---\\n') and t.find('\\n---',4)>0 for ln in t[4:t.find('\\n---',4)].splitlines() if (m:=re.match(r'^([A-Za-z0-9_\\u4e00-\\u9fff-]+):',ln)) and m.group(1) not in ok];sys.stdout.write('bad='+str(bad[:10])+'\\n');sys.exit(1 if bad else 0)\" -- rc=0 => 全部受管 Markdown 的 frontmatter 仅含白名单字段且无其他 tag；rc=1 => 仍有文件携带非白名单 frontmatter 字段",
+      "sha256": "54e009d7f50b91ae6dbf975d83b29a747e11bef4a3bf536c0b37c37aee577824",
+      "status": "resolved"
     }
   },
   "questions_dir": "questions",

@@ -4,9 +4,6 @@ name: 课程总览
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-19"
-stewards:
-  - team: 学期课程学习记录
-category: 课程索引
 sources:
 ---
 

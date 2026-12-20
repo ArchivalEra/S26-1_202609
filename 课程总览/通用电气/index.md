@@ -4,10 +4,6 @@ name: 通用电气
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-09"
-stewards:
-  - team: 通用电气交叉内容整理
-course: 通用电气
-category: 课程索引
 sources:
   - 工程数学与电路原理等课程资料
 ---

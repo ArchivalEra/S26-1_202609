@@ -4,10 +4,6 @@ name: 原始资料
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-18"
-stewards:
-  - team: 电机学课程学习记录
-course: 电机学
-category: 原始资料
   # 符号排除：本页两处「A–S 各符号」「T–ω 各符号」是在**谈论符号表覆盖的字母区间**，
   # 字母本身不是物理量（页内真正的符号量已写在 $…$ 里，照常出泡）。
 符号排除: [sym-A, sym-T]

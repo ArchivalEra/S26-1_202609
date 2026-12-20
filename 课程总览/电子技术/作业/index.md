@@ -4,10 +4,6 @@ name: 作业
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-16"
-stewards:
-  - team: 电子技术课程学习记录
-course: 电子技术
-category: 作业
 sources:
 ---
 

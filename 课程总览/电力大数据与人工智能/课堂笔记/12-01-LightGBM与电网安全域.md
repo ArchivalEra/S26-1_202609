@@ -5,20 +5,8 @@ type: Concept
 spec_version: "0.2"
 last_updated: "2026-12-05"
 date: "2026-12-01"
-stewards:
-  - team: 电力大数据与人工智能课程学习记录
-course: 电力大数据与人工智能
-category: 课堂笔记
 sources:
   - "课堂转写 12-01"
-tags:
-  - power-system
-  - embedded-methods
-  - lightgbm
-  - security-region
-  - dynamic-security-region
-  - support-vector-machine
-  - notes
 ---
 
 # 12-01-LightGBM与电网安全域

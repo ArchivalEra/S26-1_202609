@@ -151,8 +151,9 @@ def is_separator_row(line: str) -> bool:
 
 
 class Checker:
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, rel_path: str = '') -> None:
         self.lines = text.splitlines()
+        self.rel_path = rel_path
         self.issues: list[tuple[int, str, str]] = []
         self.headings: dict[tuple[int, str], int] = {}
         self.next_h2_num = 1
@@ -391,10 +392,35 @@ class Checker:
 
     def _check_frontmatter_start(self) -> None:
         if not self.lines or self.lines[0] == '---':
+            self._check_banned_frontmatter_keys()
             return
-        has_key = any(re.match(r'^(?:id|spec_version|stewards):', ln) for ln in self.lines[:15])
+        has_key = any(re.match(r'^(?:id|spec_version):', ln) for ln in self.lines[:15])
         if self.lines[0].rstrip().endswith('---') or has_key:
             self.error(1, 'YAML frontmatter 之前存在游离文本（第 1 行必须为 `---`），请删去第 1 行多余前缀')
+
+    def _is_fm_allowlist_target(self) -> bool:
+        p = self.rel_path
+        if p.startswith(('课程总览/', '符号总览/', '模板/')):
+            return True
+        return p.startswith('站点/') and p.count('/') == 1 and p.endswith('.md')
+
+    def _check_banned_frontmatter_keys(self) -> None:
+        if not self._is_fm_allowlist_target():
+            return
+        allowed = {
+            'id', 'name', 'type', 'spec_version', 'title',
+            'last_updated', 'date', 'sources',
+            '符号排除', '符号排除公式', '符号强制',
+        }
+        for idx, ln in enumerate(self.lines[1:], 2):
+            if ln.strip() == '---':
+                break
+            m = re.match(r'^([A-Za-z0-9_\u4e00-\u9fff-]+):', ln)
+            if m and m.group(1) not in allowed:
+                self.error(
+                    idx,
+                    f'frontmatter 禁止使用非白名单字段「{m.group(1)}」（仅允许身份/日期/更新/来源/符号策略字段，状态由 README 继承），请删除该字段（见 Q21）',
+                )
 
     def run(self) -> list[tuple[int, str, str]]:
         self._check_frontmatter_start()
@@ -478,12 +504,12 @@ def main() -> int:
     bad_files = 0
     for path in files:
         text = read_file(path, args.staged)
-        issues = Checker(text).run()
+        rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
+        issues = Checker(text, rel).run()
         if text and not text.endswith('\n'):
             issues.append((len(text.splitlines()), '错误', '文件末尾缺少换行'))
         if issues:
             bad_files += 1
-            rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
             print(rel)
             for line_no, severity, message in sorted(issues):
                 print(f'  {line_no}: [{severity}] {message}')

@@ -4,10 +4,6 @@ name: 劳动教育原始资料索引
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-11-26"
-stewards:
-  - team: 劳动教育课程学习记录
-course: 劳动教育
-category: 原始资料
 sources:
   - 课堂转写 10-26
   - 课堂转写 11-23

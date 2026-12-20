@@ -404,8 +404,6 @@ for (const relPath of TARGET_FILES) {
     relPath,
     title,
     frontmatter,
-    category: frontmatter.category || '',
-    course: frontmatter.course || '',
     // 物理产物路径（翻页卡等页面间跳转用它 → 但见下方 url 字段：2026-10-29 起
     // 跳转一律用**网址**形态，htmlRelPath 保留给需要真实文件名的场合）
     htmlRelPath: filePathOf(relPath),
@@ -1462,28 +1460,20 @@ for (const relPath of TARGET_FILES) {
 
   const drawerHtml = renderNav(navModel.nodes);
 
-  // Render Frontmatter Meta Chips
+  // Render Frontmatter Meta Chips（白名单仅四项：状态 / 日期 / 更新 / 来源；禁止其他气泡）
   // 状态**不读 frontmatter**（2026-10-11 定案）：从 README 的课程状态表继承。
-  // 资料页没有 course 字段时（如 README 自身）就不出状态 chip。
-  const courseName = frontmatter.course || (relPath.startsWith('课程总览/') ? relPath.split('/')[1] : '');
+  // 课程名由路径（课程总览/<课名>/...）或符号包页 name 推导，不读已废弃的 frontmatter.course。
+  const courseName = relPath.startsWith('课程总览/')
+    ? relPath.split('/')[1]
+    : (relPath.startsWith('符号总览/') && frontmatter.name ? String(frontmatter.name) : '');
   const inheritedStatus = courseName ? COURSE_STATUS.get(courseName) : undefined;
   let metaChipsHtml = '';
-  if (frontmatter.course) metaChipsHtml += `<span class="meta-chip primary">📚 ${attrEsc(frontmatter.course)}</span>`;
-  if (frontmatter.category) metaChipsHtml += `<span class="meta-chip">🏷️ ${attrEsc(frontmatter.category)}</span>`;
   if (inheritedStatus) metaChipsHtml += `<span class="meta-chip">⚡ 状态: ${attrEsc(inheritedStatus)}</span>`;
   if (frontmatter.date) metaChipsHtml += `<span class="meta-chip">🗓️ 日期: ${attrEsc(frontmatter.date)}</span>`;
   if (frontmatter.last_updated) metaChipsHtml += `<span class="meta-chip">📅 更新: ${attrEsc(frontmatter.last_updated)}</span>`;
   if (frontmatter.sources) {
     const srcText = Array.isArray(frontmatter.sources) ? frontmatter.sources.join(', ') : frontmatter.sources;
     if (String(srcText).trim()) metaChipsHtml += `<span class="meta-chip">📖 来源: ${attrEsc(srcText)}</span>`;
-  }
-  if (Array.isArray(frontmatter.stewards)) {
-    const teams = frontmatter.stewards.map((s) => (s && typeof s === 'object' ? s.team : s)).filter(Boolean);
-    if (teams.length) metaChipsHtml += `<span class="meta-chip">👥 维护: ${attrEsc(teams.join(', '))}</span>`;
-  }
-  if (Array.isArray(frontmatter.tags)) {
-    const tags = frontmatter.tags.map((t) => String(t).trim()).filter(Boolean);
-    if (tags.length) metaChipsHtml += `<span class="meta-chip">🔖 标签: ${attrEsc(tags.join(', '))}</span>`;
   }
 
   // Helper to format paging cards cleanly and prevent orphan single character on line break

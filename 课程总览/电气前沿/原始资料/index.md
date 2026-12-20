@@ -4,10 +4,6 @@ name: 原始资料
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-14"
-stewards:
-  - team: 电气前沿课程学习记录
-course: 电气前沿
-category: 原始资料
 sources:
   - 课堂转写 11-09
 ---

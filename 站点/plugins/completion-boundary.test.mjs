@@ -17,6 +17,17 @@ const ROOT = path.join(HERE, '..', '..');
 const COURSES = path.join(ROOT, '课程总览');
 
 const SRC_LIMIT = 30;
+const DIST = path.join(HERE, '..', 'dist');
+const ALLOWED_META_CHIP_RE = /^(?:⚡ 状态:|🗓️ 日期:|📅 更新:|📖 来源:)\s*\S/;
+
+function walkHtml(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = path.join(dir, name);
+    if (statSync(p).isDirectory()) walkHtml(p, out);
+    else if (name.endsWith('.html')) out.push(p);
+  }
+  return out;
+}
 
 function walkMd(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -128,4 +139,69 @@ test('作业页：正文不许再有「## 1. 来源与边界」这种首节（�
   }
   assert.deepEqual(bad, [],
     '来源与边界一节已废（2026-10-30）：依赖应是第一节，出处归 sources 气泡：\n' + bad.join('\n'));
+});
+
+function checkMetaChipsInHtml(rel, html, bad) {
+  for (const m of html.matchAll(/<span\s+class="([^"]*\bmeta-chip\b[^"]*)"[^>]*>([\s\S]*?)<\/span>/g)) {
+    const cls = m[1].trim();
+    const text = m[2].replace(/<[^>]+>/g, '').trim();
+    if (cls !== 'meta-chip' || !ALLOWED_META_CHIP_RE.test(text)) {
+      bad.push(`${rel}: class="${cls}" text="${text}"`);
+    }
+  }
+}
+
+test('meta 气泡白名单：全站产物只允许状态、日期、更新、来源四类，禁止其他气泡', () => {
+  assert.ok(existsSync(DIST), '站点/dist 不存在——先跑 npm run build');
+  const bad = [];
+  const pages = walkHtml(DIST);
+  assert.ok(pages.length > 0, '站点/dist 下未找到任何 HTML 页面');
+  for (const f of pages) {
+    checkMetaChipsInHtml(path.relative(DIST, f), readFileSync(f, 'utf8'), bad);
+  }
+  assert.deepEqual(bad, [],
+    '检测到白名单之外的 meta 气泡（仅允许「⚡ 状态:」「🗓️ 日期:」「📅 更新:」「📖 来源:」）：\n'
+    + bad.slice(0, 30).join('\n'));
+});
+
+test('meta 气泡源码守卫：build.mjs 只允许拼装四类白名单气泡', () => {
+  const buildSrc = readFileSync(path.join(HERE, '..', 'build.mjs'), 'utf8');
+  const chips = [...buildSrc.matchAll(/metaChipsHtml\s*\+=\s*`([^`]*)`/g)].map((m) => m[1]);
+  assert.equal(chips.length, 4, `build.mjs 的 metaChipsHtml 只允许 4 个气泡分支，实际 ${chips.length}`);
+  const bad = chips.filter((c) => !/^<span class="meta-chip">(?:⚡ 状态:|🗓️ 日期:|📅 更新:|📖 来源:) /.test(c));
+  assert.deepEqual(bad, [], `build.mjs 出现白名单外的 meta 气泡模板：\n${bad.join('\n')}`);
+});
+
+const ALLOWED_FM_KEYS = new Set([
+  'id', 'name', 'type', 'spec_version', 'title',
+  'last_updated', 'date', 'sources',
+  '符号排除', '符号排除公式', '符号强制',
+]);
+
+function checkBannedFmKeys(rel, text, bad) {
+  if (!text.startsWith('---\n')) return;
+  const end = text.indexOf('\n---', 4);
+  if (end < 0) return;
+  const head = text.slice(4, end);
+  for (const ln of head.split('\n')) {
+    const m = /^([A-Za-z0-9_\u4e00-\u9fff-]+):/.exec(ln);
+    if (m && !ALLOWED_FM_KEYS.has(m[1])) bad.push(`${rel}: ${m[1]}`);
+  }
+}
+
+test('frontmatter 白名单：课程/符号/模板/站点文档严禁任何非白名单字段（Q21）', () => {
+  const bad = [];
+  const targets = [
+    ...walkMd(COURSES),
+    ...walkMd(path.join(ROOT, '符号总览')),
+    ...walkMd(path.join(ROOT, '模板')),
+    ...readdirSync(path.join(ROOT, '站点'))
+      .filter((n) => n.endsWith('.md'))
+      .map((n) => path.join(ROOT, '站点', n)),
+  ];
+  for (const f of targets) {
+    checkBannedFmKeys(path.relative(ROOT, f), readFileSync(f, 'utf8'), bad);
+  }
+  assert.deepEqual(bad, [],
+    'frontmatter 检测到非白名单字段（见 Q21，仅允许身份/日期/更新/来源/符号策略字段）：\n' + bad.slice(0, 30).join('\n'));
 });

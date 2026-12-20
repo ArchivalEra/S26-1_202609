@@ -790,3 +790,4 @@
 !/课程总览/电子技术/作业/figures/y-bc.svg
 !/站点/plugins/figures.test.mjs
 !/questions/20-全站JS模块圈复杂度降到8以下.md
+!/questions/21-禁止frontmatter非白名单字段与非四类气泡.md

@@ -4,10 +4,6 @@ name: 劳动教育课程索引
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-07"
-stewards:
-  - team: 劳动教育课程学习记录
-course: 劳动教育
-category: 课程索引
 sources:
   - 用户告知
 ---

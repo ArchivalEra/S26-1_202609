@@ -4,10 +4,6 @@ name: 原始资料
 type: CatalogIndex
 spec_version: "0.2"
 last_updated: "2026-12-18"
-stewards:
-  - team: 电力大数据与人工智能课程学习记录
-course: 电力大数据与人工智能
-category: 原始资料
 sources:
   - 课堂转写 09-20
   - 课堂转写 09-22
