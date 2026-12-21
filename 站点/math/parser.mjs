@@ -272,7 +272,7 @@ export function parse(src, opts = {}) {
 
   const TEXT_CMDS = new Set(['text', 'mbox', 'hbox', 'textnormal', 'textrm', 'textsf', 'texttt']);
   const ELLIPSIS_CMDS = new Set(['cdots', 'ldots', 'dots', 'vdots', 'ddots']);
-  const BIGOP_CMDS = new Set(['int', 'oint', 'sum', 'prod', 'coprod']);
+  const BIGOP_CMDS = new Set(['int', 'iint', 'oint', 'sum', 'prod', 'coprod']);
 
   const symbolRole = (glyph) => {
     if (REL_OPS.has(glyph)) return 'relation';

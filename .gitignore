@@ -726,6 +726,7 @@
 !/reflect-local/check_exam_prep.py
 !/reflect-local/check_license.py
 !/reflect-local/check_markdown.py
+!/reflect-local/check_math_commands.py
 !/reflect-local/check_repo_rules.py
 !/reflect-local/check_study.py
 !/reflect-local/check_tools_untracked.py

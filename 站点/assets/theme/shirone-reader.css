@@ -2166,3 +2166,62 @@ body.search-open {
 /* 作业配图（习题册原图）：限宽随版心缩放；与背景对比度过低时自动反色 */
 .article-content img { max-width: 100%; height: auto; }
 .article-content img.img-auto-invert { filter: invert(1) hue-rotate(180deg); }
+
+/* 顶栏旧页面模块化更新提示（平时 hidden；仅在后台比对出版本差异时显现） */
+.stale-top-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.7rem;
+  margin-right: 0.25rem;
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.stale-top-indicator[hidden] {
+  display: none;
+}
+
+.stale-top-indicator__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stale-top-indicator__btn {
+  width: 30px;
+  height: 30px;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.stale-top-indicator__btn:hover svg {
+  transform: rotate(90deg);
+}
+
+.stale-top-indicator__btn svg {
+  transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes stale-swirl-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.stale-top-indicator__btn.is-spinning svg {
+  animation: stale-swirl-spin 0.7s linear infinite;
+}
+
+@media (max-width: 768px) {
+  .stale-top-indicator {
+    padding-left: 0.5rem;
+    max-width: 56vw;
+  }
+  .stale-top-indicator__text {
+    max-width: 38vw;
+  }
+}

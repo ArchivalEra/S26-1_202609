@@ -95,6 +95,33 @@ function restoreScroll(y) {
   requestAnimationFrame(function () { window.scrollTo(0, y); });
 }
 
+function queryVerOf(url) {
+  var s = String(url || "");
+  var i = s.indexOf("?v=");
+  return i < 0 ? "" : s.slice(i + 3).split("&")[0].split("#")[0];
+}
+
+function swapThemeCss(doc, baseUrl) {
+  var nextLink = doc.querySelector('link[href*="shirone-reader.css?v="]');
+  var curLink = document.querySelector('link[href*="shirone-reader.css?v="]');
+  if (!nextLink || !curLink) return;
+  var nextHref = nextLink.getAttribute("href") || "";
+  if (queryVerOf(nextHref) === queryVerOf(curLink.getAttribute("href"))) return;
+  var el = document.createElement("link");
+  el.rel = "stylesheet";
+  el.href = new URL(nextHref, baseUrl).href;
+  el.addEventListener("load", function () { curLink.remove(); }, { once: true });
+  el.addEventListener("error", function () { el.remove(); }, { once: true });
+  curLink.after(el);
+}
+
+function syncMetaTag(doc, name) {
+  var next = doc.querySelector('meta[name="' + name + '"]');
+  var cur = document.querySelector('meta[name="' + name + '"]');
+  if (next && cur) cur.setAttribute("content", next.getAttribute("content") || "");
+  else if (cur && !next) cur.removeAttribute("content");
+}
+
 function syncDocAttrs(doc) {
   var nr = doc.documentElement && doc.documentElement.getAttribute("data-root");
   if (nr) document.documentElement.setAttribute("data-root", nr);
@@ -114,36 +141,58 @@ function syncOptionalBlock(doc, sel, placeFn) {
   else if (nextEl && !curEl) placeFn(nextEl);
 }
 
-function applyDoc(doc, baseUrl) {
-  var nextMain = doc.querySelector(".article-content");
-  var curMain = document.querySelector(".article-content");
-  if (!nextMain || !curMain) return false;
-  curMain.replaceWith(nextMain);
-  syncOptionalBlock(doc, ".m3-toc", function (el) {
-    var cw = document.querySelector(".layout-container > .content-wrapper");
-    var lb = document.querySelector(".layout-container");
-    if (cw) cw.after(el);
-    else if (lb) lb.appendChild(el);
-  });
-  if (doc.title) document.title = doc.title;
-  var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
-  var curCrumb = document.querySelector(".top-bar-breadcrumbs");
-  if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
-  syncOptionalBlock(doc, ".meta-chip-bar", function (el) { nextMain.before(el); });
-  syncOptionalBlock(doc, ".m3-paging-container", function (el) { nextMain.after(el); });
-  var PER_PAGE_JSON_IDS = ["sym-glossary-json", "figure-index-json"];
-  for (var pi = 0; pi < PER_PAGE_JSON_IDS.length; pi += 1) {
-    var pid = PER_PAGE_JSON_IDS[pi];
-    var nextJson = doc.getElementById(pid);
-    var curJson = document.getElementById(pid);
-    if (nextJson && curJson) curJson.replaceWith(nextJson);
-    else if (nextJson && !curJson) document.body.appendChild(nextJson);
-    else if (curJson && !nextJson) curJson.remove();
+function applyDocModules(doc, baseUrl, opts) {
+  var o = opts || {};
+  var modules = Array.isArray(o.modules) ? o.modules : null;
+  var wantContent = !modules || modules.indexOf("content") >= 0;
+  var wantNav = !modules || modules.indexOf("nav") >= 0;
+  var wantCss = !modules || modules.indexOf("css") >= 0;
+  if (wantContent) {
+    var nextMain = doc.querySelector(".article-content");
+    var curMain = document.querySelector(".article-content");
+    if (!nextMain || !curMain) return false;
+    curMain.replaceWith(nextMain);
+    syncOptionalBlock(doc, ".m3-toc", function (el) {
+      var cw = document.querySelector(".layout-container > .content-wrapper");
+      var lb = document.querySelector(".layout-container");
+      if (cw) cw.after(el);
+      else if (lb) lb.appendChild(el);
+    });
+    if (doc.title) document.title = doc.title;
+    syncMetaTag(doc, "page-ver");
+    syncMetaTag(doc, "machine-hash");
+    var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
+    var curCrumb = document.querySelector(".top-bar-breadcrumbs");
+    if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
+    syncOptionalBlock(doc, ".meta-chip-bar", function (el) { nextMain.before(el); });
+    syncOptionalBlock(doc, ".m3-paging-container", function (el) { nextMain.after(el); });
+    var PER_PAGE_JSON_IDS = ["sym-glossary-json", "figure-index-json"];
+    for (var pi = 0; pi < PER_PAGE_JSON_IDS.length; pi += 1) {
+      var pid = PER_PAGE_JSON_IDS[pi];
+      var nextJson = doc.getElementById(pid);
+      var curJson = document.getElementById(pid);
+      if (nextJson && curJson) curJson.replaceWith(nextJson);
+      else if (nextJson && !curJson) document.body.appendChild(nextJson);
+      else if (curJson && !nextJson) curJson.remove();
+    }
+    syncOptAssets(doc, baseUrl);
   }
-  syncOptAssets(doc, baseUrl);
-  syncDocAttrs(doc);
+  if (wantNav || wantContent) syncDocAttrs(doc);
+  if (wantCss) swapThemeCss(doc, baseUrl);
   return true;
 }
+
+window.__spaApplyHtml = function (html, opts) {
+  var savedY = window.scrollY || window.pageYOffset || 0;
+  var doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  if (!applyDocModules(doc, location.href, opts)) return false;
+  try { if (window.__drawerSync) window.__drawerSync.onNavigate(); } catch (e) {}
+  try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
+  try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
+  try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+  if (opts && opts.keepScroll) restoreScroll(savedY);
+  return true;
+};
 
 // 换页：fetch → 解析 → 替换六块 → reset 钩子
 function navigate(rawUrl, hash, push, opts4) {
@@ -178,7 +227,7 @@ function navigate(rawUrl, hash, push, opts4) {
     if (inflight !== ctl) return; // 已被更新的一次导航取代
     inflight = null;
     var doc = new DOMParser().parseFromString(html, "text/html");
-    var ok = applyDoc(doc, u.href);
+    var ok = applyDocModules(doc, u.href, { modules: ["content", "nav"] });
     if (!ok) {
       // 结构不符 → 整页跳转兜底（soft 模式改为上报失败，见函数头）
       if (soft) throw new Error("not_a_site_page");
@@ -206,8 +255,8 @@ function navigate(rawUrl, hash, push, opts4) {
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
-    // 前台切页已完成（秒开）；后台静默 reload 刷新当前页本地 HTTP 缓存（零 UI）
-    try { if (window.__bgRevalidate) window.__bgRevalidate(true); } catch (e) {}
+    // 前台切页已完成（秒开）；后台异步 reload 比对当前页版本并顺手刷新缓存
+    try { if (window.__staleCheck) window.__staleCheck(true); } catch (e) {}
     if (restoreY === null && hash) {
       if (typeof window.__focusAnchorTarget === "function") {
         if (!document.getElementById(hash)) window.scrollTo(0, 0);

@@ -7,6 +7,7 @@
     "reflect-local/check_headings.py": "d710cbe651c4fd2673b624e6251fe505454ed0525684c38232d6301e14b313f8",
     "reflect-local/check_license.py": "7a3ef6cfaa1a6ae49a520f2b8cdf7f1a72be6e38216324f52c1cc7521b45a7cb",
     "reflect-local/check_markdown.py": "3f6ca729aab2959518f9ca627ef15fe32a3551d1edde5106393598ba79ee059b",
+    "reflect-local/check_math_commands.py": "bcb862ae348d5d69a836dd434a5c4a6c59e56c6ccf58dabe4f7dd7b4ffcaec73",
     "reflect-local/check_repo_rules.py": "a8f31bd9893c2b35d7137658f6c52df8cd44e883f3f2352223676a3c687fa8ad",
     "reflect-local/check_study.py": "768437bc5cb812ac1f4a72decd7905b26cb064db505fab95f71babfb32b94628",
     "reflect-local/check_tools_untracked.py": "ab90f159080139c215e3d56cb489993fc06d0c428f06bc2a67245e7d8266bb4e",
