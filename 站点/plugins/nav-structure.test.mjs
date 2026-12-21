@@ -358,3 +358,86 @@ test('产物里零 index.html 链接（索引页一律目录形式）', () => {
   walk(DIST);
   assert.deepEqual(bad, [], `这些链接仍指向 index.html（应改成目录形式）：\n${bad.slice(0, 20).join('\n')}`);
 });
+
+test('页面五合一：<title>、面包屑、侧栏、H1 与网址末段必须同步（禁止 index | 标题）', () => {
+  const SITE_NAME = 'S26-1 课程知识库';
+  const navDoc = JSON.parse(readFileSync(path.join(DIST, 'assets/nav-structure.json'), 'utf8'));
+  const labelByHref = new Map();
+  const walkNav = (nodes) => {
+    for (const n of nodes || []) {
+      if (n.href != null) labelByHref.set(n.href, n.label);
+      walkNav(n.children);
+    }
+  };
+  walkNav(navDoc.nodes);
+
+  const stripTags = (s) => s
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const lastCrumbOf = (html) => {
+    const cbm = /class="top-bar-breadcrumbs"[^>]*>([\s\S]*?)<\/(?:nav|div)>/i.exec(html);
+    if (!cbm) return '';
+    return [...cbm[1].matchAll(/<(?:span|a)[^>]*>([\s\S]*?)<\/(?:span|a)>/gi)]
+      .map((m) => stripTags(m[1]))
+      .filter((x) => x && x !== '/' && x !== '>' && x !== '›')
+      .at(-1) || '';
+  };
+
+  const pageTitleOf = (html) => {
+    const titleFull = stripTags((/<title>([\s\S]*?)<\/title>/i.exec(html) || ['', ''])[1]);
+    const suffix = ` | ${SITE_NAME}`;
+    return {
+      titleFull,
+      pageTitle: titleFull.endsWith(suffix) ? titleFull.slice(0, -suffix.length) : titleFull,
+    };
+  };
+
+  const checkNavParity = (rel, href, h1, html, errs) => {
+    const navLabel = labelByHref.get(href);
+    if (navLabel === undefined) return;
+    if (navLabel !== h1) errs.push(`${rel}：侧栏「${navLabel}」≠ H1「${h1}」`);
+    const lastCrumb = lastCrumbOf(html);
+    if (lastCrumb !== h1) errs.push(`${rel}：面包屑末项「${lastCrumb}」≠ H1「${h1}」`);
+  };
+
+  const checkNonHome = (rel, pageTitle, h1, html, errs) => {
+    const href = rel.replace(/\/index\.html$/, '/');
+    const seg = href.replace(/\/+$/, '').split('/').pop().replace(/\.html$/, '');
+    if (pageTitle === 'index' || pageTitle !== h1) errs.push(`${rel}：<title>「${pageTitle}」≠ H1「${h1}」`);
+    if (seg !== h1) errs.push(`${rel}：网址末段「${seg}」≠ H1「${h1}」`);
+    checkNavParity(rel, href, h1, html, errs);
+  };
+
+  const checkOnePage = (rel, html, errs) => {
+    if (rel === 'README.html') return;
+    const { titleFull, pageTitle } = pageTitleOf(html);
+    const h1 = stripTags((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || ['', ''])[1]);
+    if (!h1) { errs.push(`${rel}：缺少 H1`); return; }
+    if (rel !== 'index.html') { checkNonHome(rel, pageTitle, h1, html, errs); return; }
+    if (titleFull !== SITE_NAME || h1 !== SITE_NAME) errs.push(`index.html：<title>=${titleFull} H1=${h1}`);
+  };
+
+  const collectHtml = (dir, out = []) => {
+    for (const name of readdirSync(dir)) {
+      const p = path.join(dir, name);
+      if (statSync(p).isDirectory()) {
+        const relDir = path.relative(DIST, p).replace(/\\/g, '/');
+        if (relDir !== 'machine' && relDir !== 'tool') collectHtml(p, out);
+      } else if (name.endsWith('.html')) out.push(p);
+    }
+    return out;
+  };
+
+  const errs = [];
+  for (const p of collectHtml(DIST)) {
+    checkOnePage(path.relative(DIST, p).replace(/\\/g, '/'), readFileSync(p, 'utf8'), errs);
+  }
+  assert.deepEqual(errs, [], `页面五合一不一致：\n${errs.slice(0, 20).join('\n')}`);
+});

@@ -396,16 +396,17 @@ for (const relPath of TARGET_FILES) {
   const content = fs.readFileSync(fullPath, 'utf-8');
   let title = path.basename(relPath, '.md');
 
-  const { meta: frontmatter, hasFrontmatter } = parseFrontmatter(content, {
+  const { meta: frontmatter, body: fmBody, hasFrontmatter } = parseFrontmatter(content, {
     strict: true,
     filePath: `${relPath}（元数据遍）`,
   });
-  if (hasFrontmatter && frontmatter.name) {
-    title = frontmatter.name;
-  } else if (!hasFrontmatter) {
-    // Check first H1
-    const h1Match = /^#\s+(.+)$/m.exec(content);
-    if (h1Match) title = h1Match[1];
+  // 页面唯一正式名字优先取正文首个 H1（与面包屑、侧栏、网址末段保持同源），
+  // 防止 frontmatter 写 title/缺失 name 时退回 basename `index`。
+  const h1Match = /^#\s+(.+)$/m.exec(fmBody);
+  if (h1Match) {
+    title = h1Match[1].trim();
+  } else if (hasFrontmatter && (frontmatter.name || frontmatter.title)) {
+    title = String(frontmatter.name || frontmatter.title).trim();
   }
 
   pageMetaMap.set(relPath, {
