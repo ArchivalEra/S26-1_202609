@@ -45,4 +45,4 @@ description: >-
 
 ## 4. 学习工作区收尾
 
-每次整理 `/mnt/hdd/study/` 后，必须确认根层无散落文件，同步更新 `/mnt/hdd/study/README.md`，并执行 `python3 reflect-local/check_study.py` 通过工作区闸门。
+每次整理 `/mnt/hdd/study/` 后，必须确认根层无散落文件，并执行 `python3 reflect-local/check_study.py` 通过工作区闸门。
