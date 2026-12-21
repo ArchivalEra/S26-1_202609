@@ -25,7 +25,6 @@ test('OKF v0.2 frontmatter 解析保留列表（符号排除）与映射（符�
     '---',
     'id: okf.test.page',
     'spec_version: "0.2"',
-    'course: 电路原理',
     '符号排除: [sym-A, sym-B]',
     '符号排除公式:',
     '  - sym-C',
@@ -37,7 +36,7 @@ test('OKF v0.2 frontmatter 解析保留列表（符号排除）与映射（符�
   const { meta, body } = parseFrontmatter(src, { strict: true });
   const policy = readPageSymbolPolicy(meta);
   assert.equal(policy.okfId, 'okf.test.page');
-  assert.equal(policy.course, '电路原理');
+  assert.equal('course' in policy, false);
   assert.deepEqual(policy.exclude.prose, ['sym-A', 'sym-B']);
   assert.deepEqual(policy.exclude.tex, ['sym-C']);
   assert.deepEqual(policy.pins, { 'sym-B': '电机学' });

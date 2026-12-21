@@ -173,7 +173,7 @@ test('meta 气泡源码守卫：build.mjs 只允许拼装四类白名单气泡',
 });
 
 const ALLOWED_FM_KEYS = new Set([
-  'id', 'name', 'type', 'spec_version', 'title',
+  'id', 'name', 'type', 'spec_version',
   'last_updated', 'date', 'sources',
   '符号排除', '符号排除公式', '符号强制',
 ]);

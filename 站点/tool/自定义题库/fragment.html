@@ -68,14 +68,13 @@
             <tr><td><code>choices</code></td><td>是</td><td>字符串数组（至少 2 项）；<code>boolean</code> 固定为 <code>["正确","错误"]</code></td></tr>
             <tr><td><code>answer</code></td><td>是</td><td>0-based 升序不重复整数数组；<code>single</code> / <code>boolean</code> 仅 1 项</td></tr>
             <tr><td><code>category</code></td><td>是</td><td>分类字符串（可为空串 <code>""</code>）</td></tr>
-            <tr><td><code>tags</code></td><td>是</td><td>标签字符串数组（可为 <code>[]</code>）</td></tr>
-            <tr><td><code>context</code> / <code>explanation</code> / <code>source</code> / <code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td>否</td><td>可选扩展：材料、解析、出处、合并计数、仅考试标记、备选答案数组</td></tr>
+            <tr><td><code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td>否</td><td>可选扩展：合并计数、仅考试标记、备选答案数组</td></tr>
           </tbody>
         </table>
       </div>
-      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"水的沸点（标准大气压）是多少?","choices":["90°C","100°C","110°C","120°C"],"answer":[1],"category":"示例","tags":[]}
-{"id":"demo-0002","type":"multi","question":"以下哪些属于三原色（色光）?","choices":["红","绿","蓝","黄"],"answer":[0,1,2],"category":"示例","tags":["光学"]}
-{"id":"demo-0003","type":"boolean","question":"地球是太阳系中距离太阳最近的行星。","choices":["正确","错误"],"answer":[1],"category":"示例","tags":[]}</code></pre>
+      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"水的沸点（标准大气压）是多少?","choices":["90°C","100°C","110°C","120°C"],"answer":[1],"category":"示例"}
+{"id":"demo-0002","type":"multi","question":"以下哪些属于三原色（色光）?","choices":["红","绿","蓝","黄"],"answer":[0,1,2],"category":"示例"}
+{"id":"demo-0003","type":"boolean","question":"地球是太阳系中距离太阳最近的行星。","choices":["正确","错误"],"answer":[1],"category":"示例"}</code></pre>
       <div class="spec-actions">
         <button type="button" class="btn btn-sm" id="copy-example-btn">复制示例 JSONL</button>
         <button type="button" class="btn btn-sm" id="download-example-btn">下载示例 (.jsonl)</button>

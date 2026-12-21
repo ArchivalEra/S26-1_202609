@@ -9,6 +9,7 @@
 //     ④ 面包屑：**只有顶栏** .top-bar-breadcrumbs（正文那条 2026-10-30 已删）
 //     ⑤ .meta-chip-bar（状态/日期/更新/来源 chip，三态同步）
 //     ⑥ .m3-paging-container（上一节/下一节分页卡，三态同步）
+//     ⑦ .site-footer（页脚，随 shell 模块同步）
 //
 // ⚠️ 2026-10-28 修（站长指出「大标题上方那栏永远是刚进站那页的信息」）：
 // 面包屑此前**不在替换清单里**，所以站点内跳转后它一直显示初页的路径。
@@ -42,16 +43,26 @@ function sameSite(url) {
   try { return new URL(url, location.href).origin === location.origin; } catch (e) { return false; }
 }
 
+function isToolPathname(p) {
+  return /(?:^|\\/)tool(?:\\/|$)/.test(p)
+    || /(?:^|\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\/(?!index\\.html?$)[^/]+(?:\\/|$)/i.test(p);
+}
+
+function isCurrentToolPage() {
+  if (document.body && document.body.getAttribute && document.body.getAttribute("data-slash-owner") === "tool") return true;
+  return isToolPathname(location.pathname || "");
+}
+
 function isPageLink(a) {
   if (!a || a.target === "_blank" || a.hasAttribute("download")) return false;
   var href = a.getAttribute("href") || "";
   if (!href || href.charAt(0) === "#") return false;
   if (/^(mailto:|javascript:|tel:)/i.test(href)) return false;
   if (!sameSite(href)) return false;
+  if (isCurrentToolPage()) return false;
   var u = new URL(href, location.href);
   if (/\\.(png|jpe?g|webp|gif|svg|jxl|pdf|zip|doc|docx|txt|mp3|mp4)$/i.test(u.pathname)) return false;
-  if (/(?:^|\\/)tool(?:\\/|$)/.test(u.pathname)) return false;
-  if (/(?:^|\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\/(?!index\\.html?$)[^/]+(?:\\/|$)/i.test(u.pathname)) return false;
+  if (isToolPathname(u.pathname)) return false;
   return true;
 }
 
@@ -195,6 +206,10 @@ function applyDocModules(doc, baseUrl, opts) {
     if ((curNp && nextNp && curNp !== nextNp) || (curPp && nextPp && curPp !== nextPp)) {
       swapDrawerNav(doc);
     }
+    syncOptionalBlock(doc, ".site-footer", function (el) {
+      var art = document.querySelector(".article-container");
+      if (art) art.appendChild(el);
+    });
     syncMetaTag(doc, "machine-hash");
     swapThemeCss(doc, baseUrl);
   }

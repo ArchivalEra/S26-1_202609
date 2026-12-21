@@ -258,11 +258,7 @@ const ALLOWED_KEYS = new Set([
   "choices",
   "answer",
   "category",
-  "tags",
   "duplicates",
-  "context",
-  "explanation",
-  "source",
   "examOnly",
   "altAnswers",
 ]);
@@ -342,12 +338,6 @@ function validateOptionalFields(
     }
     out.duplicates = obj.duplicates;
   }
-  for (const field of ["context", "explanation", "source"]         ) {
-    if (obj[field] !== undefined) {
-      if (typeof obj[field] !== "string") fail(lineno, `${field} 必须是字符串`);
-      out[field] = obj[field]          ;
-    }
-  }
   if (obj.examOnly !== undefined) {
     if (typeof obj.examOnly !== "boolean") fail(lineno, "examOnly 必须是布尔值");
     out.examOnly = obj.examOnly;
@@ -399,9 +389,6 @@ function validateJsonlRecord(raw         , lineno        )                      
   if (typeof obj.category !== "string") {
     fail(lineno, "category 必须是字符串");
   }
-  if (!Array.isArray(obj.tags) || obj.tags.some((t) => typeof t !== "string")) {
-    fail(lineno, "tags 必须是字符串数组");
-  }
 
   const record                      = {
     id: obj.id,
@@ -410,7 +397,6 @@ function validateJsonlRecord(raw         , lineno        )                      
     choices,
     answer,
     category: obj.category.trim(),
-    tags: (obj.tags            ).map((t) => t.trim()).filter(Boolean),
   };
   validateOptionalFields(obj, choices.length, qtype, lineno, record);
   return record;

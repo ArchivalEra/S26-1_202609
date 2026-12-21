@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { isRoutableHref } from './spa-router.mjs';
+import { isRoutableHref, SPA_ROUTER_JS } from './spa-router.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'http://127.0.0.1:8899';
@@ -55,7 +55,8 @@ test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一�
     assert.match(html, new RegExp(`data-site-path="${spec.dir}/"`), '五合一：网址末段不一致');
     assert.match(html, /id="stale-page-indicator"/, '缺少顶栏旧页更新指示器');
     assert.match(html, /name="machine-hash" content="[0-9a-f]{16}"/, 'machine-hash 未回填');
-    assert.match(html, /外壳 <a[^>]+>AGPL-3\.0<\/a>\s*\/\s*工具 <a[^>]+>MPL-2\.0<\/a>/, '页脚许可不符合外壳/工具分标');
+    assert.match(html, /主站代码 <a[^>]+>AGPL-3\.0<\/a>\s*\/\s*工具 <a[^>]+>MPL-2\.0<\/a>/, '页脚许可不符合全站统一双轨标示');
+    assert.match(html, /本站仅作个人学习整理，原题与教材版权归原权属方所有；工具均为纯本地离线运行，导入文件不会离开浏览器。/, '页脚缺少统一声明');
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.css\\?v=[0-9a-f]{10}`), '工具 CSS 未加版本戳');
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.js\\?v=[0-9a-f]{10}`), '工具 JS 未加版本戳');
     assert.doesNotMatch(html, /__SITE_MACHINE_HASH__/, '残留 machine-hash 占位符');
@@ -68,6 +69,68 @@ test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一�
       assert.match(html, /id="jsonl-spec"/, '自定义题库缺少 JSONL 规范');
       assert.match(html, /id="jsonl-example"/, '自定义题库缺少 JSONL 示例');
     }
+  }
+});
+
+function assertToolManifestKeysConsumed(toolName, dir, buildSrc) {
+  const manifestPath = path.join(dir, 'tool.json');
+  if (!fs.existsSync(manifestPath)) return;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  for (const k of Object.keys(manifest)) {
+    assert.match(buildSrc, new RegExp(`manifest\\.${k}\\b`),
+      `${toolName}/tool.json 存在未被 build.mjs 消费的字段：${k}`);
+  }
+  const parent = manifest.parent && typeof manifest.parent === 'object' ? manifest.parent : {};
+  for (const pk of Object.keys(parent)) {
+    assert.match(buildSrc, new RegExp(`manifest\\.parent\\??\\.${pk}\\b`),
+      `${toolName}/tool.json parent 存在未被 build.mjs 消费的字段：${pk}`);
+  }
+}
+
+function assertToolBankKeysInSchema(toolName, dir, allowedKeys) {
+  const bankPath = path.join(dir, 'bank.jsonl');
+  if (!fs.existsSync(bankPath)) return;
+  const allowedSet = new Set(allowedKeys);
+  const lines = fs.readFileSync(bankPath, 'utf8').split(/\r?\n/).filter((l) => l.trim());
+  for (const [idx, line] of lines.entries()) {
+    const obj = JSON.parse(line);
+    for (const k of Object.keys(obj)) {
+      assert.ok(allowedSet.has(k), `${toolName}/bank.jsonl 第 ${idx + 1} 行含未声明字段 "${k}"`);
+    }
+  }
+}
+
+function resolveToolJsPath(dir) {
+  const manifestPath = path.join(dir, 'tool.json');
+  if (!fs.existsSync(manifestPath)) return null;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const scriptRef = (manifest.scripts || []).find((f) => f.endsWith('tool.js'));
+  return scriptRef ? path.resolve(dir, scriptRef) : null;
+}
+
+function assertToolJsSchemaConsumed(toolName, dir) {
+  const toolJsPath = resolveToolJsPath(dir);
+  if (!toolJsPath || !fs.existsSync(toolJsPath)) return;
+  const toolJs = fs.readFileSync(toolJsPath, 'utf8');
+  const m = /const ALLOWED_KEYS = new Set\(\[([\s\S]*?)\]\);/.exec(toolJs);
+  assert.ok(m, `${toolName}/tool.js 缺少 ALLOWED_KEYS`);
+  const allowedKeys = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  for (const k of allowedKeys) {
+    assert.match(toolJs, new RegExp(`\\bitem\\.${k}\\b`),
+      `${toolName}/tool.js 的 ALLOWED_KEYS 字段 "${k}" 没有被 item.${k} 消费`);
+  }
+  assertToolBankKeysInSchema(toolName, dir, allowedKeys);
+}
+
+test('死字段闸门：tool.json / tool.js ALLOWED_KEYS / bank.jsonl 每个字段都必须有真实消费者', () => {
+  const siteDir = path.join(HERE, '..');
+  const toolRoot = path.join(siteDir, 'tool');
+  const buildSrc = fs.readFileSync(path.join(siteDir, 'build.mjs'), 'utf8');
+  for (const ent of fs.readdirSync(toolRoot, { withFileTypes: true })) {
+    if (!ent.isDirectory() || ent.name.startsWith('_')) continue;
+    const dir = path.join(toolRoot, ent.name);
+    assertToolManifestKeysConsumed(ent.name, dir, buildSrc);
+    assertToolJsSchemaConsumed(ent.name, dir);
   }
 });
 
@@ -124,9 +187,74 @@ test('SPA 换页清单：注释里列的块数与代码实际替换的一致', (
   // 防止「注释说换三块、代码悄悄少换一块」这类不一致再回来
   const src = fs.readFileSync(path.join(HERE, 'spa-router.mjs'), 'utf8');
   for (const sel of ['.article-content', '.m3-toc', '.top-bar-breadcrumbs',
-                     '.meta-chip-bar', '.m3-paging-container']) {
+                     '.meta-chip-bar', '.m3-paging-container', '.site-footer']) {
     assert.ok(src.includes(sel), `替换清单漏了 ${sel}`);
   }
+});
+
+test('SPA 对称整页跳：从工具页跳出不拦截点击，shell 同步替换 .site-footer', () => {
+  const makeRouterEnv = ({ pathname, slashOwner }) => {
+    const docListeners = {};
+    const curFooter = { replacedWith: null, replaceWith(el) { this.replacedWith = el; }, remove() {} };
+    const nextFooter = { tag: 'next-footer' };
+    const curAttrs = { 'data-nav-path': 'nav.json', 'data-pages-path': 'pages.json' };
+    const document = {
+      documentElement: { getAttribute: (k) => curAttrs[k] || null, setAttribute(k, v) { curAttrs[k] = v; } },
+      body: { getAttribute: (k) => (k === 'data-slash-owner' ? slashOwner : null), setAttribute() {} },
+      addEventListener: (ev, fn) => { (docListeners[ev] ||= []).push(fn); },
+      querySelector: (sel) => (sel === '.site-footer' ? curFooter : null),
+      getElementById: () => null,
+    };
+    const window = {
+      location: { origin: ORIGIN, pathname, search: '', hash: '', href: `${ORIGIN}${pathname}` },
+      scrollY: 0, pageYOffset: 0,
+      history: { state: null, replaceState() {}, pushState() {} },
+      addEventListener() {},
+      scrollTo() {},
+      requestAnimationFrame: (fn) => fn(),
+    };
+    const nextDoc = {
+      documentElement: { getAttribute: () => null },
+      body: { getAttribute: () => null },
+      querySelector: (sel) => (sel === '.site-footer' ? nextFooter : null),
+      getElementById: () => null,
+    };
+    class DOMParser { parseFromString() { return nextDoc; } }
+    const ctx = vm.createContext({
+      window, document, location: window.location, history: window.history,
+      URL, DOMParser, Object, Array, String, Number, Boolean, Promise, setTimeout, fetch: async () => { throw new Error('unexpected fetch'); },
+    });
+    vm.runInContext(SPA_ROUTER_JS, ctx);
+    return { window, docListeners, curFooter, nextFooter };
+  };
+
+  // 1) 从工具页点击普通页链接：不得 preventDefault（交给浏览器整页跳）
+  for (const cfg of [
+    { pathname: '/repo/S26-1_202609/工具包/劳动教育题库/', slashOwner: 'tool' },
+    { pathname: '/repo/S26-1_202609/工具包/自定义题库/', slashOwner: null },
+    { pathname: '/tool/qsearch_labor/', slashOwner: null },
+  ]) {
+    const env = makeRouterEnv(cfg);
+    let prevented = false;
+    const fakeLink = {
+      target: '',
+      href: `${ORIGIN}/repo/S26-1_202609/`,
+      hasAttribute: () => false,
+      getAttribute: (k) => (k === 'href' ? '../../' : k === 'data-path' ? 'README.md' : null),
+    };
+    env.docListeners.click[0]({
+      defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+      target: { closest: () => fakeLink },
+      preventDefault() { prevented = true; },
+    });
+    assert.equal(prevented, false, `${cfg.pathname} 跳出工具页时不得被 SPA 拦截`);
+  }
+
+  // 2) shell 模块热替换时同步 .site-footer
+  const env = makeRouterEnv({ pathname: '/repo/S26-1_202609/', slashOwner: null });
+  const ok = env.window.__spaApplyHtml('<html></html>', { modules: ['shell'] });
+  assert.equal(ok, true);
+  assert.equal(env.curFooter.replacedWith, env.nextFooter, 'shell 模块须替换 .site-footer');
 });
 
 test('三个插件真的暴露了 reset 钩子（构建产物检查）', () => {

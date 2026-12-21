@@ -162,7 +162,7 @@ function resolvePackMeta(source, relPage, provided, packName) {
   const fm = provided?.frontmatter || meta || {};
   return {
     okfId: fm.id ? String(fm.id) : '',
-    course: fm.course ? String(fm.course) : packName,
+    course: packName,
   };
 }
 
@@ -465,7 +465,7 @@ export function createSymbolCatalog(opts = {}) {
      */
     openPage({ relPath = '', frontmatter = {}, course = '' } = {}) {
       const policy = readPageSymbolPolicy(frontmatter);
-      const here = course || policy.course || defaultCourseOf(relPath);
+      const here = course || defaultCourseOf(relPath);
       const { envName, packNames } = packChainFor({ course: here, relPath });
       const pageWarns = [];
 

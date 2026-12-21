@@ -62,7 +62,6 @@ function asIdList(v) {
  * @param {Record<string, any>} meta
  * @returns {{
  *   okfId: string,
- *   course: string,
  *   pins: Record<string, string>,
  *   exclude: { prose: string[], tex: string[] },
  * }}
@@ -81,7 +80,6 @@ function readPins(rawPins) {
 export function readPageSymbolPolicy(meta = {}) {
   return {
     okfId: meta.id ? String(meta.id).trim() : '',
-    course: meta.course ? String(meta.course).trim() : '',
     pins: readPins(meta['符号强制']),
     exclude: {
       prose: asIdList(meta['符号排除']),

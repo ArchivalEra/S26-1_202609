@@ -398,12 +398,12 @@ for (const relPath of TARGET_FILES) {
     filePath: `${relPath}（元数据遍）`,
   });
   // 页面唯一正式名字优先取正文首个 H1（与面包屑、侧栏、网址末段保持同源），
-  // 防止 frontmatter 写 title/缺失 name 时退回 basename `index`。
+  // 防止 frontmatter 缺失 name 时退回 basename `index`。
   const h1Match = /^#\s+(.+)$/m.exec(fmBody);
   if (h1Match) {
     title = h1Match[1].trim();
-  } else if (hasFrontmatter && (frontmatter.name || frontmatter.title)) {
-    title = String(frontmatter.name || frontmatter.title).trim();
+  } else if (hasFrontmatter && frontmatter.name) {
+    title = String(frontmatter.name).trim();
   }
 
   pageMetaMap.set(relPath, {
@@ -978,20 +978,17 @@ function renderBreadcrumbsHtml(breadcrumbs) {
   return breadcrumbs.map((b, i) => renderBreadcrumbItem(b, i, total)).join('');
 }
 
-function renderShellFooterHtml(codeLicenseHtml, disclaimerText) {
-  const codePart = codeLicenseHtml
-    || '代码 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a>';
-  const disclaimer = disclaimerText || '教材原题版权归原书作者与出版社所有，本站仅作个人学习整理。';
+function renderShellFooterHtml() {
   return `<footer class="site-footer">
               <p class="site-footer__legal">
                 © 2026 ArchivalEra ·
                 内容 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a> ·
-                ${codePart} ·
+                主站代码 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a> / 工具 <a href="https://www.mozilla.org/en-US/MPL/2.0/" target="_blank" rel="license noopener">MPL-2.0</a> ·
                 <a href="https://isui.ren/repo/S26-1_202609/licenses.json" target="_blank" rel="noopener">许可清单</a> ·
                 <a href="https://github.com/ArchivalEra/S26-1_202609" target="_blank" rel="noopener">GitHub</a>
               </p>
               <p class="site-footer__disclaimer">
-                ${disclaimer}
+                本站仅作个人学习整理，原题与教材版权归原权属方所有；工具均为纯本地离线运行，导入文件不会离开浏览器。
               </p>
             </footer>`;
 }
@@ -1024,8 +1021,6 @@ const SHELL_OPT_DEFAULTS = {
   bodyAttrs: '',
   extraHeadHtml: '',
   extraBodyHtml: '',
-  footerCodeHtml: '',
-  footerDisclaimer: '',
 };
 
 function normalizeShellOpts(raw) {
@@ -1042,7 +1037,7 @@ function normalizeShellOpts(raw) {
     tocHtml: opts.tocHtml,
     headStyles: renderShellHeadStyles(opts.rootRel, opts.hasMath, opts.extraHeadHtml),
     bodyScripts: renderShellScripts(opts.rootRel, opts.hasGlossary, opts.glossaryJsonPayload, opts.extraBodyHtml),
-    footerHtml: renderShellFooterHtml(opts.footerCodeHtml, opts.footerDisclaimer),
+    footerHtml: renderShellFooterHtml(),
   };
 }
 
@@ -1360,12 +1355,6 @@ function buildToolBreadcrumbs(manifest, rootRel) {
   return crumbs;
 }
 
-function buildToolFooterLicense(license) {
-  if (!license?.id || !license?.url) return '';
-  return `外壳 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a>`
-    + ` / 工具 <a href="${attrEsc(license.url)}" target="_blank" rel="license noopener">${attrEsc(license.id)}</a>`;
-}
-
 function renderToolDataTags(srcDir, dataSpecs) {
   const tags = [];
   const rawChunks = [];
@@ -1388,7 +1377,24 @@ function toolRootRelOf(sitePath) {
 }
 
 function toolNavPathOf(manifest) {
-  return manifest.route || manifest.parent?.mdPath || 'README.md';
+  return manifest.route || 'README.md';
+}
+
+function toolRefOutputName(ref) {
+  return ref.startsWith('../') ? path.basename(ref) : ref;
+}
+
+function copyToolSharedRefs(srcDir, destDir, manifest) {
+  const toolRoot = path.join(SITE_DIR, 'tool') + path.sep;
+  const refs = [...(manifest.styles ?? []), ...(manifest.scripts ?? [])];
+  for (const ref of refs) {
+    if (!ref.startsWith('../')) continue;
+    const srcPath = path.resolve(srcDir, ref);
+    if (!srcPath.startsWith(toolRoot)) {
+      throw new Error(`[build] 工具共享资源越界：${ref}`);
+    }
+    copyFileAtomic(srcPath, path.join(destDir, path.basename(ref)));
+  }
 }
 
 function buildToolShellOpts(toolId, srcDir, manifest) {
@@ -1396,10 +1402,10 @@ function buildToolShellOpts(toolId, srcDir, manifest) {
   const rootRel = toolRootRelOf(sitePath);
   const fragment = fs.readFileSync(path.join(srcDir, manifest.fragment), 'utf-8');
   const styleLinks = (manifest.styles ?? []).map(
-    (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${f}`)}">`,
+    (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}">`,
   );
   const scriptTags = (manifest.scripts ?? []).map(
-    (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${f}`)}" defer></script>`,
+    (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}" defer></script>`,
   );
   const { tags: dataTags, rawChunks } = renderToolDataTags(srcDir, manifest.data);
   const breadcrumbs = buildToolBreadcrumbs(manifest, rootRel);
@@ -1418,8 +1424,6 @@ function buildToolShellOpts(toolId, srcDir, manifest) {
     bodyAttrs: manifest.slashOwner === 'tool' ? 'data-slash-owner="tool"' : '',
     extraHeadHtml: styleLinks.join('\n  '),
     extraBodyHtml: [...dataTags, ...scriptTags].join('\n  '),
-    footerCodeHtml: buildToolFooterLicense(manifest.license),
-    footerDisclaimer: manifest.disclaimer ?? '',
   };
 }
 
@@ -1436,6 +1440,7 @@ function buildOneToolPage(toolId, srcDir) {
   const sitePath = manifest.route || `tool/${toolId}/`;
   const destDir = path.join(DIST_DIR, sitePath);
   copyToolAssets(srcDir, destDir);
+  copyToolSharedRefs(srcDir, destDir, manifest);
   const opts = buildToolShellOpts(toolId, srcDir, manifest);
   fs.writeFileSync(path.join(destDir, 'index.html'), renderSiteShell(opts), 'utf-8');
   console.log(`[build] Assembled tool page with shirone-reader shell: ${opts.sitePath}index.html`);
@@ -1445,7 +1450,7 @@ function buildToolPages() {
   const toolSrcDir = path.join(SITE_DIR, 'tool');
   if (!fs.existsSync(toolSrcDir)) return;
   for (const ent of fs.readdirSync(toolSrcDir, { withFileTypes: true })) {
-    if (!ent.isDirectory()) continue;
+    if (!ent.isDirectory() || ent.name.startsWith('_')) continue;
     buildOneToolPage(ent.name, path.join(toolSrcDir, ent.name));
   }
 }

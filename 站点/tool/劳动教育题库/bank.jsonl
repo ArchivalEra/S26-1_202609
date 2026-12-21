@@ -1,170 +1,170 @@
-{"id":"labor-0001","type":"single","question":"劳动教育必修课程中，理论教学和实践教学各占多少学时?","choices":["16学时理论，16学时实践","10学时理论，22学时实践","20学时理论，12学时实践","24学时理论，8学时实践"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0002","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在多久内补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0003","type":"single","question":"劳动教育的本质是什么?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0004","type":"single","question":"关于劳动与劳动教育的关系，正确的是?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0005","type":"single","question":"劳动如何影响社会关系?","choices":["劳动与社会关系无关","劳动使人的社会关系更简单","劳动促进社会分工协作，发展复杂社会关系","劳动只影响个人生活，不影响社会关系"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0006","type":"single","question":"新时代劳动的特征不包括以下哪一项?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0007","type":"single","question":"以下哪项不是古代水利工程?","choices":["三峡大坝","都江堰","西湖白堤","芍陂"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0008","type":"single","question":"新安江水电站建造的主要原因是?","choices":["发展旅游业","解决华东地区电力困难","治理新安江水患","发展航运"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0009","type":"single","question":"中共中央、国务院连续发布什么文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0010","type":"single","question":"以下哪项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0011","type":"single","question":"新时代劳动准入门槛提高的主要原因是?","choices":["体力要求不断降低","劳动知识含量不断增加","劳动人数不断减少","劳动时间不断缩短"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0012","type":"single","question":"在新时代，劳动给人的压迫感降低主要体现在?","choices":["劳动时间和空间限制增多","劳动自由度空前提高","劳动强度不断加大","劳动报酬不断减少"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0013","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出什么新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0014","type":"single","question":"全日制在校大学生是否具备建立劳动关系的主体资格?","choices":["具备，与普通劳动者相同","不具备，被排除在劳动者范围之外","部分具备，视情况而定","完全由用人单位决定"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0015","type":"single","question":"工业社会的到来对人类劳动有什么影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0016","type":"single","question":"劳动教育被纳入了党的教育方针的哪一年?","choices":["2016年","2017年","2018年","2019年"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0017","type":"single","question":"心理健康的评价原则不包括哪一项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0018","type":"single","question":"一般情况下，全日制在校学生与用人单位的关系属于?","choices":["劳动关系","雇佣或劳务关系","无任何关系","合作关系"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0019","type":"single","question":"劳动法规定劳动者每日工作时间不得超过多少小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0020","type":"single","question":"2024 年浙江月工资最低标准第一档是多少?","choices":["2490 元","2260 元","2010 元","1800 元"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0021","type":"single","question":"工程设计中寻求功能与造价平衡时，不需要考虑的是?","choices":["建设方成本投入要求","建筑舒适度","未来社会发展需求","施工单位的利润"],"answer":[3],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0022","type":"single","question":"全日制大学生能否自愿缴费参加养老保险?","choices":["可以，完全自愿","不可以，不属于参保范围","经学校同意可以","经社保部门批准可以"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0023","type":"single","question":"新安江水电站第一台水轮发电机组正式投产发电的时间是?","choices":["1957 年","1959 年","1960 年","1965 年"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0024","type":"single","question":"大学生暑期社会实践活动的主题围绕什么展开意义重大?","choices":["城市经济发展","乡村旅游开发","美丽乡村建设","工业技术创新"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0025","type":"single","question":"工会的基本职责是什么?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0026","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法正确的是?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0027","type":"single","question":"心理健康的特点不包括以下哪一项?","choices":["智力超常","情绪稳定与愉快","良好的人际关系","健全的人格"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0028","type":"single","question":"以下哪种情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0029","type":"single","question":"大学生参与导师课题项目，是在谁的指引下通过专业技能服务乡村?","choices":["学校导师和企业导师","政府官员","乡村干部","社会志愿者"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0030","type":"single","question":"第三届国际心理卫生大会提出的心理健康标准有几条?","choices":["2 条","3 条","4 条","5 条"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0031","type":"single","question":"心理健康管理的宗旨是什么?","choices":["提高个体心理健康状态","预防心理问题与疾病发生","调动积极性，利用有限资源达到最大心理健康效果","对心理健康风险因子进行预防干预"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0032","type":"single","question":"习近平总书记在哪次会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0033","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬哪些精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0034","type":"single","question":"根据《劳动合同法》，建立劳动关系应当?","choices":["口头约定","订立书面劳动合同","通过微信确认","无需任何形式"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0035","type":"single","question":"工程设计质量控制的关键是建立什么体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0036","type":"single","question":"中国特色社会主义进入新时代，治水主要矛盾转化为?","choices":["人们对除水害兴水利的需求与水利工程能力不足的矛盾","人们对水资源水生态水环境的需求与水利行业监管能力不足的矛盾","人们对用水便捷的需求与水利设施分布不均的矛盾","人们对水景观建设的需求与水利规划滞后的矛盾"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0037","type":"single","question":"白居易在杭州刺史任上，通过什么方式解决农田灌溉问题?","choices":["开挖新河道","加高湖堤，修筑堤坝水闸","修建水库","引入其他水源"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0038","type":"single","question":"劳动教育的实践教学是以什么方式进行?","choices":["集中式","分散式","线上式","线下式"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0039","type":"single","question":"以下哪位人物体现水利工作者献身精神的典型代表?","choices":["大禹","刘馥","潘季驯","李冰"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0040","type":"single","question":"劳动合同应当采取什么形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0041","type":"single","question":"解除劳动关系时，经济补偿金=N+1 中的 “1” 代表什么?","choices":["一个月的绩效工资","一个月的奖金","额外支付劳动者一个月工资(代通知金)","一个月的加班工资"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0042","type":"single","question":"乡村振兴战略是习近平同志在哪次会议的报告中提出的?","choices":["党的十八大","党的十九大","党的二十大","全国两会"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0043","type":"single","question":"“手推磨产生的是封建主的社会，蒸汽磨产生的则是工业资本家的社会” 说明什么?","choices":["社会形态不受生产力影响","劳动创造历史受生产力水平制约","社会形态只与工具外观有关","劳动与社会发展无关"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0044","type":"single","question":"新安江水电站建成后形成的著名景观是?","choices":["西湖","千岛湖","太湖","鄱阳湖"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0045","type":"single","question":"以下哪部不是关于治水和水利管理方面的重要文献?","choices":["《史记河渠书》","《水经注》","《天工开物》","《河防一览》"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0046","type":"single","question":"大学生乡土劳动实践在乡村振兴中发挥的作用不包括?","choices":["提供资金支持","提供人才支持","促进文化传承","推动科技创新"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0047","type":"single","question":"小袁实习期间发生意外，因未建立劳动关系，单位承担什么责任?","choices":["劳动合同责任","雇主责任","无责任","连带责任"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0048","type":"single","question":"马克思主义劳动观认为，人与动物活动的根本区别在于?","choices":["人会休息，动物不会","人能被动适应世界，动物能主动改造世界","人有意识地积极改造世界，动物是本能活动","人不需要获取食物，动物需要"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0049","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错误的是?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0050","type":"single","question":"习近平总书记强调劳动教育要让学生懂得哪四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0051","type":"single","question":"劳动教育必修课程包含多少学时?","choices":["16学时","24学时","32学时","40学时"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0052","type":"single","question":"劳动教育实践项目在线平台记录的是什么?","choices":["课内劳动过程和结果","课外劳动过程和结果","课内外劳动过程和结果","仅劳动结果"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0053","type":"single","question":"“生活实验室”作为全校公共选修课，内容不包括以下哪项?","choices":["厨师技能比拼","急救技能专题","金融投资技巧","供配电技能实训"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0054","type":"single","question":"人类历史的真正舞台是( )?","choices":["单纯的物质生活","人类的劳动实践及所创造的成果","精神、意志或神灵","自然界的演变"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0055","type":"single","question":"劳动教育的本质是( )?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0056","type":"single","question":"用人单位使用实习生参加工伤保险的规定是( )?","choices":["强制参保","不得参保","自愿选择单险种参保","仅为特殊岗位参保"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0057","type":"single","question":"金风科技( )MW海上风机采用先进智能控制系统，可根据风况自动调整叶片角度，提高发电效率20%，降低运维成本30%，引领海上风电技术发展。","choices":["8","10","16","26"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0058","type":"single","question":"劳动在马克思主义理论中处于( )地位?","choices":["无关紧要的概念","贯穿马克思主义哲学、政治经济学和科学社会主义的核心概念","仅在科学社会主义中有提及","只与马克思主义政治经济学有关"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0059","type":"single","question":"以下( )情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0060","type":"single","question":"用人单位一般每日延长工作时间不得超过( )?","choices":["0.5 小时","1 小时","2 小时","3 小时"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0061","type":"single","question":"劳动法规定劳动者每日工作时间不得超过( )小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0062","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在( )补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0063","type":"single","question":"经济补偿的月工资计算基数是( )?","choices":["劳动合同解除前一个月的工资","劳动合同解除前六个月的平均工资","劳动合同解除或者终止前十二个月的平均工资","当地最低工资标准"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0064","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出( )新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0065","type":"single","question":"( )13年坚守青藏高原，扎根戈壁，创新精细化管理模式，为光伏电站高效运行提供有力保障。","choices":["项修波","麻迎辉","李家琦","廖吉星"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0066","type":"single","question":"工程设计质量控制的关键是建立( )体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0067","type":"single","question":"心理健康的评价原则不包括( )项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0068","type":"single","question":"以下( )项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0069","type":"single","question":"职工发生事故伤害，用人单位应自事故发生之日起( )内提出工伤认定申请?","choices":["15 日","30 日","45 日","60 日"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0070","type":"single","question":"马克思主义劳动观认为，人类社会历史发展归结于( )?","choices":["人的运气","人通过人的劳动而诞生的过程","神灵的意志","偶然事件"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0071","type":"single","question":"工伤认定的 “三工” 原则不包括以下( )项?","choices":["工作时间","工作场所","工作心情","工作原因"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0072","type":"single","question":"马克思墓碑上铭刻的话强调了( )?","choices":["解释世界的重要性","改变世界的重要性","哲学家的重要性","理论研究的重要性"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0073","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法对的是( )?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0074","type":"single","question":"关于劳动与劳动教育的关系，对的是( )?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0075","type":"single","question":"劳动合同应当采取( )形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0076","type":"single","question":"工业社会的到来对人类劳动有( )影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0077","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错的是( )?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0078","type":"single","question":"新时代的技能劳动需要劳动者具备( )?","choices":["仅需强壮的体魄","一定的专业技能和实践经验","无需学习新知识","只需要听从指挥"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0079","type":"single","question":"工会的基本职责是( )?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0080","type":"single","question":"习近平总书记强调劳动教育要让学生懂得( )四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0081","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬( )精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0082","type":"single","question":"习近平总书记在( )会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0083","type":"single","question":"习总书记在第七十五届联合国大会一般性辩论上的讲话中明确提出我国二氧化碳排放力争于( )年前达到峰值、努力争取( )年前实现碳中和。","choices":["2025 2050","2030 2050","2030 2060","2035 2060"],"answer":[2],"category":"劳动教育","tags":[]}
-{"id":"labor-0084","type":"single","question":"新时代劳动的特征不包括以下( )?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0085","type":"single","question":"中共中央、国务院连续发布( )文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0086","type":"multi","question":"工程设计中服务精神的内涵包括哪些方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0087","type":"multi","question":"浙江省大学生乡村振兴创意大赛采用的模式包括哪些主体?","choices":["政府","学校","企业","乡村"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0088","type":"multi","question":"人类通过劳动创造历史受哪些因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0089","type":"multi","question":"以下关于劳动与社会关系的说法，正确的是?","choices":["劳动是社会性行为，会产生社会关系","不劳动就不需要与他人合作，社会关系简单","劳动分工精细化使社会团结更必要","劳动与社会关系的发展无关"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0090","type":"multi","question":"实习涉及的法律问题包括以下哪些方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0091","type":"multi","question":"劳动精神在理念认知上表现为?","choices":["全社会尊重劳动","全社会崇尚劳动","全社会热爱劳动","全社会参与劳动"],"answer":[0,1,2],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0092","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及哪些方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0093","type":"multi","question":"心理健康管理方式主要有哪些?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0094","type":"multi","question":"新安江水电站采用宽缝重力坝结构型式的优点有哪些?","choices":["节约水泥、降低扬压力","加快坝体混凝土散热速度","便于观测、检查和维修","增加坝体高度"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0095","type":"multi","question":"乡村振兴战略自实施以来，在哪些方面取得了显著成效?","choices":["农业发展","农村人居环境改善","乡村治理效能提升","城市工业发展"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0096","type":"multi","question":"新时代劳动教育应避免哪些误区?","choices":["认为劳动天然等同于劳动教育","只追求劳动设备和场地，忽视教育设计","仅关注劳动成果，忽略劳动情感态度价值观培养","不考虑学生精神需求，只基于谋生逻辑设计"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0097","type":"multi","question":"新时代劳动的类型有哪些?","choices":["脑力劳动","体力劳动","技能劳动","复合型劳动"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0098","type":"multi","question":"河长制的优势包括哪些?","choices":["明确责任主体","具备坚强政治性","造就 “无缝隙政府”","结合考核奖惩与职级晋升"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0099","type":"multi","question":"马克思主义劳动观的具体内容包括以下哪些方面?","choices":["劳动创造了人","劳动是全部社会关系产生和发展的基础","劳动是社会历史产生和发展的根本推动力","劳动对人类发展没有作用"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0100","type":"multi","question":"新时代劳动教育 “新” 的内涵体现在哪些方面?","choices":["技术含量或知识含量空前增大","劳动门槛将会空前提高","给人的压迫感降低","只强调体力劳动"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0101","type":"multi","question":"以下哪些情形属于解除劳动关系的情形?","choices":["双方协商解除劳动合同","劳动者单方解除劳动合同","用人单位单方解除劳动合同","劳动者自动放弃工作"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0102","type":"multi","question":"新安江水电站建成后的效益包括?","choices":["发电","防洪","供水","促进绿色发展"],"answer":[0,1,2,3],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0103","type":"multi","question":"工会在劳动法中的作用体现在哪些方面?","choices":["代表和维护劳动者的合法权益","对用人单位解除劳动合同提出意见","代表职工签订集体合同","监督用人单位遵守劳动法律、法规"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0104","type":"multi","question":"大学生乡土劳动实践在乡村振兴中的重要作用体现在哪些方面?","choices":["提供人才支持","促进文化传承","推动科技创新","加强城乡融合","增强社会责任感"],"answer":[0,1,2,3,4],"category":"劳动教育","tags":[]}
-{"id":"labor-0105","type":"multi","question":"古代关于治水和水利管理方面的重要文献有?","choices":["《史记河渠书》","《水经注》","《河防一览》","《齐民要术》"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0106","type":"multi","question":"新安江水电站建设过程中，建设者们克服的困难有?","choices":["施工设备匮乏","上游围堰被洪水冲毁","左岸山坡大面积滑坡","移民安置困难"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0107","type":"multi","question":"新安江水电站 “三自” 精神的体现包括?","choices":["巧妙设计历经考验","自制设备自行施工","自主研发新技术","自行培养专业人才"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0108","type":"multi","question":"心理健康管理的基本要素包括哪些?","choices":["管理主体","管理客体","管理目的","管理手段"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0109","type":"multi","question":"劳动对人类的作用体现在哪些方面?","choices":["为人类提供物质资料","推动人类文化的产生和发展","使人不断发展和完善自身","使人与动物无区别"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0110","type":"multi","question":"新时代劳动的特征包括以下哪些方面?","choices":["多元化与个性化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0111","type":"multi","question":"劳动教育的目标包括哪些?","choices":["理解和形成马克思主义劳动观","体会劳动创造美好生活","培养勤俭、奋斗、创新、奉献的劳动精神","具备满足生存发展需要的基本劳动能力"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0112","type":"multi","question":"劳动教育必修课程的理论教学包括哪些形式?","choices":["超星在线微课学习","线下面对面授课","小组讨论","个人研究"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0113","type":"multi","question":"劳动教育的实践教学旨在实现哪些目标?","choices":["增强诚实劳动意识","积累职业经验","提升就业创业能力","树立正确择业观"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0114","type":"multi","question":"劳动教育实践项目在线平台的作用是什么?","choices":["自主选择劳动教育实践项目","记录劳动过程和结果","加强实际劳动技能和价值体认情况的考核","提供劳动教育理论学习资源"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0115","type":"multi","question":"工程设计中服务精神的内涵包括( )方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0116","type":"multi","question":"新能源领域劳动精神内涵体现在( )。","choices":["爱岗敬业:在平凡岗位上创造不平凡","艰苦奋斗:在恶劣环境中坚守初心","勇于创新:在技术突破中引领发展","甘于奉献:在默默付出中服务社会"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0117","type":"multi","question":"职工在单位团建活动中受伤认定为工伤，需考量( )方面?","choices":["活动的目的性","费用的承担","活动安排的内容","参与人员的组成"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0118","type":"multi","question":"关于在校大学生参保，以下说法对的是( )?","choices":["全日制大学生不属于基本养老保险参保范围","一般情况下在校大学生实习不能参加工伤保险","上海规定实习生可自愿选择单险种参加工伤保险","在校大学生可强制用人单位缴纳社保"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0119","type":"multi","question":"人类通过劳动创造历史受( )因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0120","type":"multi","question":"实习涉及的法律问题包括以下( )方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0121","type":"multi","question":"技术创新对新能源产业发展的推动作用有( )。","choices":["提升能源生产效率与降低成本","推动新能源产业可持续发展","增强能源系统稳定与可靠性","促进新能源大规模应用"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0122","type":"multi","question":"光伏产业面临的挑战有( )。如土地资源制约、储能技术瓶颈、电网接入与消纳困难等","choices":["土地资源制约","储能技术瓶颈","电网接入与消纳困难","受电价变化影响"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
-{"id":"labor-0123","type":"multi","question":"分布式光伏具有( )优势。","choices":["灵活性高","安装容量大","靠近用户端","减少输电损耗"],"answer":[0,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0124","type":"multi","question":"心理健康管理方式主要有( )?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育","tags":[]}
-{"id":"labor-0125","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及( )方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0126","type":"multi","question":"风电行业为了更好地应对国际化发展与挑战，需要( )。","choices":["积极实施“走出去”战略。","加大研发投入，提升产品质量与技术水平，积极应对国际标准认证，提高产品国际竞争力，拓展海外市场。","加强国际合作与交流，引进先进技术和管理经验。","积极参与国际标准制定，提升我国风电产业话语权。"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0127","type":"multi","question":"新能源领域可以与( )等跨领域融合创新，提升新能源场站运维效率，提高设备运行可靠性，促进新能源产业朝着智能化发展。","choices":["新材料技术","信息技术","人工智能","大数据"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
-{"id":"labor-0128","type":"boolean","question":"新时代劳动精神的主题是创新创造精神。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0129","type":"boolean","question":"全日制大学生在学习期间可以认定为视同缴费年限。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0130","type":"boolean","question":"劳动不仅是人的本质规定，更是人类自身生产和再生产的创造过程。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0131","type":"boolean","question":"“生活实验室”作为全校公共选修课，不包括急救技能专题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0132","type":"boolean","question":"劳动教育是坚持中国特色社会主义教育道路的内在要求。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0133","type":"boolean","question":"当代工匠、技术能手、道德模范都可以作为高校劳动教育的柔性师资。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0134","type":"boolean","question":"心理健康管理是全面健康管理的核心与重要前提基础。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0135","type":"boolean","question":"人的生产力水平不会影响人类通过劳动创造的历史。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0136","type":"boolean","question":"大学劳动教育的价值的根基是提升知识和技能素养。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":3}
-{"id":"labor-0137","type":"boolean","question":"新时代劳动教育应结合学生的精神性需求和自我实现进行谋划。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0138","type":"boolean","question":"新安江水电站是我国第一座大型水电站，完全靠中国人自己勘测、选址、设计、施工、制造完成。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0139","type":"boolean","question":"即将毕业的大学生以就业为目的签订劳动合同并符合条件的，可以建立劳动关系。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0140","type":"boolean","question":"新安江水电站建成后造就了千岛湖，未对当地生态和社会产生影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0141","type":"boolean","question":"科学及其技术的进步使得人类可以不用或减少劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0142","type":"boolean","question":"劳动教育实践项目在线平台不记录劳动过程，只记录结果。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0143","type":"boolean","question":"劳动精神是中华传统文化的优秀基因。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0144","type":"boolean","question":"用人单位延长劳动者工作时间没有限制。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0145","type":"boolean","question":"乡土劳动实践是指参与乡村地区的工业生产活动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0146","type":"boolean","question":"职工在参加单位组织的团建活动中受伤一定属于工伤。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0147","type":"boolean","question":"劳动是人类最基本和最重要的社会实践，是人的本质活动。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0148","type":"boolean","question":"大学劳动教育需要结合产业新业态、劳动新形态，充分时代性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":3}
-{"id":"labor-0149","type":"boolean","question":"心理健康的判断与评价中，看社会功能是指能否像正常人一样生活、工作、学习、娱乐。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0150","type":"boolean","question":"劳动教育内容需要根据不同学段、类型学生特点进行差别化设计。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0151","type":"boolean","question":"农业农村农民问题是关系国计民生的根本性问题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0152","type":"boolean","question":"在新时代，劳动的准入门槛因知识含量增加而提高。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0153","type":"boolean","question":"人类社会历史发展与劳动实践无关。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0154","type":"boolean","question":"劳动教育的实践教学旨在培养学生的公共服务意识。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0155","type":"boolean","question":"工程设计质量是工程建设的生命线。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0156","type":"boolean","question":"马克思主义认为劳动是推动人类社会进步的根本力量。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0157","type":"boolean","question":"劳动教育是中国特色社会主义教育的本质属性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0158","type":"boolean","question":"劳动教育是中国特色社会主义教育制度的重要内容。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0159","type":"boolean","question":"未来劳动者应对未来劳动需要提高创新意识和创新能力，在实践的过程中拥有独立思考的能力，没有良好的沟通与协作能力也可以照样完成任务，所以可以不重视沟通和协作。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0160","type":"boolean","question":"在马克思主义劳动观中，劳动仅对人类的物质生活有作用，对精神世界无影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0161","type":"boolean","question":"马克思主义劳动观奠定了劳动教育促进人自由全面发展的逻辑基点。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0162","type":"boolean","question":"用人单位解除劳动合同，无需听取工会意见。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
-{"id":"labor-0163","type":"boolean","question":"大学生在乡土劳动实践中可以将城市的先进理念和技术带到农村。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0164","type":"boolean","question":"随着科学技术的发展和社会的进步，体力劳动的比重和强度不断减小，而需要脑力和神经系统紧张的作业愈来愈多。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0165","type":"boolean","question":"新“劳动者”大范围地持续、深入替代传统劳动，对被替代的现有劳动者完全没有影响，我们对此无需过度关注。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0166","type":"boolean","question":"高校劳动教育的师资主要是分管学生工作的辅导员。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0167","type":"boolean","question":"马克思把“教育与生产劳动相结合”视为培养全面发展人的唯一方法。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
-{"id":"labor-0168","type":"boolean","question":"大学劳动教育的主要形式是日常生活劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0169","type":"boolean","question":"新时代劳动教育只需基于谋生的逻辑进行设计。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
-{"id":"labor-0170","type":"boolean","question":"与劳动者签订书面劳动合同是用人单位的法定义务。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0001","type":"single","question":"劳动教育必修课程中，理论教学和实践教学各占多少学时?","choices":["16学时理论，16学时实践","10学时理论，22学时实践","20学时理论，12学时实践","24学时理论，8学时实践"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0002","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在多久内补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0003","type":"single","question":"劳动教育的本质是什么?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0004","type":"single","question":"关于劳动与劳动教育的关系，正确的是?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0005","type":"single","question":"劳动如何影响社会关系?","choices":["劳动与社会关系无关","劳动使人的社会关系更简单","劳动促进社会分工协作，发展复杂社会关系","劳动只影响个人生活，不影响社会关系"],"answer":[2],"category":"劳动教育","duplicates":2}
+{"id":"labor-0006","type":"single","question":"新时代劳动的特征不包括以下哪一项?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0007","type":"single","question":"以下哪项不是古代水利工程?","choices":["三峡大坝","都江堰","西湖白堤","芍陂"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0008","type":"single","question":"新安江水电站建造的主要原因是?","choices":["发展旅游业","解决华东地区电力困难","治理新安江水患","发展航运"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0009","type":"single","question":"中共中央、国务院连续发布什么文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0010","type":"single","question":"以下哪项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0011","type":"single","question":"新时代劳动准入门槛提高的主要原因是?","choices":["体力要求不断降低","劳动知识含量不断增加","劳动人数不断减少","劳动时间不断缩短"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0012","type":"single","question":"在新时代，劳动给人的压迫感降低主要体现在?","choices":["劳动时间和空间限制增多","劳动自由度空前提高","劳动强度不断加大","劳动报酬不断减少"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0013","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出什么新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0014","type":"single","question":"全日制在校大学生是否具备建立劳动关系的主体资格?","choices":["具备，与普通劳动者相同","不具备，被排除在劳动者范围之外","部分具备，视情况而定","完全由用人单位决定"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0015","type":"single","question":"工业社会的到来对人类劳动有什么影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0016","type":"single","question":"劳动教育被纳入了党的教育方针的哪一年?","choices":["2016年","2017年","2018年","2019年"],"answer":[2],"category":"劳动教育","duplicates":2}
+{"id":"labor-0017","type":"single","question":"心理健康的评价原则不包括哪一项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0018","type":"single","question":"一般情况下，全日制在校学生与用人单位的关系属于?","choices":["劳动关系","雇佣或劳务关系","无任何关系","合作关系"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0019","type":"single","question":"劳动法规定劳动者每日工作时间不得超过多少小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0020","type":"single","question":"2024 年浙江月工资最低标准第一档是多少?","choices":["2490 元","2260 元","2010 元","1800 元"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0021","type":"single","question":"工程设计中寻求功能与造价平衡时，不需要考虑的是?","choices":["建设方成本投入要求","建筑舒适度","未来社会发展需求","施工单位的利润"],"answer":[3],"category":"劳动教育","duplicates":2}
+{"id":"labor-0022","type":"single","question":"全日制大学生能否自愿缴费参加养老保险?","choices":["可以，完全自愿","不可以，不属于参保范围","经学校同意可以","经社保部门批准可以"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0023","type":"single","question":"新安江水电站第一台水轮发电机组正式投产发电的时间是?","choices":["1957 年","1959 年","1960 年","1965 年"],"answer":[2],"category":"劳动教育","duplicates":2}
+{"id":"labor-0024","type":"single","question":"大学生暑期社会实践活动的主题围绕什么展开意义重大?","choices":["城市经济发展","乡村旅游开发","美丽乡村建设","工业技术创新"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0025","type":"single","question":"工会的基本职责是什么?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0026","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法正确的是?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0027","type":"single","question":"心理健康的特点不包括以下哪一项?","choices":["智力超常","情绪稳定与愉快","良好的人际关系","健全的人格"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0028","type":"single","question":"以下哪种情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0029","type":"single","question":"大学生参与导师课题项目，是在谁的指引下通过专业技能服务乡村?","choices":["学校导师和企业导师","政府官员","乡村干部","社会志愿者"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0030","type":"single","question":"第三届国际心理卫生大会提出的心理健康标准有几条?","choices":["2 条","3 条","4 条","5 条"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0031","type":"single","question":"心理健康管理的宗旨是什么?","choices":["提高个体心理健康状态","预防心理问题与疾病发生","调动积极性，利用有限资源达到最大心理健康效果","对心理健康风险因子进行预防干预"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0032","type":"single","question":"习近平总书记在哪次会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0033","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬哪些精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0034","type":"single","question":"根据《劳动合同法》，建立劳动关系应当?","choices":["口头约定","订立书面劳动合同","通过微信确认","无需任何形式"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0035","type":"single","question":"工程设计质量控制的关键是建立什么体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0036","type":"single","question":"中国特色社会主义进入新时代，治水主要矛盾转化为?","choices":["人们对除水害兴水利的需求与水利工程能力不足的矛盾","人们对水资源水生态水环境的需求与水利行业监管能力不足的矛盾","人们对用水便捷的需求与水利设施分布不均的矛盾","人们对水景观建设的需求与水利规划滞后的矛盾"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0037","type":"single","question":"白居易在杭州刺史任上，通过什么方式解决农田灌溉问题?","choices":["开挖新河道","加高湖堤，修筑堤坝水闸","修建水库","引入其他水源"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0038","type":"single","question":"劳动教育的实践教学是以什么方式进行?","choices":["集中式","分散式","线上式","线下式"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0039","type":"single","question":"以下哪位人物体现水利工作者献身精神的典型代表?","choices":["大禹","刘馥","潘季驯","李冰"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0040","type":"single","question":"劳动合同应当采取什么形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0041","type":"single","question":"解除劳动关系时，经济补偿金=N+1 中的 “1” 代表什么?","choices":["一个月的绩效工资","一个月的奖金","额外支付劳动者一个月工资(代通知金)","一个月的加班工资"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0042","type":"single","question":"乡村振兴战略是习近平同志在哪次会议的报告中提出的?","choices":["党的十八大","党的十九大","党的二十大","全国两会"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0043","type":"single","question":"“手推磨产生的是封建主的社会，蒸汽磨产生的则是工业资本家的社会” 说明什么?","choices":["社会形态不受生产力影响","劳动创造历史受生产力水平制约","社会形态只与工具外观有关","劳动与社会发展无关"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0044","type":"single","question":"新安江水电站建成后形成的著名景观是?","choices":["西湖","千岛湖","太湖","鄱阳湖"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0045","type":"single","question":"以下哪部不是关于治水和水利管理方面的重要文献?","choices":["《史记河渠书》","《水经注》","《天工开物》","《河防一览》"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0046","type":"single","question":"大学生乡土劳动实践在乡村振兴中发挥的作用不包括?","choices":["提供资金支持","提供人才支持","促进文化传承","推动科技创新"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0047","type":"single","question":"小袁实习期间发生意外，因未建立劳动关系，单位承担什么责任?","choices":["劳动合同责任","雇主责任","无责任","连带责任"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0048","type":"single","question":"马克思主义劳动观认为，人与动物活动的根本区别在于?","choices":["人会休息，动物不会","人能被动适应世界，动物能主动改造世界","人有意识地积极改造世界，动物是本能活动","人不需要获取食物，动物需要"],"answer":[2],"category":"劳动教育","duplicates":2}
+{"id":"labor-0049","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错误的是?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0050","type":"single","question":"习近平总书记强调劳动教育要让学生懂得哪四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0051","type":"single","question":"劳动教育必修课程包含多少学时?","choices":["16学时","24学时","32学时","40学时"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0052","type":"single","question":"劳动教育实践项目在线平台记录的是什么?","choices":["课内劳动过程和结果","课外劳动过程和结果","课内外劳动过程和结果","仅劳动结果"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0053","type":"single","question":"“生活实验室”作为全校公共选修课，内容不包括以下哪项?","choices":["厨师技能比拼","急救技能专题","金融投资技巧","供配电技能实训"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0054","type":"single","question":"人类历史的真正舞台是( )?","choices":["单纯的物质生活","人类的劳动实践及所创造的成果","精神、意志或神灵","自然界的演变"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0055","type":"single","question":"劳动教育的本质是( )?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0056","type":"single","question":"用人单位使用实习生参加工伤保险的规定是( )?","choices":["强制参保","不得参保","自愿选择单险种参保","仅为特殊岗位参保"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0057","type":"single","question":"金风科技( )MW海上风机采用先进智能控制系统，可根据风况自动调整叶片角度，提高发电效率20%，降低运维成本30%，引领海上风电技术发展。","choices":["8","10","16","26"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0058","type":"single","question":"劳动在马克思主义理论中处于( )地位?","choices":["无关紧要的概念","贯穿马克思主义哲学、政治经济学和科学社会主义的核心概念","仅在科学社会主义中有提及","只与马克思主义政治经济学有关"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0059","type":"single","question":"以下( )情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0060","type":"single","question":"用人单位一般每日延长工作时间不得超过( )?","choices":["0.5 小时","1 小时","2 小时","3 小时"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0061","type":"single","question":"劳动法规定劳动者每日工作时间不得超过( )小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0062","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在( )补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0063","type":"single","question":"经济补偿的月工资计算基数是( )?","choices":["劳动合同解除前一个月的工资","劳动合同解除前六个月的平均工资","劳动合同解除或者终止前十二个月的平均工资","当地最低工资标准"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0064","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出( )新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0065","type":"single","question":"( )13年坚守青藏高原，扎根戈壁，创新精细化管理模式，为光伏电站高效运行提供有力保障。","choices":["项修波","麻迎辉","李家琦","廖吉星"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0066","type":"single","question":"工程设计质量控制的关键是建立( )体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0067","type":"single","question":"心理健康的评价原则不包括( )项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0068","type":"single","question":"以下( )项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0069","type":"single","question":"职工发生事故伤害，用人单位应自事故发生之日起( )内提出工伤认定申请?","choices":["15 日","30 日","45 日","60 日"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0070","type":"single","question":"马克思主义劳动观认为，人类社会历史发展归结于( )?","choices":["人的运气","人通过人的劳动而诞生的过程","神灵的意志","偶然事件"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0071","type":"single","question":"工伤认定的 “三工” 原则不包括以下( )项?","choices":["工作时间","工作场所","工作心情","工作原因"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0072","type":"single","question":"马克思墓碑上铭刻的话强调了( )?","choices":["解释世界的重要性","改变世界的重要性","哲学家的重要性","理论研究的重要性"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0073","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法对的是( )?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0074","type":"single","question":"关于劳动与劳动教育的关系，对的是( )?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0075","type":"single","question":"劳动合同应当采取( )形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0076","type":"single","question":"工业社会的到来对人类劳动有( )影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0077","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错的是( )?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0078","type":"single","question":"新时代的技能劳动需要劳动者具备( )?","choices":["仅需强壮的体魄","一定的专业技能和实践经验","无需学习新知识","只需要听从指挥"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0079","type":"single","question":"工会的基本职责是( )?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0080","type":"single","question":"习近平总书记强调劳动教育要让学生懂得( )四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0081","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬( )精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0082","type":"single","question":"习近平总书记在( )会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0083","type":"single","question":"习总书记在第七十五届联合国大会一般性辩论上的讲话中明确提出我国二氧化碳排放力争于( )年前达到峰值、努力争取( )年前实现碳中和。","choices":["2025 2050","2030 2050","2030 2060","2035 2060"],"answer":[2],"category":"劳动教育"}
+{"id":"labor-0084","type":"single","question":"新时代劳动的特征不包括以下( )?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0085","type":"single","question":"中共中央、国务院连续发布( )文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0086","type":"multi","question":"工程设计中服务精神的内涵包括哪些方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0087","type":"multi","question":"浙江省大学生乡村振兴创意大赛采用的模式包括哪些主体?","choices":["政府","学校","企业","乡村"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0088","type":"multi","question":"人类通过劳动创造历史受哪些因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0089","type":"multi","question":"以下关于劳动与社会关系的说法，正确的是?","choices":["劳动是社会性行为，会产生社会关系","不劳动就不需要与他人合作，社会关系简单","劳动分工精细化使社会团结更必要","劳动与社会关系的发展无关"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0090","type":"multi","question":"实习涉及的法律问题包括以下哪些方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0091","type":"multi","question":"劳动精神在理念认知上表现为?","choices":["全社会尊重劳动","全社会崇尚劳动","全社会热爱劳动","全社会参与劳动"],"answer":[0,1,2],"category":"劳动教育","duplicates":2}
+{"id":"labor-0092","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及哪些方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0093","type":"multi","question":"心理健康管理方式主要有哪些?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0094","type":"multi","question":"新安江水电站采用宽缝重力坝结构型式的优点有哪些?","choices":["节约水泥、降低扬压力","加快坝体混凝土散热速度","便于观测、检查和维修","增加坝体高度"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0095","type":"multi","question":"乡村振兴战略自实施以来，在哪些方面取得了显著成效?","choices":["农业发展","农村人居环境改善","乡村治理效能提升","城市工业发展"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0096","type":"multi","question":"新时代劳动教育应避免哪些误区?","choices":["认为劳动天然等同于劳动教育","只追求劳动设备和场地，忽视教育设计","仅关注劳动成果，忽略劳动情感态度价值观培养","不考虑学生精神需求，只基于谋生逻辑设计"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0097","type":"multi","question":"新时代劳动的类型有哪些?","choices":["脑力劳动","体力劳动","技能劳动","复合型劳动"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0098","type":"multi","question":"河长制的优势包括哪些?","choices":["明确责任主体","具备坚强政治性","造就 “无缝隙政府”","结合考核奖惩与职级晋升"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0099","type":"multi","question":"马克思主义劳动观的具体内容包括以下哪些方面?","choices":["劳动创造了人","劳动是全部社会关系产生和发展的基础","劳动是社会历史产生和发展的根本推动力","劳动对人类发展没有作用"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0100","type":"multi","question":"新时代劳动教育 “新” 的内涵体现在哪些方面?","choices":["技术含量或知识含量空前增大","劳动门槛将会空前提高","给人的压迫感降低","只强调体力劳动"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0101","type":"multi","question":"以下哪些情形属于解除劳动关系的情形?","choices":["双方协商解除劳动合同","劳动者单方解除劳动合同","用人单位单方解除劳动合同","劳动者自动放弃工作"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0102","type":"multi","question":"新安江水电站建成后的效益包括?","choices":["发电","防洪","供水","促进绿色发展"],"answer":[0,1,2,3],"category":"劳动教育","duplicates":2}
+{"id":"labor-0103","type":"multi","question":"工会在劳动法中的作用体现在哪些方面?","choices":["代表和维护劳动者的合法权益","对用人单位解除劳动合同提出意见","代表职工签订集体合同","监督用人单位遵守劳动法律、法规"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0104","type":"multi","question":"大学生乡土劳动实践在乡村振兴中的重要作用体现在哪些方面?","choices":["提供人才支持","促进文化传承","推动科技创新","加强城乡融合","增强社会责任感"],"answer":[0,1,2,3,4],"category":"劳动教育"}
+{"id":"labor-0105","type":"multi","question":"古代关于治水和水利管理方面的重要文献有?","choices":["《史记河渠书》","《水经注》","《河防一览》","《齐民要术》"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0106","type":"multi","question":"新安江水电站建设过程中，建设者们克服的困难有?","choices":["施工设备匮乏","上游围堰被洪水冲毁","左岸山坡大面积滑坡","移民安置困难"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0107","type":"multi","question":"新安江水电站 “三自” 精神的体现包括?","choices":["巧妙设计历经考验","自制设备自行施工","自主研发新技术","自行培养专业人才"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0108","type":"multi","question":"心理健康管理的基本要素包括哪些?","choices":["管理主体","管理客体","管理目的","管理手段"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0109","type":"multi","question":"劳动对人类的作用体现在哪些方面?","choices":["为人类提供物质资料","推动人类文化的产生和发展","使人不断发展和完善自身","使人与动物无区别"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0110","type":"multi","question":"新时代劳动的特征包括以下哪些方面?","choices":["多元化与个性化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0111","type":"multi","question":"劳动教育的目标包括哪些?","choices":["理解和形成马克思主义劳动观","体会劳动创造美好生活","培养勤俭、奋斗、创新、奉献的劳动精神","具备满足生存发展需要的基本劳动能力"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0112","type":"multi","question":"劳动教育必修课程的理论教学包括哪些形式?","choices":["超星在线微课学习","线下面对面授课","小组讨论","个人研究"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0113","type":"multi","question":"劳动教育的实践教学旨在实现哪些目标?","choices":["增强诚实劳动意识","积累职业经验","提升就业创业能力","树立正确择业观"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0114","type":"multi","question":"劳动教育实践项目在线平台的作用是什么?","choices":["自主选择劳动教育实践项目","记录劳动过程和结果","加强实际劳动技能和价值体认情况的考核","提供劳动教育理论学习资源"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0115","type":"multi","question":"工程设计中服务精神的内涵包括( )方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0116","type":"multi","question":"新能源领域劳动精神内涵体现在( )。","choices":["爱岗敬业:在平凡岗位上创造不平凡","艰苦奋斗:在恶劣环境中坚守初心","勇于创新:在技术突破中引领发展","甘于奉献:在默默付出中服务社会"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0117","type":"multi","question":"职工在单位团建活动中受伤认定为工伤，需考量( )方面?","choices":["活动的目的性","费用的承担","活动安排的内容","参与人员的组成"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0118","type":"multi","question":"关于在校大学生参保，以下说法对的是( )?","choices":["全日制大学生不属于基本养老保险参保范围","一般情况下在校大学生实习不能参加工伤保险","上海规定实习生可自愿选择单险种参加工伤保险","在校大学生可强制用人单位缴纳社保"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0119","type":"multi","question":"人类通过劳动创造历史受( )因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0120","type":"multi","question":"实习涉及的法律问题包括以下( )方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0121","type":"multi","question":"技术创新对新能源产业发展的推动作用有( )。","choices":["提升能源生产效率与降低成本","推动新能源产业可持续发展","增强能源系统稳定与可靠性","促进新能源大规模应用"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0122","type":"multi","question":"光伏产业面临的挑战有( )。如土地资源制约、储能技术瓶颈、电网接入与消纳困难等","choices":["土地资源制约","储能技术瓶颈","电网接入与消纳困难","受电价变化影响"],"answer":[0,1,2],"category":"劳动教育"}
+{"id":"labor-0123","type":"multi","question":"分布式光伏具有( )优势。","choices":["灵活性高","安装容量大","靠近用户端","减少输电损耗"],"answer":[0,2,3],"category":"劳动教育"}
+{"id":"labor-0124","type":"multi","question":"心理健康管理方式主要有( )?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育"}
+{"id":"labor-0125","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及( )方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0126","type":"multi","question":"风电行业为了更好地应对国际化发展与挑战，需要( )。","choices":["积极实施“走出去”战略。","加大研发投入，提升产品质量与技术水平，积极应对国际标准认证，提高产品国际竞争力，拓展海外市场。","加强国际合作与交流，引进先进技术和管理经验。","积极参与国际标准制定，提升我国风电产业话语权。"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0127","type":"multi","question":"新能源领域可以与( )等跨领域融合创新，提升新能源场站运维效率，提高设备运行可靠性，促进新能源产业朝着智能化发展。","choices":["新材料技术","信息技术","人工智能","大数据"],"answer":[0,1,2,3],"category":"劳动教育"}
+{"id":"labor-0128","type":"boolean","question":"新时代劳动精神的主题是创新创造精神。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0129","type":"boolean","question":"全日制大学生在学习期间可以认定为视同缴费年限。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0130","type":"boolean","question":"劳动不仅是人的本质规定，更是人类自身生产和再生产的创造过程。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0131","type":"boolean","question":"“生活实验室”作为全校公共选修课，不包括急救技能专题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0132","type":"boolean","question":"劳动教育是坚持中国特色社会主义教育道路的内在要求。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0133","type":"boolean","question":"当代工匠、技术能手、道德模范都可以作为高校劳动教育的柔性师资。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0134","type":"boolean","question":"心理健康管理是全面健康管理的核心与重要前提基础。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0135","type":"boolean","question":"人的生产力水平不会影响人类通过劳动创造的历史。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0136","type":"boolean","question":"大学劳动教育的价值的根基是提升知识和技能素养。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":3}
+{"id":"labor-0137","type":"boolean","question":"新时代劳动教育应结合学生的精神性需求和自我实现进行谋划。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0138","type":"boolean","question":"新安江水电站是我国第一座大型水电站，完全靠中国人自己勘测、选址、设计、施工、制造完成。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0139","type":"boolean","question":"即将毕业的大学生以就业为目的签订劳动合同并符合条件的，可以建立劳动关系。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0140","type":"boolean","question":"新安江水电站建成后造就了千岛湖，未对当地生态和社会产生影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0141","type":"boolean","question":"科学及其技术的进步使得人类可以不用或减少劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0142","type":"boolean","question":"劳动教育实践项目在线平台不记录劳动过程，只记录结果。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0143","type":"boolean","question":"劳动精神是中华传统文化的优秀基因。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0144","type":"boolean","question":"用人单位延长劳动者工作时间没有限制。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0145","type":"boolean","question":"乡土劳动实践是指参与乡村地区的工业生产活动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0146","type":"boolean","question":"职工在参加单位组织的团建活动中受伤一定属于工伤。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0147","type":"boolean","question":"劳动是人类最基本和最重要的社会实践，是人的本质活动。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0148","type":"boolean","question":"大学劳动教育需要结合产业新业态、劳动新形态，充分时代性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":3}
+{"id":"labor-0149","type":"boolean","question":"心理健康的判断与评价中，看社会功能是指能否像正常人一样生活、工作、学习、娱乐。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0150","type":"boolean","question":"劳动教育内容需要根据不同学段、类型学生特点进行差别化设计。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0151","type":"boolean","question":"农业农村农民问题是关系国计民生的根本性问题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0152","type":"boolean","question":"在新时代，劳动的准入门槛因知识含量增加而提高。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0153","type":"boolean","question":"人类社会历史发展与劳动实践无关。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0154","type":"boolean","question":"劳动教育的实践教学旨在培养学生的公共服务意识。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0155","type":"boolean","question":"工程设计质量是工程建设的生命线。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0156","type":"boolean","question":"马克思主义认为劳动是推动人类社会进步的根本力量。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0157","type":"boolean","question":"劳动教育是中国特色社会主义教育的本质属性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0158","type":"boolean","question":"劳动教育是中国特色社会主义教育制度的重要内容。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0159","type":"boolean","question":"未来劳动者应对未来劳动需要提高创新意识和创新能力，在实践的过程中拥有独立思考的能力，没有良好的沟通与协作能力也可以照样完成任务，所以可以不重视沟通和协作。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0160","type":"boolean","question":"在马克思主义劳动观中，劳动仅对人类的物质生活有作用，对精神世界无影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0161","type":"boolean","question":"马克思主义劳动观奠定了劳动教育促进人自由全面发展的逻辑基点。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","duplicates":2}
+{"id":"labor-0162","type":"boolean","question":"用人单位解除劳动合同，无需听取工会意见。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","duplicates":2}
+{"id":"labor-0163","type":"boolean","question":"大学生在乡土劳动实践中可以将城市的先进理念和技术带到农村。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0164","type":"boolean","question":"随着科学技术的发展和社会的进步，体力劳动的比重和强度不断减小，而需要脑力和神经系统紧张的作业愈来愈多。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0165","type":"boolean","question":"新“劳动者”大范围地持续、深入替代传统劳动，对被替代的现有劳动者完全没有影响，我们对此无需过度关注。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0166","type":"boolean","question":"高校劳动教育的师资主要是分管学生工作的辅导员。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0167","type":"boolean","question":"马克思把“教育与生产劳动相结合”视为培养全面发展人的唯一方法。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}
+{"id":"labor-0168","type":"boolean","question":"大学劳动教育的主要形式是日常生活劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0169","type":"boolean","question":"新时代劳动教育只需基于谋生的逻辑进行设计。","choices":["正确","错误"],"answer":[1],"category":"劳动教育"}
+{"id":"labor-0170","type":"boolean","question":"与劳动者签订书面劳动合同是用人单位的法定义务。","choices":["正确","错误"],"answer":[0],"category":"劳动教育"}

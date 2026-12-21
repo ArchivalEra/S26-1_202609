@@ -4,21 +4,15 @@
   "description": "S26-1 内置劳动教育题库离线检索工具（只读，170 题），支持关键词分词、全角半角与数字连接符对齐与题型筛选。",
   "parent": {
     "label": "工具包",
-    "path": "工具包/",
-    "mdPath": "工具包/index.md"
+    "path": "工具包/"
   },
-  "license": {
-    "id": "MPL-2.0",
-    "url": "https://www.mozilla.org/en-US/MPL/2.0/"
-  },
-  "disclaimer": "纯本地离线运行 · 原题版权归原出题方所有，本工具仅作个人学习整理。",
   "slashOwner": "tool",
   "fragment": "fragment.html",
   "styles": [
-    "tool.css"
+    "../_shared/qbank-search/tool.css"
   ],
   "scripts": [
-    "tool.js"
+    "../_shared/qbank-search/tool.js"
   ],
   "data": [
     {
