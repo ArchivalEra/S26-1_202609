@@ -57,21 +57,12 @@
       "localLicense": "assets/js-yaml/LICENSE",
       "copyright": "Copyright (C) 2011-2015 by Vitaly Puzrin"
     },
-    "qsearch_labor": {
-      "name": "qbank-search 劳动教育题库离线搜索",
+    "qbank_search": {
+      "name": "qbank-search 离线题库搜索组件（劳动教育题库 / 自定义题库共用）",
       "version": "0.1.0",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "工具包/劳动教育题库/LICENSE",
-      "source": "https://github.com/ArchivalEra/S26-1_202609/tree/20261130_1455",
-      "copyright": "Copyright (c) 2026 ArchivalEra"
-    },
-    "qsearch_custom": {
-      "name": "qbank-search 自定义题库（JSONL）离线搜索",
-      "version": "0.1.0",
-      "license": "MPL-2.0",
-      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
-      "localLicense": "工具包/自定义题库/LICENSE",
       "source": "https://github.com/ArchivalEra/S26-1_202609/tree/20261130_1455",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     }

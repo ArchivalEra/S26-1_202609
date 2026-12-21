@@ -175,8 +175,7 @@ console.log(`[build] Copied offline assets to dist/assets/`);
       const pinnedUrl = `https://github.com/ArchivalEra/S26-1_202609/tree/${sha}`;
       if (licDoc.source) licDoc.source = pinnedUrl;
       if (licDoc.components?.site_code?.source) licDoc.components.site_code.source = pinnedUrl;
-      if (licDoc.components?.qsearch_labor?.source) licDoc.components.qsearch_labor.source = pinnedUrl;
-      if (licDoc.components?.qsearch_custom?.source) licDoc.components.qsearch_custom.source = pinnedUrl;
+      if (licDoc.components?.qbank_search?.source) licDoc.components.qbank_search.source = pinnedUrl;
       const out = `${JSON.stringify(licDoc, null, 2)}\n`;
       if (!fs.existsSync(distLicPath) || fs.readFileSync(distLicPath, 'utf8') !== out) {
         const tmpPath = distLicPath + '.tmp';
@@ -779,6 +778,7 @@ const NAV_STRUCTURE = [
               { label: "12-03-异步电机转矩与稳态", path: "课程总览/电机学/课堂笔记/12-03-异步电机转矩与稳态.md" },
               { label: "12-17-异步电机起动与调速", path: "课程总览/电机学/课堂笔记/12-17-异步电机起动与调速.md" },
               { label: "12-17-晚-同步电机并网", path: "课程总览/电机学/课堂笔记/12-17-晚-同步电机并网.md" },
+              { label: "12-18-电枢反应与调相机", path: "课程总览/电机学/课堂笔记/12-18-电枢反应与调相机.md" },
             ]
           },
           { label: "原始资料", path: "课程总览/电机学/原始资料/index.md" }
@@ -792,7 +792,8 @@ const NAV_STRUCTURE = [
           { label: "课堂笔记", path: "课程总览/劳动教育/课堂笔记/index.md",
             children: [
               { label: "10-26-劳动教育导论与考核", path: "课程总览/劳动教育/课堂笔记/10-26-劳动教育导论与考核.md" },
-              { label: "11-23-劳动关系与保障", path: "课程总览/劳动教育/课堂笔记/11-23-劳动关系与保障.md" }
+              { label: "11-23-劳动关系与保障", path: "课程总览/劳动教育/课堂笔记/11-23-劳动关系与保障.md" },
+              { label: "12-21-专业劳动教育与结课", path: "课程总览/劳动教育/课堂笔记/12-21-专业劳动教育与结课.md" }
             ]
           },
           { label: "原始资料", path: "课程总览/劳动教育/原始资料/index.md" }
@@ -847,7 +848,8 @@ const NAV_STRUCTURE = [
               { label: "11-16-科技创新与双碳转型", path: "课程总览/电气前沿/课堂笔记/11-16-科技创新与双碳转型.md" },
               { label: "11-23-新型电力系统建设", path: "课程总览/电气前沿/课堂笔记/11-23-新型电力系统建设.md" },
               { label: "11-30-新型电力系统关键技术", path: "课程总览/电气前沿/课堂笔记/11-30-新型电力系统关键技术.md" },
-              { label: "12-14-电力现货与电价机制", path: "课程总览/电气前沿/课堂笔记/12-14-电力现货与电价机制.md" }
+              { label: "12-14-电力现货与电价机制", path: "课程总览/电气前沿/课堂笔记/12-14-电力现货与电价机制.md" },
+              { label: "12-21-电力交易与量化决策", path: "课程总览/电气前沿/课堂笔记/12-21-电力交易与量化决策.md" }
             ]
           },
           { label: "原始资料", path: "课程总览/电气前沿/原始资料/index.md" }

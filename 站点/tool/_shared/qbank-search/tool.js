@@ -914,6 +914,7 @@ const els = {
   results: requireEl                ("results"),
   loadMoreBtn: requireEl                   ("load-more-btn"),
   importBtn: document.getElementById("import-btn")                            ,
+  exportAnkiBtn: document.getElementById("export-anki-btn")                            ,
   resetBtn: document.getElementById("reset-btn")                            ,
   fileInput: document.getElementById("file-input")                           ,
   dropOverlay: document.getElementById("drop-overlay")                         ,
@@ -1075,6 +1076,7 @@ function renderHeader()       {
   if (state.bankNote) parts.push(state.bankNote);
   els.subtitle.textContent = parts.join(" · ");
   if (els.resetBtn) els.resetBtn.hidden = IS_CUSTOM_MODE ? state.items.length === 0 : true;
+  if (els.exportAnkiBtn) els.exportAnkiBtn.hidden = state.items.length === 0;
   if (els.specDetails) els.specDetails.open = state.items.length === 0;
 }
 
@@ -1483,6 +1485,85 @@ if (els.copyExampleBtn && els.exampleCode) {
     void copyText(`${(exampleCode.textContent ?? "").trim()}\n`, "示例 JSONL");
   });
 }
+function escapeAnkiHtml(text        )         {
+  return String(text ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\t", " ")
+    .replace(/\r\n|\r|\n/g, "<br>");
+}
+
+function formatAnkiTag(raw        )         {
+  return String(raw ?? "").trim().replace(/\s+/g, "_");
+}
+
+function formatAnkiChoiceAnswer(choices          , indices          )         {
+  return indices.map((idx) => `${choiceKey(idx)}. ${choices[idx] ?? ""}`).map(escapeAnkiHtml).join("<br>");
+}
+
+function buildAnkiTsv(items                    , bankName        )         {
+  const lines = [
+    "#separator:tab",
+    "#html:true",
+    "#guid column:1",
+    "#tags column:4",
+  ];
+  const deckTag = formatAnkiTag(bankName);
+  for (const item of items) {
+    const typeLabel = TYPE_LABELS[item.type] ?? item.type;
+    const stem = `[${escapeAnkiHtml(typeLabel)}] ${escapeAnkiHtml(item.question)}`;
+    let front = stem;
+    let back = "";
+    if (item.type === "boolean") {
+      back = `<b>${escapeAnkiHtml(formatAnswerText(item.choices, item.answer, item.type))}</b>`;
+    } else {
+      const optionsHtml = item.choices
+        .map((choice, idx) => `${choiceKey(idx)}. ${escapeAnkiHtml(choice)}`)
+        .join("<br>");
+      front = `${stem}<br>${optionsHtml}`;
+      const keys = item.answer.map((idx) => choiceKey(idx)).join("、");
+      back = `<b>${escapeAnkiHtml(keys)}</b><br>${formatAnkiChoiceAnswer(item.choices, item.answer)}`;
+    }
+    if (item.altAnswers && item.altAnswers.length > 0) {
+      const altText = item.altAnswers
+        .map((alt) =>
+          item.type === "boolean"
+            ? escapeAnkiHtml(formatAnswerText(item.choices, alt, item.type))
+            : escapeAnkiHtml(alt.map((idx) => choiceKey(idx)).join("、")),
+        )
+        .join(" / ");
+      back += `<br><small>备选答案：${altText}</small>`;
+    }
+    const tags = [];
+    for (const rawTag of [deckTag, formatAnkiTag(item.category), formatAnkiTag(typeLabel)]) {
+      if (rawTag && !tags.includes(rawTag)) tags.push(rawTag);
+    }
+    const guid = String(item.id).replace(/[\t\r\n]+/g, "");
+    lines.push([guid, front, back, tags.join(" ")].join("\t"));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+if (els.exportAnkiBtn) {
+  els.exportAnkiBtn.addEventListener("click", () => {
+    if (state.items.length === 0) return;
+    const tsv = buildAnkiTsv(state.items, state.bankName);
+    const safeBase = state.bankName.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "") || "qbank";
+    const filename = `${safeBase}-anki.txt`;
+    const blob = new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已导出 ${state.items.length} 题：${filename}`);
+  });
+}
+
 if (els.downloadExampleBtn && els.exampleCode) {
   const exampleCode = els.exampleCode;
   els.downloadExampleBtn.addEventListener("click", () => {

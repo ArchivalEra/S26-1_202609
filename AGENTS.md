@@ -5,6 +5,8 @@
 ## 真相源与路由
 
 - **文档与状态**：原则与判据住 [PRINCIPLES.md](./PRINCIPLES.md)；活状态与计数住 [STATE.md](./STATE.md) 与 `FACTS.json`（引用写 `[[键名]]`）；悬案与已定案不变式住 `questions/*.md` 与 `invariants.json`；踩坑历史住 [HISTORY.md](./HISTORY.md)；新会话现算状态跑 `python3 zreflect/next.py`。
+- **查最后一次整理的录音时间**：用户问「最后一次整理的录音时间」时，只执行这一条指令：
+  `python3 /mnt/hdd/study/工具/录音检索.py --latest`
 - **外部仓与工具**：学习通扫缺/抓题/下载走 `/mnt/hdd/t3code-projects/Chaoxing-Full-Control`（`chaoxing_mcp` / `chaoxing-fc` / `chaoxing-diff`，守则见其 `skills/chaoxing-full-control/SKILL.md`）；电路模拟与出图外包 `/mnt/hdd/t3code-projects/GeneralElectric`；手写字迹真集在 `/mnt/hdd/handwriting_lab/profiles/<person_id>/canonical/`；`docfix`/`ocr` 见 `/mnt/hdd/agent-tools/README.md`。
 
 ## 无法钩子化的常驻红线
