@@ -1076,8 +1076,8 @@
             <p class="subtitle" id="bank-subtitle">加载中…</p>
           </div>
           <div class="bank-actions">
-            <input id="file-input" type="file" accept=".txt,.json,text/plain,application/json" hidden />
-            <button type="button" class="btn" id="import-btn">导入本地题库 (.txt/.json)</button>
+            <input id="file-input" type="file" accept=".jsonl,application/x-ndjson" hidden />
+            <button type="button" class="btn" id="import-btn">导入本地题库 (.jsonl)</button>
             <button type="button" class="btn" id="reset-btn" hidden>切回内置题库</button>
           </div>
         </div>
@@ -1106,7 +1106,7 @@
                   <span class="visually-hidden">搜索范围</span>
                   <select id="mode" class="scope-select">
                     <option value="all">搜全部字段</option>
-                    <option value="title">只搜题干</option>
+                    <option value="question">只搜题干</option>
                     <option value="answer">只搜答案</option>
                   </select>
                 </label>
@@ -1147,11 +1147,180 @@
     </div>
 
     <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
-      <div class="drop-box">松开以在本地载入题库（.txt / .json）</div>
+      <div class="drop-box">松开以在本地载入题库（.jsonl）</div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script id="bank-data" type="application/json">{"title":"劳动教育题库","note":"原文档 209 条，已自动合并 39 条重复题（0 冲突）","rawCount":209,"uniqueCount":170,"duplicatesMerged":39,"conflicts":0,"items":[{"id":1,"type":"单选","category":"劳动教育","title":"劳动教育必修课程中，理论教学和实践教学各占多少学时?","answer":"16学时理论，16学时实践","options":["16学时理论，16学时实践","10学时理论，22学时实践","20学时理论，12学时实践","24学时理论，8学时实践"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":2},{"id":2,"type":"单选","category":"劳动教育","title":"用人单位自用工之日起未订立书面劳动合同，应在多久内补订?","answer":"一个月内","options":["半个月内","一个月内","两个月内","三个月内"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":3,"type":"单选","category":"劳动教育","title":"劳动教育的本质是什么?","answer":"教育实践","options":["生产实践","教育实践","休闲活动","体力锻炼"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":4,"type":"单选","category":"劳动教育","title":"关于劳动与劳动教育的关系，正确的是?","answer":"劳动教育是教育实践而非生产实践","options":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":5,"type":"单选","category":"劳动教育","title":"劳动如何影响社会关系?","answer":"劳动促进社会分工协作，发展复杂社会关系","options":["劳动与社会关系无关","劳动使人的社会关系更简单","劳动促进社会分工协作，发展复杂社会关系","劳动只影响个人生活，不影响社会关系"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":2},{"id":6,"type":"单选","category":"劳动教育","title":"新时代劳动的特征不包括以下哪一项?","answer":"单一化与标准化","options":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":7,"type":"单选","category":"劳动教育","title":"以下哪项不是古代水利工程?","answer":"三峡大坝","options":["三峡大坝","都江堰","西湖白堤","芍陂"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":8,"type":"单选","category":"劳动教育","title":"新安江水电站建造的主要原因是?","answer":"解决华东地区电力困难","options":["发展旅游业","解决华东地区电力困难","治理新安江水患","发展航运"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":9,"type":"单选","category":"劳动教育","title":"中共中央、国务院连续发布什么文件，对全面推进乡村振兴作出总体部署?","answer":"中央一号文件","options":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":10,"type":"单选","category":"劳动教育","title":"以下哪项不属于大学生参加乡土劳动实践的形式?","answer":"城市商业活动","options":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":11,"type":"单选","category":"劳动教育","title":"新时代劳动准入门槛提高的主要原因是?","answer":"劳动知识含量不断增加","options":["体力要求不断降低","劳动知识含量不断增加","劳动人数不断减少","劳动时间不断缩短"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":12,"type":"单选","category":"劳动教育","title":"在新时代，劳动给人的压迫感降低主要体现在?","answer":"劳动自由度空前提高","options":["劳动时间和空间限制增多","劳动自由度空前提高","劳动强度不断加大","劳动报酬不断减少"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":13,"type":"单选","category":"劳动教育","title":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出什么新要求?","answer":"干在实处、走在前列、勇立潮头","options":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":14,"type":"单选","category":"劳动教育","title":"全日制在校大学生是否具备建立劳动关系的主体资格?","answer":"不具备，被排除在劳动者范围之外","options":["具备，与普通劳动者相同","不具备，被排除在劳动者范围之外","部分具备，视情况而定","完全由用人单位决定"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":15,"type":"单选","category":"劳动教育","title":"工业社会的到来对人类劳动有什么影响?","answer":"人改造世界的能力大大提高","options":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":16,"type":"单选","category":"劳动教育","title":"劳动教育被纳入了党的教育方针的哪一年?","answer":"2018年","options":["2016年","2017年","2018年","2019年"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":2},{"id":17,"type":"单选","category":"劳动教育","title":"心理健康的评价原则不包括哪一项?","answer":"人格的绝对稳定性","options":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":18,"type":"单选","category":"劳动教育","title":"一般情况下，全日制在校学生与用人单位的关系属于?","answer":"雇佣或劳务关系","options":["劳动关系","雇佣或劳务关系","无任何关系","合作关系"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":19,"type":"单选","category":"劳动教育","title":"劳动法规定劳动者每日工作时间不得超过多少小时?","answer":"8 小时","options":["6 小时","8 小时","10 小时","12 小时"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":20,"type":"单选","category":"劳动教育","title":"2024 年浙江月工资最低标准第一档是多少?","answer":"2490 元","options":["2490 元","2260 元","2010 元","1800 元"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":21,"type":"单选","category":"劳动教育","title":"工程设计中寻求功能与造价平衡时，不需要考虑的是?","answer":"施工单位的利润","options":["建设方成本投入要求","建筑舒适度","未来社会发展需求","施工单位的利润"],"optionKeys":["A","B","C","D"],"answerKeys":["D"],"duplicates":2},{"id":22,"type":"单选","category":"劳动教育","title":"全日制大学生能否自愿缴费参加养老保险?","answer":"不可以，不属于参保范围","options":["可以，完全自愿","不可以，不属于参保范围","经学校同意可以","经社保部门批准可以"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":23,"type":"单选","category":"劳动教育","title":"新安江水电站第一台水轮发电机组正式投产发电的时间是?","answer":"1960 年","options":["1957 年","1959 年","1960 年","1965 年"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":2},{"id":24,"type":"单选","category":"劳动教育","title":"大学生暑期社会实践活动的主题围绕什么展开意义重大?","answer":"美丽乡村建设","options":["城市经济发展","乡村旅游开发","美丽乡村建设","工业技术创新"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":25,"type":"单选","category":"劳动教育","title":"工会的基本职责是什么?","answer":"维护职工合法权益","options":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":26,"type":"单选","category":"劳动教育","title":"关于实习或兼职中的 “三方协议”，以下说法正确的是?","answer":"是保护实习学生合法权益的重要依据","options":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":27,"type":"单选","category":"劳动教育","title":"心理健康的特点不包括以下哪一项?","answer":"智力超常","options":["智力超常","情绪稳定与愉快","良好的人际关系","健全的人格"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":28,"type":"单选","category":"劳动教育","title":"以下哪种情况可以认定大学生与用人单位形成劳动合同关系?","answer":"即将毕业大学生以就业为目的签订劳动合同并接受管理","options":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":29,"type":"单选","category":"劳动教育","title":"大学生参与导师课题项目，是在谁的指引下通过专业技能服务乡村?","answer":"学校导师和企业导师","options":["学校导师和企业导师","政府官员","乡村干部","社会志愿者"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":30,"type":"单选","category":"劳动教育","title":"第三届国际心理卫生大会提出的心理健康标准有几条?","answer":"4 条","options":["2 条","3 条","4 条","5 条"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":31,"type":"单选","category":"劳动教育","title":"心理健康管理的宗旨是什么?","answer":"调动积极性，利用有限资源达到最大心理健康效果","options":["提高个体心理健康状态","预防心理问题与疾病发生","调动积极性，利用有限资源达到最大心理健康效果","对心理健康风险因子进行预防干预"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":32,"type":"单选","category":"劳动教育","title":"习近平总书记在哪次会议上首次将劳动教育纳入党的教育方针?","answer":"全国教育大会","options":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":33,"type":"单选","category":"劳动教育","title":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬哪些精神?","answer":"劳模精神、劳动精神、工匠精神","options":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":34,"type":"单选","category":"劳动教育","title":"根据《劳动合同法》，建立劳动关系应当?","answer":"订立书面劳动合同","options":["口头约定","订立书面劳动合同","通过微信确认","无需任何形式"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":35,"type":"单选","category":"劳动教育","title":"工程设计质量控制的关键是建立什么体系?","answer":"严格的质量控制体系","options":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":36,"type":"单选","category":"劳动教育","title":"中国特色社会主义进入新时代，治水主要矛盾转化为?","answer":"人们对水资源水生态水环境的需求与水利行业监管能力不足的矛盾","options":["人们对除水害兴水利的需求与水利工程能力不足的矛盾","人们对水资源水生态水环境的需求与水利行业监管能力不足的矛盾","人们对用水便捷的需求与水利设施分布不均的矛盾","人们对水景观建设的需求与水利规划滞后的矛盾"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":37,"type":"单选","category":"劳动教育","title":"白居易在杭州刺史任上，通过什么方式解决农田灌溉问题?","answer":"加高湖堤，修筑堤坝水闸","options":["开挖新河道","加高湖堤，修筑堤坝水闸","修建水库","引入其他水源"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":38,"type":"单选","category":"劳动教育","title":"劳动教育的实践教学是以什么方式进行?","answer":"分散式","options":["集中式","分散式","线上式","线下式"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":2},{"id":39,"type":"单选","category":"劳动教育","title":"以下哪位人物体现水利工作者献身精神的典型代表?","answer":"大禹","options":["大禹","刘馥","潘季驯","李冰"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":40,"type":"单选","category":"劳动教育","title":"劳动合同应当采取什么形式?","answer":"书面形式","options":["口头形式","书面形式","电子形式","任意形式"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":41,"type":"单选","category":"劳动教育","title":"解除劳动关系时，经济补偿金=N+1 中的 “1” 代表什么?","answer":"额外支付劳动者一个月工资(代通知金)","options":["一个月的绩效工资","一个月的奖金","额外支付劳动者一个月工资(代通知金)","一个月的加班工资"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":42,"type":"单选","category":"劳动教育","title":"乡村振兴战略是习近平同志在哪次会议的报告中提出的?","answer":"党的十九大","options":["党的十八大","党的十九大","党的二十大","全国两会"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":43,"type":"单选","category":"劳动教育","title":"“手推磨产生的是封建主的社会，蒸汽磨产生的则是工业资本家的社会” 说明什么?","answer":"劳动创造历史受生产力水平制约","options":["社会形态不受生产力影响","劳动创造历史受生产力水平制约","社会形态只与工具外观有关","劳动与社会发展无关"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":44,"type":"单选","category":"劳动教育","title":"新安江水电站建成后形成的著名景观是?","answer":"千岛湖","options":["西湖","千岛湖","太湖","鄱阳湖"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":45,"type":"单选","category":"劳动教育","title":"以下哪部不是关于治水和水利管理方面的重要文献?","answer":"《天工开物》","options":["《史记河渠书》","《水经注》","《天工开物》","《河防一览》"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":46,"type":"单选","category":"劳动教育","title":"大学生乡土劳动实践在乡村振兴中发挥的作用不包括?","answer":"提供资金支持","options":["提供资金支持","提供人才支持","促进文化传承","推动科技创新"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":47,"type":"单选","category":"劳动教育","title":"小袁实习期间发生意外，因未建立劳动关系，单位承担什么责任?","answer":"雇主责任","options":["劳动合同责任","雇主责任","无责任","连带责任"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":48,"type":"单选","category":"劳动教育","title":"马克思主义劳动观认为，人与动物活动的根本区别在于?","answer":"人有意识地积极改造世界，动物是本能活动","options":["人会休息，动物不会","人能被动适应世界，动物能主动改造世界","人有意识地积极改造世界，动物是本能活动","人不需要获取食物，动物需要"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":2},{"id":49,"type":"单选","category":"劳动教育","title":"以下关于新时代劳动内涵中技术含量的说法，错误的是?","answer":"劳动内容知识含量空前减小","options":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":50,"type":"单选","category":"劳动教育","title":"习近平总书记强调劳动教育要让学生懂得哪四项道理?","answer":"劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","options":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":51,"type":"单选","category":"劳动教育","title":"劳动教育必修课程包含多少学时?","answer":"32学时","options":["16学时","24学时","32学时","40学时"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":52,"type":"单选","category":"劳动教育","title":"劳动教育实践项目在线平台记录的是什么?","answer":"课内外劳动过程和结果","options":["课内劳动过程和结果","课外劳动过程和结果","课内外劳动过程和结果","仅劳动结果"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":53,"type":"单选","category":"劳动教育","title":"“生活实验室”作为全校公共选修课，内容不包括以下哪项?","answer":"金融投资技巧","options":["厨师技能比拼","急救技能专题","金融投资技巧","供配电技能实训"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":54,"type":"单选","category":"劳动教育","title":"人类历史的真正舞台是( )?","answer":"人类的劳动实践及所创造的成果","options":["单纯的物质生活","人类的劳动实践及所创造的成果","精神、意志或神灵","自然界的演变"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":55,"type":"单选","category":"劳动教育","title":"劳动教育的本质是( )?","answer":"教育实践","options":["生产实践","教育实践","休闲活动","体力锻炼"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":56,"type":"单选","category":"劳动教育","title":"用人单位使用实习生参加工伤保险的规定是( )?","answer":"自愿选择单险种参保","options":["强制参保","不得参保","自愿选择单险种参保","仅为特殊岗位参保"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":57,"type":"单选","category":"劳动教育","title":"金风科技( )MW海上风机采用先进智能控制系统，可根据风况自动调整叶片角度，提高发电效率20%，降低运维成本30%，引领海上风电技术发展。","answer":"16","options":["8","10","16","26"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":58,"type":"单选","category":"劳动教育","title":"劳动在马克思主义理论中处于( )地位?","answer":"贯穿马克思主义哲学、政治经济学和科学社会主义的核心概念","options":["无关紧要的概念","贯穿马克思主义哲学、政治经济学和科学社会主义的核心概念","仅在科学社会主义中有提及","只与马克思主义政治经济学有关"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":59,"type":"单选","category":"劳动教育","title":"以下( )情况可以认定大学生与用人单位形成劳动合同关系?","answer":"即将毕业大学生以就业为目的签订劳动合同并接受管理","options":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":60,"type":"单选","category":"劳动教育","title":"用人单位一般每日延长工作时间不得超过( )?","answer":"1 小时","options":["0.5 小时","1 小时","2 小时","3 小时"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":61,"type":"单选","category":"劳动教育","title":"劳动法规定劳动者每日工作时间不得超过( )小时?","answer":"8 小时","options":["6 小时","8 小时","10 小时","12 小时"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":62,"type":"单选","category":"劳动教育","title":"用人单位自用工之日起未订立书面劳动合同，应在( )补订?","answer":"一个月内","options":["半个月内","一个月内","两个月内","三个月内"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":63,"type":"单选","category":"劳动教育","title":"经济补偿的月工资计算基数是( )?","answer":"劳动合同解除或者终止前十二个月的平均工资","options":["劳动合同解除前一个月的工资","劳动合同解除前六个月的平均工资","劳动合同解除或者终止前十二个月的平均工资","当地最低工资标准"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":64,"type":"单选","category":"劳动教育","title":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出( )新要求?","answer":"干在实处、走在前列、勇立潮头","options":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":65,"type":"单选","category":"劳动教育","title":"( )13年坚守青藏高原，扎根戈壁，创新精细化管理模式，为光伏电站高效运行提供有力保障。","answer":"麻迎辉","options":["项修波","麻迎辉","李家琦","廖吉星"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":66,"type":"单选","category":"劳动教育","title":"工程设计质量控制的关键是建立( )体系?","answer":"严格的质量控制体系","options":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":67,"type":"单选","category":"劳动教育","title":"心理健康的评价原则不包括( )项?","answer":"人格的绝对稳定性","options":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":68,"type":"单选","category":"劳动教育","title":"以下( )项不属于大学生参加乡土劳动实践的形式?","answer":"城市商业活动","options":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":69,"type":"单选","category":"劳动教育","title":"职工发生事故伤害，用人单位应自事故发生之日起( )内提出工伤认定申请?","answer":"30 日","options":["15 日","30 日","45 日","60 日"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":70,"type":"单选","category":"劳动教育","title":"马克思主义劳动观认为，人类社会历史发展归结于( )?","answer":"人通过人的劳动而诞生的过程","options":["人的运气","人通过人的劳动而诞生的过程","神灵的意志","偶然事件"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":71,"type":"单选","category":"劳动教育","title":"工伤认定的 “三工” 原则不包括以下( )项?","answer":"工作心情","options":["工作时间","工作场所","工作心情","工作原因"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":72,"type":"单选","category":"劳动教育","title":"马克思墓碑上铭刻的话强调了( )?","answer":"改变世界的重要性","options":["解释世界的重要性","改变世界的重要性","哲学家的重要性","理论研究的重要性"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":73,"type":"单选","category":"劳动教育","title":"关于实习或兼职中的 “三方协议”，以下说法对的是( )?","answer":"是保护实习学生合法权益的重要依据","options":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":74,"type":"单选","category":"劳动教育","title":"关于劳动与劳动教育的关系，对的是( )?","answer":"劳动教育是教育实践而非生产实践","options":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":75,"type":"单选","category":"劳动教育","title":"劳动合同应当采取( )形式?","answer":"书面形式","options":["口头形式","书面形式","电子形式","任意形式"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":76,"type":"单选","category":"劳动教育","title":"工业社会的到来对人类劳动有( )影响?","answer":"人改造世界的能力大大提高","options":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":77,"type":"单选","category":"劳动教育","title":"以下关于新时代劳动内涵中技术含量的说法，错的是( )?","answer":"劳动内容知识含量空前减小","options":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":78,"type":"单选","category":"劳动教育","title":"新时代的技能劳动需要劳动者具备( )?","answer":"一定的专业技能和实践经验","options":["仅需强壮的体魄","一定的专业技能和实践经验","无需学习新知识","只需要听从指挥"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":79,"type":"单选","category":"劳动教育","title":"工会的基本职责是( )?","answer":"维护职工合法权益","options":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":80,"type":"单选","category":"劳动教育","title":"习近平总书记强调劳动教育要让学生懂得( )四项道理?","answer":"劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","options":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":81,"type":"单选","category":"劳动教育","title":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬( )精神?","answer":"劳模精神、劳动精神、工匠精神","options":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":82,"type":"单选","category":"劳动教育","title":"习近平总书记在( )会议上首次将劳动教育纳入党的教育方针?","answer":"全国教育大会","options":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"optionKeys":["A","B","C","D"],"answerKeys":["B"],"duplicates":1},{"id":83,"type":"单选","category":"劳动教育","title":"习总书记在第七十五届联合国大会一般性辩论上的讲话中明确提出我国二氧化碳排放力争于( )年前达到峰值、努力争取( )年前实现碳中和。","answer":"2030 2060","options":["2025 2050","2030 2050","2030 2060","2035 2060"],"optionKeys":["A","B","C","D"],"answerKeys":["C"],"duplicates":1},{"id":84,"type":"单选","category":"劳动教育","title":"新时代劳动的特征不包括以下( )?","answer":"单一化与标准化","options":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":85,"type":"单选","category":"劳动教育","title":"中共中央、国务院连续发布( )文件，对全面推进乡村振兴作出总体部署?","answer":"中央一号文件","options":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"optionKeys":["A","B","C","D"],"answerKeys":["A"],"duplicates":1},{"id":86,"type":"多选","category":"劳动教育","title":"工程设计中服务精神的内涵包括哪些方面?","answer":"以实现使用功能为导向 ＋ 寻求功能与造价的平衡 ＋ 团队协作与沟通","options":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":87,"type":"多选","category":"劳动教育","title":"浙江省大学生乡村振兴创意大赛采用的模式包括哪些主体?","answer":"政府 ＋ 学校 ＋ 企业 ＋ 乡村","options":["政府","学校","企业","乡村"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":88,"type":"多选","category":"劳动教育","title":"人类通过劳动创造历史受哪些因素制约?","answer":"人的劳动能力(生产力水平) ＋ 自然界的客观规律","options":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":89,"type":"多选","category":"劳动教育","title":"以下关于劳动与社会关系的说法，正确的是?","answer":"劳动是社会性行为，会产生社会关系 ＋ 不劳动就不需要与他人合作，社会关系简单 ＋ 劳动分工精细化使社会团结更必要","options":["劳动是社会性行为，会产生社会关系","不劳动就不需要与他人合作，社会关系简单","劳动分工精细化使社会团结更必要","劳动与社会关系的发展无关"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":90,"type":"多选","category":"劳动教育","title":"实习涉及的法律问题包括以下哪些方面?","answer":"实习是否属于劳动关系 ＋ 实习中的三方协议内容 ＋ 在校大学生参保规定","options":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":91,"type":"多选","category":"劳动教育","title":"劳动精神在理念认知上表现为?","answer":"全社会尊重劳动 ＋ 全社会崇尚劳动 ＋ 全社会热爱劳动","options":["全社会尊重劳动","全社会崇尚劳动","全社会热爱劳动","全社会参与劳动"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":2},{"id":92,"type":"多选","category":"劳动教育","title":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及哪些方面?","answer":"劳动关系的认定 ＋ 劳动合同的签订 ＋ 工作时间与加班规定 ＋ 用人单位虚假承诺","options":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":93,"type":"多选","category":"劳动教育","title":"心理健康管理方式主要有哪些?","answer":"心理健康教育 ＋ 心理健康促进","options":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":94,"type":"多选","category":"劳动教育","title":"新安江水电站采用宽缝重力坝结构型式的优点有哪些?","answer":"节约水泥、降低扬压力 ＋ 加快坝体混凝土散热速度 ＋ 便于观测、检查和维修","options":["节约水泥、降低扬压力","加快坝体混凝土散热速度","便于观测、检查和维修","增加坝体高度"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":95,"type":"多选","category":"劳动教育","title":"乡村振兴战略自实施以来，在哪些方面取得了显著成效?","answer":"农业发展 ＋ 农村人居环境改善 ＋ 乡村治理效能提升","options":["农业发展","农村人居环境改善","乡村治理效能提升","城市工业发展"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":96,"type":"多选","category":"劳动教育","title":"新时代劳动教育应避免哪些误区?","answer":"认为劳动天然等同于劳动教育 ＋ 只追求劳动设备和场地，忽视教育设计 ＋ 仅关注劳动成果，忽略劳动情感态度价值观培养 ＋ 不考虑学生精神需求，只基于谋生逻辑设计","options":["认为劳动天然等同于劳动教育","只追求劳动设备和场地，忽视教育设计","仅关注劳动成果，忽略劳动情感态度价值观培养","不考虑学生精神需求，只基于谋生逻辑设计"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":97,"type":"多选","category":"劳动教育","title":"新时代劳动的类型有哪些?","answer":"脑力劳动 ＋ 体力劳动 ＋ 技能劳动 ＋ 复合型劳动","options":["脑力劳动","体力劳动","技能劳动","复合型劳动"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":98,"type":"多选","category":"劳动教育","title":"河长制的优势包括哪些?","answer":"明确责任主体 ＋ 具备坚强政治性 ＋ 造就 “无缝隙政府” ＋ 结合考核奖惩与职级晋升","options":["明确责任主体","具备坚强政治性","造就 “无缝隙政府”","结合考核奖惩与职级晋升"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":99,"type":"多选","category":"劳动教育","title":"马克思主义劳动观的具体内容包括以下哪些方面?","answer":"劳动创造了人 ＋ 劳动是全部社会关系产生和发展的基础 ＋ 劳动是社会历史产生和发展的根本推动力","options":["劳动创造了人","劳动是全部社会关系产生和发展的基础","劳动是社会历史产生和发展的根本推动力","劳动对人类发展没有作用"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":100,"type":"多选","category":"劳动教育","title":"新时代劳动教育 “新” 的内涵体现在哪些方面?","answer":"技术含量或知识含量空前增大 ＋ 劳动门槛将会空前提高 ＋ 给人的压迫感降低","options":["技术含量或知识含量空前增大","劳动门槛将会空前提高","给人的压迫感降低","只强调体力劳动"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":101,"type":"多选","category":"劳动教育","title":"以下哪些情形属于解除劳动关系的情形?","answer":"双方协商解除劳动合同 ＋ 劳动者单方解除劳动合同 ＋ 用人单位单方解除劳动合同","options":["双方协商解除劳动合同","劳动者单方解除劳动合同","用人单位单方解除劳动合同","劳动者自动放弃工作"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":102,"type":"多选","category":"劳动教育","title":"新安江水电站建成后的效益包括?","answer":"发电 ＋ 防洪 ＋ 供水 ＋ 促进绿色发展","options":["发电","防洪","供水","促进绿色发展"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":2},{"id":103,"type":"多选","category":"劳动教育","title":"工会在劳动法中的作用体现在哪些方面?","answer":"代表和维护劳动者的合法权益 ＋ 对用人单位解除劳动合同提出意见 ＋ 代表职工签订集体合同 ＋ 监督用人单位遵守劳动法律、法规","options":["代表和维护劳动者的合法权益","对用人单位解除劳动合同提出意见","代表职工签订集体合同","监督用人单位遵守劳动法律、法规"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":104,"type":"多选","category":"劳动教育","title":"大学生乡土劳动实践在乡村振兴中的重要作用体现在哪些方面?","answer":"提供人才支持 ＋ 促进文化传承 ＋ 推动科技创新 ＋ 加强城乡融合 ＋ 增强社会责任感","options":["提供人才支持","促进文化传承","推动科技创新","加强城乡融合","增强社会责任感"],"optionKeys":["A","B","C","D","E"],"answerKeys":["A","B","C","D","E"],"duplicates":1},{"id":105,"type":"多选","category":"劳动教育","title":"古代关于治水和水利管理方面的重要文献有?","answer":"《史记河渠书》 ＋ 《水经注》 ＋ 《河防一览》","options":["《史记河渠书》","《水经注》","《河防一览》","《齐民要术》"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":106,"type":"多选","category":"劳动教育","title":"新安江水电站建设过程中，建设者们克服的困难有?","answer":"施工设备匮乏 ＋ 上游围堰被洪水冲毁 ＋ 左岸山坡大面积滑坡 ＋ 移民安置困难","options":["施工设备匮乏","上游围堰被洪水冲毁","左岸山坡大面积滑坡","移民安置困难"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":107,"type":"多选","category":"劳动教育","title":"新安江水电站 “三自” 精神的体现包括?","answer":"巧妙设计历经考验 ＋ 自制设备自行施工","options":["巧妙设计历经考验","自制设备自行施工","自主研发新技术","自行培养专业人才"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":108,"type":"多选","category":"劳动教育","title":"心理健康管理的基本要素包括哪些?","answer":"管理主体 ＋ 管理客体 ＋ 管理目的 ＋ 管理手段","options":["管理主体","管理客体","管理目的","管理手段"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":109,"type":"多选","category":"劳动教育","title":"劳动对人类的作用体现在哪些方面?","answer":"为人类提供物质资料 ＋ 推动人类文化的产生和发展 ＋ 使人不断发展和完善自身","options":["为人类提供物质资料","推动人类文化的产生和发展","使人不断发展和完善自身","使人与动物无区别"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":110,"type":"多选","category":"劳动教育","title":"新时代劳动的特征包括以下哪些方面?","answer":"多元化与个性化 ＋ 智能化与信息化 ＋ 跨界融合 ＋ 灵活性与自主性","options":["多元化与个性化","智能化与信息化","跨界融合","灵活性与自主性"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":111,"type":"多选","category":"劳动教育","title":"劳动教育的目标包括哪些?","answer":"理解和形成马克思主义劳动观 ＋ 体会劳动创造美好生活 ＋ 培养勤俭、奋斗、创新、奉献的劳动精神 ＋ 具备满足生存发展需要的基本劳动能力","options":["理解和形成马克思主义劳动观","体会劳动创造美好生活","培养勤俭、奋斗、创新、奉献的劳动精神","具备满足生存发展需要的基本劳动能力"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":112,"type":"多选","category":"劳动教育","title":"劳动教育必修课程的理论教学包括哪些形式?","answer":"超星在线微课学习 ＋ 线下面对面授课","options":["超星在线微课学习","线下面对面授课","小组讨论","个人研究"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":113,"type":"多选","category":"劳动教育","title":"劳动教育的实践教学旨在实现哪些目标?","answer":"增强诚实劳动意识 ＋ 积累职业经验 ＋ 提升就业创业能力 ＋ 树立正确择业观","options":["增强诚实劳动意识","积累职业经验","提升就业创业能力","树立正确择业观"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":114,"type":"多选","category":"劳动教育","title":"劳动教育实践项目在线平台的作用是什么?","answer":"自主选择劳动教育实践项目 ＋ 记录劳动过程和结果 ＋ 加强实际劳动技能和价值体认情况的考核","options":["自主选择劳动教育实践项目","记录劳动过程和结果","加强实际劳动技能和价值体认情况的考核","提供劳动教育理论学习资源"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":115,"type":"多选","category":"劳动教育","title":"工程设计中服务精神的内涵包括( )方面?","answer":"以实现使用功能为导向 ＋ 寻求功能与造价的平衡 ＋ 团队协作与沟通","options":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":116,"type":"多选","category":"劳动教育","title":"新能源领域劳动精神内涵体现在( )。","answer":"爱岗敬业:在平凡岗位上创造不平凡 ＋ 艰苦奋斗:在恶劣环境中坚守初心 ＋ 勇于创新:在技术突破中引领发展 ＋ 甘于奉献:在默默付出中服务社会","options":["爱岗敬业:在平凡岗位上创造不平凡","艰苦奋斗:在恶劣环境中坚守初心","勇于创新:在技术突破中引领发展","甘于奉献:在默默付出中服务社会"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":117,"type":"多选","category":"劳动教育","title":"职工在单位团建活动中受伤认定为工伤，需考量( )方面?","answer":"活动的目的性 ＋ 费用的承担 ＋ 活动安排的内容 ＋ 参与人员的组成","options":["活动的目的性","费用的承担","活动安排的内容","参与人员的组成"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":118,"type":"多选","category":"劳动教育","title":"关于在校大学生参保，以下说法对的是( )?","answer":"全日制大学生不属于基本养老保险参保范围 ＋ 一般情况下在校大学生实习不能参加工伤保险 ＋ 上海规定实习生可自愿选择单险种参加工伤保险","options":["全日制大学生不属于基本养老保险参保范围","一般情况下在校大学生实习不能参加工伤保险","上海规定实习生可自愿选择单险种参加工伤保险","在校大学生可强制用人单位缴纳社保"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":119,"type":"多选","category":"劳动教育","title":"人类通过劳动创造历史受( )因素制约?","answer":"人的劳动能力(生产力水平) ＋ 自然界的客观规律","options":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":120,"type":"多选","category":"劳动教育","title":"实习涉及的法律问题包括以下( )方面?","answer":"实习是否属于劳动关系 ＋ 实习中的三方协议内容 ＋ 在校大学生参保规定","options":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":121,"type":"多选","category":"劳动教育","title":"技术创新对新能源产业发展的推动作用有( )。","answer":"提升能源生产效率与降低成本 ＋ 推动新能源产业可持续发展 ＋ 增强能源系统稳定与可靠性 ＋ 促进新能源大规模应用","options":["提升能源生产效率与降低成本","推动新能源产业可持续发展","增强能源系统稳定与可靠性","促进新能源大规模应用"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":122,"type":"多选","category":"劳动教育","title":"光伏产业面临的挑战有( )。如土地资源制约、储能技术瓶颈、电网接入与消纳困难等","answer":"土地资源制约 ＋ 储能技术瓶颈 ＋ 电网接入与消纳困难","options":["土地资源制约","储能技术瓶颈","电网接入与消纳困难","受电价变化影响"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C"],"duplicates":1},{"id":123,"type":"多选","category":"劳动教育","title":"分布式光伏具有( )优势。","answer":"灵活性高 ＋ 靠近用户端 ＋ 减少输电损耗","options":["灵活性高","安装容量大","靠近用户端","减少输电损耗"],"optionKeys":["A","B","C","D"],"answerKeys":["A","C","D"],"duplicates":1},{"id":124,"type":"多选","category":"劳动教育","title":"心理健康管理方式主要有( )?","answer":"心理健康教育 ＋ 心理健康促进","options":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B"],"duplicates":1},{"id":125,"type":"多选","category":"劳动教育","title":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及( )方面?","answer":"劳动关系的认定 ＋ 劳动合同的签订 ＋ 工作时间与加班规定 ＋ 用人单位虚假承诺","options":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":126,"type":"多选","category":"劳动教育","title":"风电行业为了更好地应对国际化发展与挑战，需要( )。","answer":"积极实施“走出去”战略。 ＋ 加大研发投入，提升产品质量与技术水平，积极应对国际标准认证，提高产品国际竞争力，拓展海外市场。 ＋ 加强国际合作与交流，引进先进技术和管理经验。 ＋ 积极参与国际标准制定，提升我国风电产业话语权。","options":["积极实施“走出去”战略。","加大研发投入，提升产品质量与技术水平，积极应对国际标准认证，提高产品国际竞争力，拓展海外市场。","加强国际合作与交流，引进先进技术和管理经验。","积极参与国际标准制定，提升我国风电产业话语权。"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":127,"type":"多选","category":"劳动教育","title":"新能源领域可以与( )等跨领域融合创新，提升新能源场站运维效率，提高设备运行可靠性，促进新能源产业朝着智能化发展。","answer":"新材料技术 ＋ 信息技术 ＋ 人工智能 ＋ 大数据","options":["新材料技术","信息技术","人工智能","大数据"],"optionKeys":["A","B","C","D"],"answerKeys":["A","B","C","D"],"duplicates":1},{"id":128,"type":"判断","category":"劳动教育","title":"新时代劳动精神的主题是创新创造精神。","answer":"错误","options":[],"duplicates":1},{"id":129,"type":"判断","category":"劳动教育","title":"全日制大学生在学习期间可以认定为视同缴费年限。","answer":"错误","options":[],"duplicates":1},{"id":130,"type":"判断","category":"劳动教育","title":"劳动不仅是人的本质规定，更是人类自身生产和再生产的创造过程。","answer":"正确","options":[],"duplicates":2},{"id":131,"type":"判断","category":"劳动教育","title":"“生活实验室”作为全校公共选修课，不包括急救技能专题。","answer":"正确","options":[],"duplicates":2},{"id":132,"type":"判断","category":"劳动教育","title":"劳动教育是坚持中国特色社会主义教育道路的内在要求。","answer":"正确","options":[],"duplicates":2},{"id":133,"type":"判断","category":"劳动教育","title":"当代工匠、技术能手、道德模范都可以作为高校劳动教育的柔性师资。","answer":"正确","options":[],"duplicates":2},{"id":134,"type":"判断","category":"劳动教育","title":"心理健康管理是全面健康管理的核心与重要前提基础。","answer":"正确","options":[],"duplicates":1},{"id":135,"type":"判断","category":"劳动教育","title":"人的生产力水平不会影响人类通过劳动创造的历史。","answer":"错误","options":[],"duplicates":1},{"id":136,"type":"判断","category":"劳动教育","title":"大学劳动教育的价值的根基是提升知识和技能素养。","answer":"错误","options":[],"duplicates":3},{"id":137,"type":"判断","category":"劳动教育","title":"新时代劳动教育应结合学生的精神性需求和自我实现进行谋划。","answer":"正确","options":[],"duplicates":2},{"id":138,"type":"判断","category":"劳动教育","title":"新安江水电站是我国第一座大型水电站，完全靠中国人自己勘测、选址、设计、施工、制造完成。","answer":"正确","options":[],"duplicates":2},{"id":139,"type":"判断","category":"劳动教育","title":"即将毕业的大学生以就业为目的签订劳动合同并符合条件的，可以建立劳动关系。","answer":"正确","options":[],"duplicates":2},{"id":140,"type":"判断","category":"劳动教育","title":"新安江水电站建成后造就了千岛湖，未对当地生态和社会产生影响。","answer":"错误","options":[],"duplicates":1},{"id":141,"type":"判断","category":"劳动教育","title":"科学及其技术的进步使得人类可以不用或减少劳动。","answer":"错误","options":[],"duplicates":2},{"id":142,"type":"判断","category":"劳动教育","title":"劳动教育实践项目在线平台不记录劳动过程，只记录结果。","answer":"错误","options":[],"duplicates":2},{"id":143,"type":"判断","category":"劳动教育","title":"劳动精神是中华传统文化的优秀基因。","answer":"正确","options":[],"duplicates":1},{"id":144,"type":"判断","category":"劳动教育","title":"用人单位延长劳动者工作时间没有限制。","answer":"错误","options":[],"duplicates":1},{"id":145,"type":"判断","category":"劳动教育","title":"乡土劳动实践是指参与乡村地区的工业生产活动。","answer":"错误","options":[],"duplicates":1},{"id":146,"type":"判断","category":"劳动教育","title":"职工在参加单位组织的团建活动中受伤一定属于工伤。","answer":"错误","options":[],"duplicates":2},{"id":147,"type":"判断","category":"劳动教育","title":"劳动是人类最基本和最重要的社会实践，是人的本质活动。","answer":"正确","options":[],"duplicates":2},{"id":148,"type":"判断","category":"劳动教育","title":"大学劳动教育需要结合产业新业态、劳动新形态，充分时代性。","answer":"正确","options":[],"duplicates":3},{"id":149,"type":"判断","category":"劳动教育","title":"心理健康的判断与评价中，看社会功能是指能否像正常人一样生活、工作、学习、娱乐。","answer":"正确","options":[],"duplicates":1},{"id":150,"type":"判断","category":"劳动教育","title":"劳动教育内容需要根据不同学段、类型学生特点进行差别化设计。","answer":"正确","options":[],"duplicates":2},{"id":151,"type":"判断","category":"劳动教育","title":"农业农村农民问题是关系国计民生的根本性问题。","answer":"正确","options":[],"duplicates":1},{"id":152,"type":"判断","category":"劳动教育","title":"在新时代，劳动的准入门槛因知识含量增加而提高。","answer":"正确","options":[],"duplicates":1},{"id":153,"type":"判断","category":"劳动教育","title":"人类社会历史发展与劳动实践无关。","answer":"错误","options":[],"duplicates":2},{"id":154,"type":"判断","category":"劳动教育","title":"劳动教育的实践教学旨在培养学生的公共服务意识。","answer":"正确","options":[],"duplicates":2},{"id":155,"type":"判断","category":"劳动教育","title":"工程设计质量是工程建设的生命线。","answer":"正确","options":[],"duplicates":1},{"id":156,"type":"判断","category":"劳动教育","title":"马克思主义认为劳动是推动人类社会进步的根本力量。","answer":"正确","options":[],"duplicates":1},{"id":157,"type":"判断","category":"劳动教育","title":"劳动教育是中国特色社会主义教育的本质属性。","answer":"正确","options":[],"duplicates":2},{"id":158,"type":"判断","category":"劳动教育","title":"劳动教育是中国特色社会主义教育制度的重要内容。","answer":"正确","options":[],"duplicates":1},{"id":159,"type":"判断","category":"劳动教育","title":"未来劳动者应对未来劳动需要提高创新意识和创新能力，在实践的过程中拥有独立思考的能力，没有良好的沟通与协作能力也可以照样完成任务，所以可以不重视沟通和协作。","answer":"错误","options":[],"duplicates":2},{"id":160,"type":"判断","category":"劳动教育","title":"在马克思主义劳动观中，劳动仅对人类的物质生活有作用，对精神世界无影响。","answer":"错误","options":[],"duplicates":1},{"id":161,"type":"判断","category":"劳动教育","title":"马克思主义劳动观奠定了劳动教育促进人自由全面发展的逻辑基点。","answer":"正确","options":[],"duplicates":2},{"id":162,"type":"判断","category":"劳动教育","title":"用人单位解除劳动合同，无需听取工会意见。","answer":"错误","options":[],"duplicates":2},{"id":163,"type":"判断","category":"劳动教育","title":"大学生在乡土劳动实践中可以将城市的先进理念和技术带到农村。","answer":"正确","options":[],"duplicates":1},{"id":164,"type":"判断","category":"劳动教育","title":"随着科学技术的发展和社会的进步，体力劳动的比重和强度不断减小，而需要脑力和神经系统紧张的作业愈来愈多。","answer":"正确","options":[],"duplicates":1},{"id":165,"type":"判断","category":"劳动教育","title":"新“劳动者”大范围地持续、深入替代传统劳动，对被替代的现有劳动者完全没有影响，我们对此无需过度关注。","answer":"错误","options":[],"duplicates":1},{"id":166,"type":"判断","category":"劳动教育","title":"高校劳动教育的师资主要是分管学生工作的辅导员。","answer":"错误","options":[],"duplicates":1},{"id":167,"type":"判断","category":"劳动教育","title":"马克思把“教育与生产劳动相结合”视为培养全面发展人的唯一方法。","answer":"正确","options":[],"duplicates":1},{"id":168,"type":"判断","category":"劳动教育","title":"大学劳动教育的主要形式是日常生活劳动。","answer":"错误","options":[],"duplicates":1},{"id":169,"type":"判断","category":"劳动教育","title":"新时代劳动教育只需基于谋生的逻辑进行设计。","answer":"错误","options":[],"duplicates":1},{"id":170,"type":"判断","category":"劳动教育","title":"与劳动者签订书面劳动合同是用人单位的法定义务。","answer":"正确","options":[],"duplicates":1}]}</script>
+    <script id="bank-data" type="application/x-ndjson">{"id":"labor-0001","type":"single","question":"劳动教育必修课程中，理论教学和实践教学各占多少学时?","choices":["16学时理论，16学时实践","10学时理论，22学时实践","20学时理论，12学时实践","24学时理论，8学时实践"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0002","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在多久内补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0003","type":"single","question":"劳动教育的本质是什么?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0004","type":"single","question":"关于劳动与劳动教育的关系，正确的是?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0005","type":"single","question":"劳动如何影响社会关系?","choices":["劳动与社会关系无关","劳动使人的社会关系更简单","劳动促进社会分工协作，发展复杂社会关系","劳动只影响个人生活，不影响社会关系"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0006","type":"single","question":"新时代劳动的特征不包括以下哪一项?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0007","type":"single","question":"以下哪项不是古代水利工程?","choices":["三峡大坝","都江堰","西湖白堤","芍陂"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0008","type":"single","question":"新安江水电站建造的主要原因是?","choices":["发展旅游业","解决华东地区电力困难","治理新安江水患","发展航运"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0009","type":"single","question":"中共中央、国务院连续发布什么文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0010","type":"single","question":"以下哪项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0011","type":"single","question":"新时代劳动准入门槛提高的主要原因是?","choices":["体力要求不断降低","劳动知识含量不断增加","劳动人数不断减少","劳动时间不断缩短"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0012","type":"single","question":"在新时代，劳动给人的压迫感降低主要体现在?","choices":["劳动时间和空间限制增多","劳动自由度空前提高","劳动强度不断加大","劳动报酬不断减少"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0013","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出什么新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0014","type":"single","question":"全日制在校大学生是否具备建立劳动关系的主体资格?","choices":["具备，与普通劳动者相同","不具备，被排除在劳动者范围之外","部分具备，视情况而定","完全由用人单位决定"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0015","type":"single","question":"工业社会的到来对人类劳动有什么影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0016","type":"single","question":"劳动教育被纳入了党的教育方针的哪一年?","choices":["2016年","2017年","2018年","2019年"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0017","type":"single","question":"心理健康的评价原则不包括哪一项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0018","type":"single","question":"一般情况下，全日制在校学生与用人单位的关系属于?","choices":["劳动关系","雇佣或劳务关系","无任何关系","合作关系"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0019","type":"single","question":"劳动法规定劳动者每日工作时间不得超过多少小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0020","type":"single","question":"2024 年浙江月工资最低标准第一档是多少?","choices":["2490 元","2260 元","2010 元","1800 元"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0021","type":"single","question":"工程设计中寻求功能与造价平衡时，不需要考虑的是?","choices":["建设方成本投入要求","建筑舒适度","未来社会发展需求","施工单位的利润"],"answer":[3],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0022","type":"single","question":"全日制大学生能否自愿缴费参加养老保险?","choices":["可以，完全自愿","不可以，不属于参保范围","经学校同意可以","经社保部门批准可以"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0023","type":"single","question":"新安江水电站第一台水轮发电机组正式投产发电的时间是?","choices":["1957 年","1959 年","1960 年","1965 年"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0024","type":"single","question":"大学生暑期社会实践活动的主题围绕什么展开意义重大?","choices":["城市经济发展","乡村旅游开发","美丽乡村建设","工业技术创新"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0025","type":"single","question":"工会的基本职责是什么?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0026","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法正确的是?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0027","type":"single","question":"心理健康的特点不包括以下哪一项?","choices":["智力超常","情绪稳定与愉快","良好的人际关系","健全的人格"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0028","type":"single","question":"以下哪种情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0029","type":"single","question":"大学生参与导师课题项目，是在谁的指引下通过专业技能服务乡村?","choices":["学校导师和企业导师","政府官员","乡村干部","社会志愿者"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0030","type":"single","question":"第三届国际心理卫生大会提出的心理健康标准有几条?","choices":["2 条","3 条","4 条","5 条"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0031","type":"single","question":"心理健康管理的宗旨是什么?","choices":["提高个体心理健康状态","预防心理问题与疾病发生","调动积极性，利用有限资源达到最大心理健康效果","对心理健康风险因子进行预防干预"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0032","type":"single","question":"习近平总书记在哪次会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0033","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬哪些精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0034","type":"single","question":"根据《劳动合同法》，建立劳动关系应当?","choices":["口头约定","订立书面劳动合同","通过微信确认","无需任何形式"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0035","type":"single","question":"工程设计质量控制的关键是建立什么体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0036","type":"single","question":"中国特色社会主义进入新时代，治水主要矛盾转化为?","choices":["人们对除水害兴水利的需求与水利工程能力不足的矛盾","人们对水资源水生态水环境的需求与水利行业监管能力不足的矛盾","人们对用水便捷的需求与水利设施分布不均的矛盾","人们对水景观建设的需求与水利规划滞后的矛盾"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0037","type":"single","question":"白居易在杭州刺史任上，通过什么方式解决农田灌溉问题?","choices":["开挖新河道","加高湖堤，修筑堤坝水闸","修建水库","引入其他水源"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0038","type":"single","question":"劳动教育的实践教学是以什么方式进行?","choices":["集中式","分散式","线上式","线下式"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0039","type":"single","question":"以下哪位人物体现水利工作者献身精神的典型代表?","choices":["大禹","刘馥","潘季驯","李冰"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0040","type":"single","question":"劳动合同应当采取什么形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0041","type":"single","question":"解除劳动关系时，经济补偿金=N+1 中的 “1” 代表什么?","choices":["一个月的绩效工资","一个月的奖金","额外支付劳动者一个月工资(代通知金)","一个月的加班工资"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0042","type":"single","question":"乡村振兴战略是习近平同志在哪次会议的报告中提出的?","choices":["党的十八大","党的十九大","党的二十大","全国两会"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0043","type":"single","question":"“手推磨产生的是封建主的社会，蒸汽磨产生的则是工业资本家的社会” 说明什么?","choices":["社会形态不受生产力影响","劳动创造历史受生产力水平制约","社会形态只与工具外观有关","劳动与社会发展无关"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0044","type":"single","question":"新安江水电站建成后形成的著名景观是?","choices":["西湖","千岛湖","太湖","鄱阳湖"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0045","type":"single","question":"以下哪部不是关于治水和水利管理方面的重要文献?","choices":["《史记河渠书》","《水经注》","《天工开物》","《河防一览》"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0046","type":"single","question":"大学生乡土劳动实践在乡村振兴中发挥的作用不包括?","choices":["提供资金支持","提供人才支持","促进文化传承","推动科技创新"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0047","type":"single","question":"小袁实习期间发生意外，因未建立劳动关系，单位承担什么责任?","choices":["劳动合同责任","雇主责任","无责任","连带责任"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0048","type":"single","question":"马克思主义劳动观认为，人与动物活动的根本区别在于?","choices":["人会休息，动物不会","人能被动适应世界，动物能主动改造世界","人有意识地积极改造世界，动物是本能活动","人不需要获取食物，动物需要"],"answer":[2],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0049","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错误的是?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0050","type":"single","question":"习近平总书记强调劳动教育要让学生懂得哪四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0051","type":"single","question":"劳动教育必修课程包含多少学时?","choices":["16学时","24学时","32学时","40学时"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0052","type":"single","question":"劳动教育实践项目在线平台记录的是什么?","choices":["课内劳动过程和结果","课外劳动过程和结果","课内外劳动过程和结果","仅劳动结果"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0053","type":"single","question":"“生活实验室”作为全校公共选修课，内容不包括以下哪项?","choices":["厨师技能比拼","急救技能专题","金融投资技巧","供配电技能实训"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0054","type":"single","question":"人类历史的真正舞台是( )?","choices":["单纯的物质生活","人类的劳动实践及所创造的成果","精神、意志或神灵","自然界的演变"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0055","type":"single","question":"劳动教育的本质是( )?","choices":["生产实践","教育实践","休闲活动","体力锻炼"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0056","type":"single","question":"用人单位使用实习生参加工伤保险的规定是( )?","choices":["强制参保","不得参保","自愿选择单险种参保","仅为特殊岗位参保"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0057","type":"single","question":"金风科技( )MW海上风机采用先进智能控制系统，可根据风况自动调整叶片角度，提高发电效率20%，降低运维成本30%，引领海上风电技术发展。","choices":["8","10","16","26"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0058","type":"single","question":"劳动在马克思主义理论中处于( )地位?","choices":["无关紧要的概念","贯穿马克思主义哲学、政治经济学和科学社会主义的核心概念","仅在科学社会主义中有提及","只与马克思主义政治经济学有关"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0059","type":"single","question":"以下( )情况可以认定大学生与用人单位形成劳动合同关系?","choices":["大三学生兼职","即将毕业大学生以就业为目的签订劳动合同并接受管理","所有在校大学生实习","大学生假期短期打工"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0060","type":"single","question":"用人单位一般每日延长工作时间不得超过( )?","choices":["0.5 小时","1 小时","2 小时","3 小时"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0061","type":"single","question":"劳动法规定劳动者每日工作时间不得超过( )小时?","choices":["6 小时","8 小时","10 小时","12 小时"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0062","type":"single","question":"用人单位自用工之日起未订立书面劳动合同，应在( )补订?","choices":["半个月内","一个月内","两个月内","三个月内"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0063","type":"single","question":"经济补偿的月工资计算基数是( )?","choices":["劳动合同解除前一个月的工资","劳动合同解除前六个月的平均工资","劳动合同解除或者终止前十二个月的平均工资","当地最低工资标准"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0064","type":"single","question":"2016 年 G20 杭州峰会期间，习近平总书记对浙江提出( )新要求?","choices":["干在实处、走在前列、勇立潮头","绿水青山就是金山银山","改革创新、开放包容","共同富裕、示范引领"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0065","type":"single","question":"( )13年坚守青藏高原，扎根戈壁，创新精细化管理模式，为光伏电站高效运行提供有力保障。","choices":["项修波","麻迎辉","李家琦","廖吉星"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0066","type":"single","question":"工程设计质量控制的关键是建立( )体系?","choices":["严格的质量控制体系","松散的管理体系","单一的审核体系","临时的检查体系"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0067","type":"single","question":"心理健康的评价原则不包括( )项?","choices":["心理与环境的统一性","内在心理活动的协调性","人格的绝对稳定性","人格的相对稳定性"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0068","type":"single","question":"以下( )项不属于大学生参加乡土劳动实践的形式?","choices":["城市商业活动","农业生产实践","农村支教","环境保护活动"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0069","type":"single","question":"职工发生事故伤害，用人单位应自事故发生之日起( )内提出工伤认定申请?","choices":["15 日","30 日","45 日","60 日"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0070","type":"single","question":"马克思主义劳动观认为，人类社会历史发展归结于( )?","choices":["人的运气","人通过人的劳动而诞生的过程","神灵的意志","偶然事件"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0071","type":"single","question":"工伤认定的 “三工” 原则不包括以下( )项?","choices":["工作时间","工作场所","工作心情","工作原因"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0072","type":"single","question":"马克思墓碑上铭刻的话强调了( )?","choices":["解释世界的重要性","改变世界的重要性","哲学家的重要性","理论研究的重要性"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0073","type":"single","question":"关于实习或兼职中的 “三方协议”，以下说法对的是( )?","choices":["仅涉及实习学生和实习单位","不包含劳动时间的规定","是保护实习学生合法权益的重要依据","无需明确实习单位责任"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0074","type":"single","question":"关于劳动与劳动教育的关系，对的是( )?","choices":["劳动天然等同于劳动教育","劳动教育不需要教育设计","劳动教育是教育实践而非生产实践","劳动教育只注重劳动成果"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0075","type":"single","question":"劳动合同应当采取( )形式?","choices":["口头形式","书面形式","电子形式","任意形式"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0076","type":"single","question":"工业社会的到来对人类劳动有( )影响?","choices":["人的劳动力量被削弱","人的生产力降低","人改造世界的能力大大提高","人更受自然界制约"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0077","type":"single","question":"以下关于新时代劳动内涵中技术含量的说法，错的是( )?","choices":["劳动内容知识含量空前减小","要培养学生尊重知识的品质","高知识含量的新形态劳动不断涌现","不能只强调简单体力性劳动"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0078","type":"single","question":"新时代的技能劳动需要劳动者具备( )?","choices":["仅需强壮的体魄","一定的专业技能和实践经验","无需学习新知识","只需要听从指挥"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0079","type":"single","question":"工会的基本职责是( )?","choices":["组织员工旅游","维护职工合法权益","协助用人单位管理员工","制定企业规章制度"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0080","type":"single","question":"习近平总书记强调劳动教育要让学生懂得( )四项道理?","choices":["劳动最光荣、劳动最崇高、劳动最伟大、劳动最美丽","劳动最辛苦、劳动最平凡、劳动最普通、劳动最无华","劳动最轻松、劳动最简单、劳动最快乐、劳动最自由","劳动最困难、劳动最复杂、劳动最痛苦、劳动最束缚"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0081","type":"single","question":"习近平总书记在致首届大国工匠创新交流大会的贺信中指出，要大力弘扬( )精神?","choices":["劳模精神、劳动精神、奉献精神","劳模精神、劳动精神、工匠精神","奋斗精神、劳动精神、工匠精神","劳模精神、创新精神、工匠精神"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0082","type":"single","question":"习近平总书记在( )会议上首次将劳动教育纳入党的教育方针?","choices":["党的十九大","全国教育大会","中共中央国务院会议","国家教育工作会议"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0083","type":"single","question":"习总书记在第七十五届联合国大会一般性辩论上的讲话中明确提出我国二氧化碳排放力争于( )年前达到峰值、努力争取( )年前实现碳中和。","choices":["2025 2050","2030 2050","2030 2060","2035 2060"],"answer":[2],"category":"劳动教育","tags":[]}
+{"id":"labor-0084","type":"single","question":"新时代劳动的特征不包括以下( )?","choices":["单一化与标准化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0085","type":"single","question":"中共中央、国务院连续发布( )文件，对全面推进乡村振兴作出总体部署?","choices":["中央一号文件","中央二号文件","国务院公报","政府工作报告"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0086","type":"multi","question":"工程设计中服务精神的内涵包括哪些方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0087","type":"multi","question":"浙江省大学生乡村振兴创意大赛采用的模式包括哪些主体?","choices":["政府","学校","企业","乡村"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0088","type":"multi","question":"人类通过劳动创造历史受哪些因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0089","type":"multi","question":"以下关于劳动与社会关系的说法，正确的是?","choices":["劳动是社会性行为，会产生社会关系","不劳动就不需要与他人合作，社会关系简单","劳动分工精细化使社会团结更必要","劳动与社会关系的发展无关"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0090","type":"multi","question":"实习涉及的法律问题包括以下哪些方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0091","type":"multi","question":"劳动精神在理念认知上表现为?","choices":["全社会尊重劳动","全社会崇尚劳动","全社会热爱劳动","全社会参与劳动"],"answer":[0,1,2],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0092","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及哪些方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0093","type":"multi","question":"心理健康管理方式主要有哪些?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0094","type":"multi","question":"新安江水电站采用宽缝重力坝结构型式的优点有哪些?","choices":["节约水泥、降低扬压力","加快坝体混凝土散热速度","便于观测、检查和维修","增加坝体高度"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0095","type":"multi","question":"乡村振兴战略自实施以来，在哪些方面取得了显著成效?","choices":["农业发展","农村人居环境改善","乡村治理效能提升","城市工业发展"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0096","type":"multi","question":"新时代劳动教育应避免哪些误区?","choices":["认为劳动天然等同于劳动教育","只追求劳动设备和场地，忽视教育设计","仅关注劳动成果，忽略劳动情感态度价值观培养","不考虑学生精神需求，只基于谋生逻辑设计"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0097","type":"multi","question":"新时代劳动的类型有哪些?","choices":["脑力劳动","体力劳动","技能劳动","复合型劳动"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0098","type":"multi","question":"河长制的优势包括哪些?","choices":["明确责任主体","具备坚强政治性","造就 “无缝隙政府”","结合考核奖惩与职级晋升"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0099","type":"multi","question":"马克思主义劳动观的具体内容包括以下哪些方面?","choices":["劳动创造了人","劳动是全部社会关系产生和发展的基础","劳动是社会历史产生和发展的根本推动力","劳动对人类发展没有作用"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0100","type":"multi","question":"新时代劳动教育 “新” 的内涵体现在哪些方面?","choices":["技术含量或知识含量空前增大","劳动门槛将会空前提高","给人的压迫感降低","只强调体力劳动"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0101","type":"multi","question":"以下哪些情形属于解除劳动关系的情形?","choices":["双方协商解除劳动合同","劳动者单方解除劳动合同","用人单位单方解除劳动合同","劳动者自动放弃工作"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0102","type":"multi","question":"新安江水电站建成后的效益包括?","choices":["发电","防洪","供水","促进绿色发展"],"answer":[0,1,2,3],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0103","type":"multi","question":"工会在劳动法中的作用体现在哪些方面?","choices":["代表和维护劳动者的合法权益","对用人单位解除劳动合同提出意见","代表职工签订集体合同","监督用人单位遵守劳动法律、法规"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0104","type":"multi","question":"大学生乡土劳动实践在乡村振兴中的重要作用体现在哪些方面?","choices":["提供人才支持","促进文化传承","推动科技创新","加强城乡融合","增强社会责任感"],"answer":[0,1,2,3,4],"category":"劳动教育","tags":[]}
+{"id":"labor-0105","type":"multi","question":"古代关于治水和水利管理方面的重要文献有?","choices":["《史记河渠书》","《水经注》","《河防一览》","《齐民要术》"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0106","type":"multi","question":"新安江水电站建设过程中，建设者们克服的困难有?","choices":["施工设备匮乏","上游围堰被洪水冲毁","左岸山坡大面积滑坡","移民安置困难"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0107","type":"multi","question":"新安江水电站 “三自” 精神的体现包括?","choices":["巧妙设计历经考验","自制设备自行施工","自主研发新技术","自行培养专业人才"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0108","type":"multi","question":"心理健康管理的基本要素包括哪些?","choices":["管理主体","管理客体","管理目的","管理手段"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0109","type":"multi","question":"劳动对人类的作用体现在哪些方面?","choices":["为人类提供物质资料","推动人类文化的产生和发展","使人不断发展和完善自身","使人与动物无区别"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0110","type":"multi","question":"新时代劳动的特征包括以下哪些方面?","choices":["多元化与个性化","智能化与信息化","跨界融合","灵活性与自主性"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0111","type":"multi","question":"劳动教育的目标包括哪些?","choices":["理解和形成马克思主义劳动观","体会劳动创造美好生活","培养勤俭、奋斗、创新、奉献的劳动精神","具备满足生存发展需要的基本劳动能力"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0112","type":"multi","question":"劳动教育必修课程的理论教学包括哪些形式?","choices":["超星在线微课学习","线下面对面授课","小组讨论","个人研究"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0113","type":"multi","question":"劳动教育的实践教学旨在实现哪些目标?","choices":["增强诚实劳动意识","积累职业经验","提升就业创业能力","树立正确择业观"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0114","type":"multi","question":"劳动教育实践项目在线平台的作用是什么?","choices":["自主选择劳动教育实践项目","记录劳动过程和结果","加强实际劳动技能和价值体认情况的考核","提供劳动教育理论学习资源"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0115","type":"multi","question":"工程设计中服务精神的内涵包括( )方面?","choices":["以实现使用功能为导向","寻求功能与造价的平衡","团队协作与沟通","追求设计的华丽外观"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0116","type":"multi","question":"新能源领域劳动精神内涵体现在( )。","choices":["爱岗敬业:在平凡岗位上创造不平凡","艰苦奋斗:在恶劣环境中坚守初心","勇于创新:在技术突破中引领发展","甘于奉献:在默默付出中服务社会"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0117","type":"multi","question":"职工在单位团建活动中受伤认定为工伤，需考量( )方面?","choices":["活动的目的性","费用的承担","活动安排的内容","参与人员的组成"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0118","type":"multi","question":"关于在校大学生参保，以下说法对的是( )?","choices":["全日制大学生不属于基本养老保险参保范围","一般情况下在校大学生实习不能参加工伤保险","上海规定实习生可自愿选择单险种参加工伤保险","在校大学生可强制用人单位缴纳社保"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0119","type":"multi","question":"人类通过劳动创造历史受( )因素制约?","choices":["人的劳动能力(生产力水平)","自然界的客观规律","个人的喜好","天气状况"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0120","type":"multi","question":"实习涉及的法律问题包括以下( )方面?","choices":["实习是否属于劳动关系","实习中的三方协议内容","在校大学生参保规定","实习单位的地理位置"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0121","type":"multi","question":"技术创新对新能源产业发展的推动作用有( )。","choices":["提升能源生产效率与降低成本","推动新能源产业可持续发展","增强能源系统稳定与可靠性","促进新能源大规模应用"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0122","type":"multi","question":"光伏产业面临的挑战有( )。如土地资源制约、储能技术瓶颈、电网接入与消纳困难等","choices":["土地资源制约","储能技术瓶颈","电网接入与消纳困难","受电价变化影响"],"answer":[0,1,2],"category":"劳动教育","tags":[]}
+{"id":"labor-0123","type":"multi","question":"分布式光伏具有( )优势。","choices":["灵活性高","安装容量大","靠近用户端","减少输电损耗"],"answer":[0,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0124","type":"multi","question":"心理健康管理方式主要有( )?","choices":["心理健康教育","心理健康促进","心理健康治疗","心理健康干预"],"answer":[0,1],"category":"劳动教育","tags":[]}
+{"id":"labor-0125","type":"multi","question":"大学生在招聘就业过程中需要防范的 “陷阱” 可能涉及( )方面?","choices":["劳动关系的认定","劳动合同的签订","工作时间与加班规定","用人单位虚假承诺"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0126","type":"multi","question":"风电行业为了更好地应对国际化发展与挑战，需要( )。","choices":["积极实施“走出去”战略。","加大研发投入，提升产品质量与技术水平，积极应对国际标准认证，提高产品国际竞争力，拓展海外市场。","加强国际合作与交流，引进先进技术和管理经验。","积极参与国际标准制定，提升我国风电产业话语权。"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0127","type":"multi","question":"新能源领域可以与( )等跨领域融合创新，提升新能源场站运维效率，提高设备运行可靠性，促进新能源产业朝着智能化发展。","choices":["新材料技术","信息技术","人工智能","大数据"],"answer":[0,1,2,3],"category":"劳动教育","tags":[]}
+{"id":"labor-0128","type":"boolean","question":"新时代劳动精神的主题是创新创造精神。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0129","type":"boolean","question":"全日制大学生在学习期间可以认定为视同缴费年限。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0130","type":"boolean","question":"劳动不仅是人的本质规定，更是人类自身生产和再生产的创造过程。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0131","type":"boolean","question":"“生活实验室”作为全校公共选修课，不包括急救技能专题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0132","type":"boolean","question":"劳动教育是坚持中国特色社会主义教育道路的内在要求。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0133","type":"boolean","question":"当代工匠、技术能手、道德模范都可以作为高校劳动教育的柔性师资。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0134","type":"boolean","question":"心理健康管理是全面健康管理的核心与重要前提基础。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0135","type":"boolean","question":"人的生产力水平不会影响人类通过劳动创造的历史。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0136","type":"boolean","question":"大学劳动教育的价值的根基是提升知识和技能素养。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":3}
+{"id":"labor-0137","type":"boolean","question":"新时代劳动教育应结合学生的精神性需求和自我实现进行谋划。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0138","type":"boolean","question":"新安江水电站是我国第一座大型水电站，完全靠中国人自己勘测、选址、设计、施工、制造完成。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0139","type":"boolean","question":"即将毕业的大学生以就业为目的签订劳动合同并符合条件的，可以建立劳动关系。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0140","type":"boolean","question":"新安江水电站建成后造就了千岛湖，未对当地生态和社会产生影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0141","type":"boolean","question":"科学及其技术的进步使得人类可以不用或减少劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0142","type":"boolean","question":"劳动教育实践项目在线平台不记录劳动过程，只记录结果。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0143","type":"boolean","question":"劳动精神是中华传统文化的优秀基因。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0144","type":"boolean","question":"用人单位延长劳动者工作时间没有限制。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0145","type":"boolean","question":"乡土劳动实践是指参与乡村地区的工业生产活动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0146","type":"boolean","question":"职工在参加单位组织的团建活动中受伤一定属于工伤。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0147","type":"boolean","question":"劳动是人类最基本和最重要的社会实践，是人的本质活动。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0148","type":"boolean","question":"大学劳动教育需要结合产业新业态、劳动新形态，充分时代性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":3}
+{"id":"labor-0149","type":"boolean","question":"心理健康的判断与评价中，看社会功能是指能否像正常人一样生活、工作、学习、娱乐。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0150","type":"boolean","question":"劳动教育内容需要根据不同学段、类型学生特点进行差别化设计。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0151","type":"boolean","question":"农业农村农民问题是关系国计民生的根本性问题。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0152","type":"boolean","question":"在新时代，劳动的准入门槛因知识含量增加而提高。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0153","type":"boolean","question":"人类社会历史发展与劳动实践无关。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0154","type":"boolean","question":"劳动教育的实践教学旨在培养学生的公共服务意识。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0155","type":"boolean","question":"工程设计质量是工程建设的生命线。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0156","type":"boolean","question":"马克思主义认为劳动是推动人类社会进步的根本力量。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0157","type":"boolean","question":"劳动教育是中国特色社会主义教育的本质属性。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0158","type":"boolean","question":"劳动教育是中国特色社会主义教育制度的重要内容。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0159","type":"boolean","question":"未来劳动者应对未来劳动需要提高创新意识和创新能力，在实践的过程中拥有独立思考的能力，没有良好的沟通与协作能力也可以照样完成任务，所以可以不重视沟通和协作。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0160","type":"boolean","question":"在马克思主义劳动观中，劳动仅对人类的物质生活有作用，对精神世界无影响。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0161","type":"boolean","question":"马克思主义劳动观奠定了劳动教育促进人自由全面发展的逻辑基点。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0162","type":"boolean","question":"用人单位解除劳动合同，无需听取工会意见。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[],"duplicates":2}
+{"id":"labor-0163","type":"boolean","question":"大学生在乡土劳动实践中可以将城市的先进理念和技术带到农村。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0164","type":"boolean","question":"随着科学技术的发展和社会的进步，体力劳动的比重和强度不断减小，而需要脑力和神经系统紧张的作业愈来愈多。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0165","type":"boolean","question":"新“劳动者”大范围地持续、深入替代传统劳动，对被替代的现有劳动者完全没有影响，我们对此无需过度关注。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0166","type":"boolean","question":"高校劳动教育的师资主要是分管学生工作的辅导员。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0167","type":"boolean","question":"马克思把“教育与生产劳动相结合”视为培养全面发展人的唯一方法。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}
+{"id":"labor-0168","type":"boolean","question":"大学劳动教育的主要形式是日常生活劳动。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0169","type":"boolean","question":"新时代劳动教育只需基于谋生的逻辑进行设计。","choices":["正确","错误"],"answer":[1],"category":"劳动教育","tags":[]}
+{"id":"labor-0170","type":"boolean","question":"与劳动者签订书面劳动合同是用人单位的法定义务。","choices":["正确","错误"],"answer":[0],"category":"劳动教育","tags":[]}</script>
     <script>(() => {
 "use strict";
 /* --- src/normalize.ts --- */
@@ -1383,295 +1552,277 @@ function parseQuery(rawQuery         )              {
 
 /* --- src/parser.ts --- */
 /**
- * Question-bank parser and item normalizer.
- * Accepts text strings, line iterables, or structured JSON records — no file I/O.
+ * Strict JSONL question-bank parser and validator.
+ * Zero legacy `.txt` or nested `.json` compatibility fallbacks.
  */
 
              
+                      
                   
-               
                    
-                 
+               
                     
 
-const MULTI_SEP = "＋";
+const VALID_TYPES = new Set              (["single", "multi", "boolean"]);
 
-const HEAD_RE = /^\s*([^\s[\]]+)\s+\[(.+?)\]\s+(.*)$/;
-const PURE_INT_RE = /^\d+$/;
-const TRAILING_EXAM_RE = /\s+\[仅考试(?:·[^\]]*)?\]\s*$/;
-const TITLE_PREFIX_RE = /^题目[:：]\s*/;
-const OPT_PREFIX = "选项:";
-const OPT_SEP = " ∥ ";
-const ALT_ANS_PREFIX = "⚠ 另见答案:";
+const TYPE_LABELS                               = {
+  single: "单选",
+  multi: "多选",
+  boolean: "判断",
+};
+
+const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const BOOLEAN_CHOICES = ["正确", "错误"];
 const FIELD_JOIN = "\x00";
+const ALLOWED_KEYS = new Set([
+  "id",
+  "type",
+  "question",
+  "choices",
+  "answer",
+  "category",
+  "tags",
+  "duplicates",
+  "context",
+  "explanation",
+  "source",
+  "examOnly",
+  "altAnswers",
+]);
 
-function cleanStringList(values         )           {
-  if (!Array.isArray(values)) return [];
-  return values.map((v) => String(v ?? "").trim()).filter(Boolean);
+function fail(lineno        , msg        )        {
+  throw new Error(`第 ${lineno} 行无效: ${msg}`);
 }
 
-function cleanOptionalList(values         )                       {
-  const list = cleanStringList(values);
-  return list.length > 0 ? list : undefined;
+/**
+ * Convert a 0-based choice index to its display key (`A`..`Z`, then `AA`..).
+ */
+function choiceKey(index        )         {
+  let n = index;
+  let out = "";
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+/**
+ * Resolve answer text joined cleanly for display and full-text indexing.
+ */
+function formatAnswerText(
+  choices          ,
+  answer          ,
+  type              ,
+)         {
+  if (type === "boolean") return choices[answer[0]] ?? "";
+  return answer.map((idx) => choices[idx]).filter(Boolean).join(" / ");
+}
+
+/**
+ * Return the set of correct choice indices directly from the canonical 0-based array.
+ */
+function getCorrectOptionIndices(item                                     )              {
+  return new Set(item.answer);
+}
+
+function validateAnswerArray(
+  value         ,
+  choiceCount        ,
+  qtype              ,
+  lineno        ,
+  label        ,
+)           {
+  if (!Array.isArray(value) || value.length === 0) {
+    fail(lineno, `${label} 必须是非空整数数组`);
+  }
+  const seen = new Set        ();
+  for (const idx of value) {
+    if (typeof idx !== "number" || !Number.isInteger(idx) || idx < 0 || idx >= choiceCount) {
+      fail(lineno, `${label} 索引越界或非整数: ${String(idx)}（choices 长度 ${choiceCount}）`);
+    }
+    if (seen.has(idx)) {
+      fail(lineno, `${label} 包含重复索引: ${idx}`);
+    }
+    seen.add(idx);
+  }
+  if ((qtype === "single" || qtype === "boolean") && value.length !== 1) {
+    fail(lineno, `${qtype} 题型的 ${label} 长度必须为 1（当前 ${value.length}）`);
+  }
+  return [...value].sort((a, b) => a - b);
+}
+
+function validateOptionalFields(
+  obj                         ,
+  choiceCount        ,
+  qtype              ,
+  lineno        ,
+  out                     ,
+)       {
+  if (obj.duplicates !== undefined) {
+    if (typeof obj.duplicates !== "number" || !Number.isInteger(obj.duplicates) || obj.duplicates < 1) {
+      fail(lineno, "duplicates 必须是 >= 1 的整数");
+    }
+    out.duplicates = obj.duplicates;
+  }
+  for (const field of ["context", "explanation", "source"]         ) {
+    if (obj[field] !== undefined) {
+      if (typeof obj[field] !== "string") fail(lineno, `${field} 必须是字符串`);
+      out[field] = obj[field]          ;
+    }
+  }
+  if (obj.examOnly !== undefined) {
+    if (typeof obj.examOnly !== "boolean") fail(lineno, "examOnly 必须是布尔值");
+    out.examOnly = obj.examOnly;
+  }
+  if (obj.altAnswers !== undefined) {
+    if (!Array.isArray(obj.altAnswers)) fail(lineno, "altAnswers 必须是二维索引数组");
+    out.altAnswers = obj.altAnswers.map((alt) =>
+      validateAnswerArray(alt, choiceCount, qtype, lineno, "altAnswers"),
+    );
+  }
+}
+
+/**
+ * Validate a single parsed JSON value against the canonical JSONL record contract.
+ */
+function validateJsonlRecord(raw         , lineno        )                      {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    fail(lineno, "每行必须是一个 JSON 对象");
+  }
+  const obj = raw                           ;
+  for (const key of Object.keys(obj)) {
+    if (!ALLOWED_KEYS.has(key)) fail(lineno, `未知字段 "${key}"`);
+  }
+
+  if (typeof obj.id !== "string" || !ID_RE.test(obj.id)) {
+    fail(lineno, `id 无效: ${String(obj.id)}`);
+  }
+  if (typeof obj.type !== "string" || !VALID_TYPES.has(obj.type                )) {
+    fail(lineno, `type 无效: ${String(obj.type)}（仅允许 single | multi | boolean）`);
+  }
+  const qtype = obj.type                ;
+  if (typeof obj.question !== "string" || !obj.question.trim()) {
+    fail(lineno, "question 必须是非空字符串");
+  }
+  if (!Array.isArray(obj.choices) || obj.choices.length < 2) {
+    fail(lineno, "choices 必须是至少含 2 项的字符串数组");
+  }
+  const choices = obj.choices.map((c) => {
+    if (typeof c !== "string" || !c.trim()) fail(lineno, "choices 每项必须是非空字符串");
+    return c.trim();
+  });
+  if (
+    qtype === "boolean" &&
+    (choices.length !== 2 || choices[0] !== BOOLEAN_CHOICES[0] || choices[1] !== BOOLEAN_CHOICES[1])
+  ) {
+    fail(lineno, 'boolean 题型的 choices 必须为 ["正确", "错误"]');
+  }
+  const answer = validateAnswerArray(obj.answer, choices.length, qtype, lineno, "answer");
+  if (typeof obj.category !== "string") {
+    fail(lineno, "category 必须是字符串");
+  }
+  if (!Array.isArray(obj.tags) || obj.tags.some((t) => typeof t !== "string")) {
+    fail(lineno, "tags 必须是字符串数组");
+  }
+
+  const record                      = {
+    id: obj.id,
+    type: qtype,
+    question: obj.question.trim(),
+    choices,
+    answer,
+    category: obj.category.trim(),
+    tags: (obj.tags            ).map((t) => t.trim()).filter(Boolean),
+  };
+  validateOptionalFields(obj, choices.length, qtype, lineno, record);
+  return record;
 }
 
 /**
  * Build an indexed item ready for fast searching.
- * Keeps original display fields untouched (after stripping syntax markers)
- * and precomputes normalized fields including `_options`.
  */
-function prepareItem(record                )                   {
-  const title = String(record.title ?? "").trim();
-  const answer = String(record.answer ?? "").trim();
-  const category = String(record.category ?? "").trim();
-  const options = cleanStringList(record.options);
-  const altAnswers = cleanOptionalList(record.altAnswers);
-  const answerKeys = cleanOptionalList(record.answerKeys);
-  const rawOptionKeys = cleanStringList(record.optionKeys);
-  const _title = normalizeText(title);
-  const _answer = normalizeText(answer);
-  const _category = normalizeText(category);
-  const _options = options.map((o) => normalizeText(o));
-
+function prepareItem(
+  record                     ,
+  meta                                    ,
+)                   {
+  const answerText = formatAnswerText(record.choices, record.answer, record.type);
+  const _question = normalizeText(record.question);
+  const _answer = normalizeText(answerText);
+  const _category = normalizeText(record.category);
+  const _choices = record.choices.map((c) => normalizeText(c));
   const item                   = {
-    id: record.id ?? 0,
-    type: String(record.type ?? "").trim(),
-    title,
-    answer,
-    category,
-    options,
-    examOnly: Boolean(record.examOnly),
-    _title,
+    ...record,
+    answerText,
+    _question,
     _answer,
     _category,
-    _options,
-    _all: [_title, _answer, _category, ..._options].join(FIELD_JOIN),
+    _choices,
+    _all: [_question, _answer, _category, ..._choices].join(FIELD_JOIN),
   };
-  if (record.lineno != null) item.lineno = record.lineno;
-  if (record.raw != null) item.raw = record.raw;
-  if (rawOptionKeys.length === options.length && rawOptionKeys.length > 0) item.optionKeys = rawOptionKeys;
-  if (answerKeys) item.answerKeys = answerKeys;
-  if (altAnswers) item.altAnswers = altAnswers;
-  if (record.duplicates) item.duplicates = record.duplicates;
+  if (meta?.lineno !== undefined) item.lineno = meta.lineno;
+  if (meta?.raw !== undefined) item.raw = meta.raw;
   return item;
 }
 
 /**
- * Normalize an array of structured JSON question records.
+ * Validate and normalize an array of canonical JSONL question records.
  */
-function normalizeItems(records                  )                     {
+function normalizeItems(records                       )                     {
   if (!Array.isArray(records)) {
     throw new TypeError("records must be an array");
   }
-  return records.map((rec, idx) =>
-    prepareItem({
-      ...rec,
-      id: rec.id ?? idx + 1,
-    }),
-  );
-}
-
-                        
-                 
-                   
-                    
-                       
-                          
- 
-
-function splitAnswerAndTail(working        , options          )                                      {
-  const pipeOpt = [...options]
-    .filter((o) => o.includes(" | "))
-    .sort((a, b) => b.length - a.length)
-    .find((o) => working === o || working.startsWith(`${o} | `));
-  if (pipeOpt) {
-    return { answer: pipeOpt, tailRaw: working === pipeOpt ? "" : working.slice(pipeOpt.length + 3) };
-  }
-  const firstPipe = working.indexOf(" | ");
-  if (firstPipe === -1) return { answer: working.trim(), tailRaw: "" };
-  return {
-    answer: working.slice(0, firstPipe).trim(),
-    tailRaw: working.slice(firstPipe + 3),
-  };
-}
-
-function parseTrailingFields(rest        )               {
-  const altMarker = ` | ${ALT_ANS_PREFIX}`;
-  const optMarker = ` | ${OPT_PREFIX}`;
-  const altAnswers           = [];
-  let working = rest;
-
-  let altIdx = working.lastIndexOf(altMarker);
-  while (altIdx !== -1) {
-    const altVal = working.slice(altIdx + altMarker.length).trim();
-    if (altVal) altAnswers.unshift(altVal);
-    working = working.slice(0, altIdx);
-    altIdx = working.lastIndexOf(altMarker);
-  }
-
-  let options           = [];
-  const optIdx = working.indexOf(optMarker);
-  if (optIdx !== -1) {
-    options = working
-      .slice(optIdx + optMarker.length)
-      .trim()
-      .split(OPT_SEP)
-      .map((o) => o.trim())
-      .filter(Boolean);
-    working = working.slice(0, optIdx);
-  }
-
-  const { answer, tailRaw } = splitAnswerAndTail(working, options);
-  let category = "";
-  const unknownFields           = [];
-  for (const rawField of tailRaw ? tailRaw.split(" | ") : []) {
-    const field = rawField.trim();
-    if (!field) continue;
-    if (field.startsWith(ALT_ANS_PREFIX)) {
-      const alt = field.slice(ALT_ANS_PREFIX.length).trim();
-      if (alt) altAnswers.push(alt);
-    } else if (!category) {
-      category = field;
-    } else {
-      unknownFields.push(field);
+  const seenIds = new Set        ();
+  return records.map((rec, idx) => {
+    const validated = validateJsonlRecord(rec, idx + 1);
+    if (seenIds.has(validated.id)) {
+      fail(idx + 1, `id 重复: ${validated.id}`);
     }
-  }
-  return { answer, category, options, altAnswers, unknownFields };
-}
-
-function parseSingleLine(
-  raw        ,
-  lineno        ,
-)                                                        {
-  let body = raw;
-  let examOnly = false;
-  const markerMatch = TRAILING_EXAM_RE.exec(body);
-  if (markerMatch) {
-    examOnly = true;
-    body = body.slice(0, markerMatch.index);
-  }
-
-  const arrowIdx = body.lastIndexOf(" => ");
-  if (arrowIdx === -1) {
-    return { warnings: [{ lineno, reason: "missing_separator", line: raw }] };
-  }
-
-  const head = body.slice(0, arrowIdx);
-  const rest = body.slice(arrowIdx + 4);
-  const headMatch = HEAD_RE.exec(head);
-  if (!headMatch) {
-    return { warnings: [{ lineno, reason: "invalid_header", line: raw }] };
-  }
-
-  const rawId = headMatch[1];
-  const id                  = PURE_INT_RE.test(rawId)
-    ? Number.parseInt(rawId, 10)
-    : rawId;
-  const type = headMatch[2].trim();
-  const title = headMatch[3].trim().replace(TITLE_PREFIX_RE, "");
-  const fields = parseTrailingFields(rest);
-
-  const warnings                 = fields.unknownFields.map((detail) => ({
-    lineno,
-    reason: "unknown_field",
-    line: raw,
-    detail,
-  }));
-
-  return {
-    warnings,
-    item: prepareItem({
-      lineno,
-      id,
-      type,
-      title,
-      answer: fields.answer,
-      category: fields.category,
-      options: fields.options,
-      altAnswers: fields.altAnswers,
-      examOnly,
-      raw,
-    }),
-  };
+    seenIds.add(validated.id);
+    return prepareItem(validated, { lineno: idx + 1 });
+  });
 }
 
 /**
- * Parse text-format question banks into clean pre-normalized items + warnings.
- * Supports both:
- *   - question_bank.txt: `<id> [type] title => answer | category | 选项: a ∥ b  [仅考试·答案待核]`
- *   - exam_bank.txt:     `<id> [type] title => answer | 选项: a ∥ b | ⚠ 另见答案: ...`
+ * Parse a strict JSONL question bank (one JSON object per non-empty line).
+ * Rejects malformed JSON, invalid schema fields, and duplicate IDs.
  */
-function parseBankText(input                           )                  {
+function parseBankJsonl(input                           )                  {
   const lines                   =
     typeof input === "string"
       ? input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n")
       : input;
 
   const items                     = [];
-  const warnings                 = [];
+  const seenIds = new Set        ();
   let lineno = 0;
 
   for (const rawInput of lines) {
     lineno += 1;
     const raw = String(rawInput ?? "").replace(/\r?\n$/, "");
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!trimmed) continue;
 
-    const result = parseSingleLine(raw, lineno);
-    if (result.item) items.push(result.item);
-    for (const w of result.warnings) warnings.push(w);
+    let parsed         ;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (err) {
+      fail(lineno, `JSON 语法错误 (${err instanceof Error ? err.message : String(err)})`);
+    }
+    const record = validateJsonlRecord(parsed, lineno);
+    if (seenIds.has(record.id)) {
+      fail(lineno, `id 重复: ${record.id}`);
+    }
+    seenIds.add(record.id);
+    items.push(prepareItem(record, { lineno, raw: trimmed }));
   }
 
-  return { items, warnings };
-}
-
-/**
- * Split a multi-choice answer string into its trimmed option-text set.
- */
-function splitAnswerTexts(answer         )              {
-  return new Set(
-    String(answer ?? "")
-      .split(MULTI_SEP)
-      .map((a) => a.trim())
-      .filter(Boolean),
-  );
-}
-
-/**
- * Resolve the set of correct option indices.
- * Prefers `answerKeys` + `optionKeys` when aligned (so options containing `＋` stay intact),
- * otherwise falls back to matching trimmed answer text segments.
- */
-function getCorrectOptionIndices(item   
-                    
-                 
-                        
-                        
- )              {
-  const hits = new Set        ();
-  if (
-    item.optionKeys &&
-    item.optionKeys.length === item.options.length &&
-    item.answerKeys &&
-    item.answerKeys.length > 0
-  ) {
-    const keySet = new Set(item.answerKeys.map((k) => k.trim()));
-    item.optionKeys.forEach((k, idx) => {
-      if (keySet.has(k.trim())) hits.add(idx);
-    });
-    if (hits.size > 0) return hits;
-  }
-
-  const answerSet = splitAnswerTexts(item.answer);
-  item.options.forEach((opt, idx) => {
-    if (answerSet.has(opt)) hits.add(idx);
-  });
-  return hits;
+  return { items };
 }
 
 /* --- src/search.ts --- */
 /**
- * Unified match evaluation and ranking module.
+ * Unified match evaluation and ranking module (JSONL schema).
  * Every filter, rank, coverage, hit-attribution, and strength decision
  * respects `mode` and runs once per candidate item.
  */
@@ -1679,33 +1830,34 @@ function getCorrectOptionIndices(item
              
             
                 
+                      
                   
             
               
                    
-                 
+               
              
                 
                   
                     
 
-const VALID_MODES = new Set        (["all", "title", "answer"]);
+const VALID_MODES = new Set        (["all", "question", "answer"]);
 
                         
-                
+                   
                  
                     
                    
               
  
 
-function isPrepared(item                                   )                           {
+function isPrepared(item                                        )                           {
   const candidate = item                             ;
   return (
-    typeof candidate._title === "string" &&
+    typeof candidate._question === "string" &&
     typeof candidate._answer === "string" &&
     typeof candidate._category === "string" &&
-    Array.isArray(candidate._options) &&
+    Array.isArray(candidate._choices) &&
     typeof candidate._all === "string"
   );
 }
@@ -1725,20 +1877,20 @@ function getScopedFields(
   mode            ,
   allowCategory         ,
 )               {
-  if (mode === "title") {
-    return { title: item._title, answer: "", options: [], category: "", hay: item._title };
+  if (mode === "question") {
+    return { question: item._question, answer: "", choices: [], category: "", hay: item._question };
   }
   if (mode === "answer") {
-    return { title: "", answer: item._answer, options: [], category: "", hay: item._answer };
+    return { question: "", answer: item._answer, choices: [], category: "", hay: item._answer };
   }
   const category = allowCategory ? item._category : "";
   const hay = allowCategory
     ? item._all
-    : [item._title, item._answer, ...item._options].join("\x00");
+    : [item._question, item._answer, ...item._choices].join("\x00");
   return {
-    title: item._title,
+    question: item._question,
     answer: item._answer,
-    options: item._options,
+    choices: item._choices,
     category,
     hay,
   };
@@ -1755,9 +1907,9 @@ function anyIncludesSome(list          , needles          )          {
 function primaryHasExact(fields              , qNorm        )          {
   if (!qNorm) return false;
   return Boolean(
-    (fields.title && fields.title.includes(qNorm)) ||
+    (fields.question && fields.question.includes(qNorm)) ||
       (fields.answer && fields.answer.includes(qNorm)) ||
-      anyIncludes(fields.options, qNorm),
+      anyIncludes(fields.choices, qNorm),
   );
 }
 
@@ -1770,14 +1922,14 @@ function computeRank(
   qNorm        ,
   segments          ,
 )         {
-  if (fields.title && fields.title.includes(qNorm)) return 0;
-  if ((fields.answer && fields.answer.includes(qNorm)) || anyIncludes(fields.options, qNorm)) {
+  if (fields.question && fields.question.includes(qNorm)) return 0;
+  if ((fields.answer && fields.answer.includes(qNorm)) || anyIncludes(fields.choices, qNorm)) {
     return 1;
   }
-  if (fields.title && segments.some((s) => fields.title.includes(s))) return 2;
+  if (fields.question && segments.some((s) => fields.question.includes(s))) return 2;
   if (
     (fields.answer && segments.some((s) => fields.answer.includes(s))) ||
-    anyIncludesSome(fields.options, segments)
+    anyIncludesSome(fields.choices, segments)
   ) {
     return 3;
   }
@@ -1789,10 +1941,9 @@ function computeHitFields(
   segments          ,
 )                  {
   const hit                  = [];
-  if (fields.title && segments.some((s) => fields.title.includes(s))) hit.push("题干");
+  if (fields.question && segments.some((s) => fields.question.includes(s))) hit.push("题干");
   if (fields.answer && segments.some((s) => fields.answer.includes(s))) hit.push("答案");
-  if (anyIncludesSome(fields.options, segments)) hit.push("选项");
-  // Report category whenever it genuinely matched, not only as a fallback.
+  if (anyIncludesSome(fields.choices, segments)) hit.push("选项");
   if (fields.category && segments.some((s) => fields.category.includes(s))) hit.push("类别");
   return hit;
 }
@@ -1849,7 +2000,7 @@ function computeCoverRatio(
   isCategoryOnly         ,
 )         {
   let ratio = 0;
-  for (const f of [fields.title, fields.answer, ...fields.options]) {
+  for (const f of [fields.question, fields.answer, ...fields.choices]) {
     if (f) ratio = Math.max(ratio, fieldCover(f, qNorm, segments));
   }
   if (isCategoryOnly && fields.category) {
@@ -1859,7 +2010,7 @@ function computeCoverRatio(
 }
 
 function allSegmentsInOneField(fields              , segments          )          {
-  const candidates = [fields.title, fields.answer, fields.category, ...fields.options];
+  const candidates = [fields.question, fields.answer, fields.category, ...fields.choices];
   return candidates.some((f) => f && segments.every((s) => f.includes(s)));
 }
 
@@ -1927,19 +2078,19 @@ function evaluateCandidate(
 }
 
 function tallyHits(matches                   )            {
-  let title = 0;
-  let answerOrOption = 0;
+  let question = 0;
+  let answerOrChoice = 0;
   let category = 0;
   for (const m of matches) {
     if (m.hitFields.includes("题干")) {
-      title += 1;
+      question += 1;
     } else if (m.hitFields.length === 1 && m.hitFields[0] === "类别") {
       category += 1;
     } else {
-      answerOrOption += 1;
+      answerOrChoice += 1;
     }
   }
-  return { title, answerOrOption, category };
+  return { question, answerOrChoice, category };
 }
 
 function compareMatches(a                 , b                 )         {
@@ -1950,17 +2101,13 @@ function compareMatches(a                 , b                 )         {
     (b.hitRatio - a.hitRatio) ||
     (b.hitLen - a.hitLen);
   if (numericDiff !== 0) return numericDiff;
-
-  const idA = Number(a.item.id);
-  const idB = Number(b.item.id);
-  if (Number.isFinite(idA) && Number.isFinite(idB) && idA !== idB) return idA - idB;
-  return String(a.item.id ?? "").localeCompare(String(b.item.id ?? ""));
+  return a.item.id.localeCompare(b.item.id);
 }
 
 function validateSearchArgs(items         , mode        , limit        )       {
   if (!Array.isArray(items)) throw new TypeError("items must be an array");
   if (!VALID_MODES.has(mode)) {
-    throw new RangeError(`Invalid mode: ${mode}. Expected all, title, or answer.`);
+    throw new RangeError(`Invalid mode: ${mode}. Expected all, question, or answer.`);
   }
   if (!Number.isInteger(limit) || limit < 0) {
     throw new RangeError(`Invalid limit: ${limit}. Expected a non-negative integer.`);
@@ -1968,7 +2115,7 @@ function validateSearchArgs(items         , mode        , limit        )       {
 }
 
 function emptyResult(query        , mode            )                  {
-  const zero = { title: 0, answerOrOption: 0, category: 0 };
+  const zero = { question: 0, answerOrChoice: 0, category: 0 };
   return { query, mode, total: 0, shown: 0, counts: zero, shownCounts: { ...zero }, results: [] };
 }
 
@@ -1982,18 +2129,16 @@ function shouldAllowCategory(
   return !uniformCategory;
 }
 
-function passesTypeFilter(typeSet                    , type        )          {
+function passesTypeFilter(typeSet                          , type              )          {
   return !typeSet || typeSet.size === 0 || typeSet.has(type);
 }
 
 /**
- * Search a question bank and return ranked results with full match diagnostics.
- * Automatically suppresses a uniform bank-wide category label (e.g. every item
- * tagged `"劳动教育"`) so multi-word queries do not flood with 100% false matches,
- * unless `options.searchCategory === true`.
+ * Search a JSONL question bank and return ranked results with full match diagnostics.
+ * Automatically suppresses a uniform bank-wide category label unless `options.searchCategory === true`.
  */
 function searchBank(
-  items                                          ,
+  items                                               ,
   query        ,
   options                = {},
 )                  {
@@ -2032,10 +2177,8 @@ function searchBank(
 
 /* --- web/app.ts --- */
 /**
- * Zero-dependency browser controller for the offline question-bank search page.
- * Written in erasable TypeScript and bundled straight into `dist/labor-search.html`
- * via Node's built-in `stripTypeScriptTypes()`.
- *
+ * Zero-dependency browser controller for the offline JSONL question-bank search page.
+ * Zero legacy `.txt` or nested `.json` fallbacks.
  * Strictly uses DOM APIs only — zero HTML string sinks, zero inline style writes
  * (compatible with strict hash-based script-src/style-src CSP & Trusted Types).
  */
@@ -2044,28 +2187,24 @@ function searchBank(
                   
               
                    
-                 
+               
              
                          
-
-                               
-                 
-                
-                           
- 
 
                     
                    
                    
                      
                             
-                     
+                                   
                    
                 
                      
                                     
  
 
+const DEFAULT_BANK_NAME = "劳动教育题库";
+const DEFAULT_BANK_NOTE = "JSONL 单一真源（离线内嵌）";
 const PAGE_SIZE = 50;
 const DEFER_AFTER_INDEX = 6;
 const LIVE_DEBOUNCE_MS = 220;
@@ -2076,15 +2215,13 @@ const DEFAULT_HUE = "248";
 const VALID_HUES = new Set(["248", "210", "175", "145", "32", "335"]);
 
 const bankDataEl = document.getElementById("bank-data");
-const BUILTIN_DATA                      = JSON.parse(
-  bankDataEl?.textContent ?? "{}",
-)                       ;
+const BUILTIN_ITEMS                     = parseBankJsonl(bankDataEl?.textContent ?? "").items;
 
 const state           = {
-  bankName: BUILTIN_DATA.title || "题库本地搜索",
-  bankNote: BUILTIN_DATA.note || "",
+  bankName: DEFAULT_BANK_NAME,
+  bankNote: DEFAULT_BANK_NOTE,
   isBuiltin: true,
-  items: normalizeItems(BUILTIN_DATA.items || []),
+  items: BUILTIN_ITEMS,
   activeType: "ALL",
   mode: "all",
   query: "",
@@ -2176,7 +2313,6 @@ function setPaletteOpen(open         )       {
 function showToast(msg        , isError = false)       {
   els.toast.classList.toggle("error", isError);
   if (els.toast.textContent === msg) {
-    // Brief clear forces screen readers to announce consecutive identical notifications.
     els.toast.textContent = "";
     window.setTimeout(() => {
       els.toast.textContent = msg;
@@ -2268,10 +2404,6 @@ function mergeRanges(ranges                         )                          {
   return merged;
 }
 
-/**
- * Append text with `<mark>` spans aligned via `normalizeWithMap` (single source of truth).
- * Uses only createTextNode/createElement — zero HTML string parsing.
- */
 function appendHighlighted(
   parent      ,
   text        ,
@@ -2301,11 +2433,10 @@ function appendHighlighted(
   if (cursor < raw.length) parent.appendChild(document.createTextNode(raw.slice(cursor)));
 }
 
-function countTypes(items                    )                      {
-  const map = new Map                ();
+function countTypes(items                    )                            {
+  const map = new Map                      ();
   for (const it of items) {
-    const t = it.type || "未分类";
-    map.set(t, (map.get(t) || 0) + 1);
+    map.set(it.type, (map.get(it.type) || 0) + 1);
   }
   return map;
 }
@@ -2316,7 +2447,7 @@ function renderHeader()       {
   document.title = `${state.bankName} | 本地搜索`;
   const counts = countTypes(state.items);
   const parts = [`共 ${state.items.length} 题`];
-  for (const [k, v] of counts) parts.push(`${k} ${v}`);
+  for (const [k, v] of counts) parts.push(`${TYPE_LABELS[k]} ${v}`);
   if (state.bankNote) parts.push(state.bankNote);
   els.subtitle.textContent = parts.join(" · ");
   els.resetBtn.hidden = state.isBuiltin;
@@ -2330,11 +2461,10 @@ function syncChipStates()       {
 
 function renderTypeChips()       {
   const counts = countTypes(state.items);
-  const entries                          = [["ALL", `全部 (${state.items.length})`]];
-  for (const [t, n] of counts) entries.push([t, `${t} (${n})`]);
+  const entries                                        = [["ALL", `全部 (${state.items.length})`]];
+  for (const [t, n] of counts) entries.push([t, `${TYPE_LABELS[t]} (${n})`]);
   const sig = entries.map(([k, l]) => `${k}\x00${l}`).join("\x01");
 
-  // Reuse chip DOM nodes when switching filters so keyboard focus stays intact.
   if (sig === chipSignature && chipButtons.size > 0) {
     syncChipStates();
     return;
@@ -2382,9 +2512,9 @@ function buildCopyActions(item                  )                 {
   copyAnsBtn.type = "button";
   copyAnsBtn.className = "btn btn-sm";
   copyAnsBtn.textContent = "复制答案";
-  copyAnsBtn.setAttribute("aria-label", `复制答案，第 ${item.id} 题`);
+  copyAnsBtn.setAttribute("aria-label", `复制答案，${item.id}`);
   copyAnsBtn.addEventListener("click", () => {
-    void copyText(item.answer, "答案");
+    void copyText(item.answerText, "答案");
   });
   actions.appendChild(copyAnsBtn);
 
@@ -2392,16 +2522,13 @@ function buildCopyActions(item                  )                 {
   copyAllBtn.type = "button";
   copyAllBtn.className = "btn btn-sm";
   copyAllBtn.textContent = "复制整题";
-  copyAllBtn.setAttribute("aria-label", `复制整题，第 ${item.id} 题`);
+  copyAllBtn.setAttribute("aria-label", `复制整题，${item.id}`);
   copyAllBtn.addEventListener("click", () => {
     const optText =
-      item.options.length > 0
-        ? "\n" +
-          item.options
-            .map((o, i) => `${item.optionKeys?.[i] ? `${item.optionKeys[i]}. ` : "- "}${o}`)
-            .join("\n")
-        : "";
-    void copyText(`${item.title}${optText}\n答案：${item.answer}`, "整题");
+      item.type === "boolean"
+        ? ""
+        : "\n" + item.choices.map((o, i) => `${choiceKey(i)}. ${o}`).join("\n");
+    void copyText(`${item.question}${optText}\n答案：${item.answerText}`, "整题");
   });
   actions.appendChild(copyAllBtn);
   return actions;
@@ -2414,10 +2541,10 @@ function buildCardMeta(match                 , parsedQuery             )        
 
   const qid = document.createElement("span");
   qid.className = "qid";
-  qid.textContent = `#${item.id}`;
+  qid.textContent = item.id;
   meta.appendChild(qid);
 
-  meta.appendChild(makeBadge(item.type || "未分类", "badge-accent"));
+  meta.appendChild(makeBadge(TYPE_LABELS[item.type], "badge-accent"));
   if (item.category) {
     meta.appendChild(makeBadge(item.category, match.hitFields.includes("类别") ? "badge-secondary" : ""));
   }
@@ -2426,8 +2553,8 @@ function buildCardMeta(match                 , parsedQuery             )        
   }
   if (item.examOnly) meta.appendChild(makeBadge("仅考试·待核", "badge-warn"));
 
-  const onlyTitle = match.hitFields.length === 1 && match.hitFields[0] === "题干";
-  if (match.hitFields.length > 0 && !onlyTitle) {
+  const onlyQuestion = match.hitFields.length === 1 && match.hitFields[0] === "题干";
+  if (match.hitFields.length > 0 && !onlyQuestion) {
     meta.appendChild(makeBadge(`命中: ${match.hitFields.join("/")}`));
   }
   if (parsedQuery.norm && match.matchKind !== "exact") {
@@ -2437,14 +2564,14 @@ function buildCardMeta(match                 , parsedQuery             )        
   return meta;
 }
 
-function buildOptionsList(item                  , parsedQuery             )                   {
+function buildChoicesList(item                  , parsedQuery             )                   {
   const correctIndices = getCorrectOptionIndices(item);
-  const maxLen = item.options.reduce((m, o) => Math.max(m, o.length), 0);
+  const maxLen = item.choices.reduce((m, o) => Math.max(m, o.length), 0);
   const ul = document.createElement("ul");
   ul.className = maxLen <= 18 ? "options cols-2" : "options";
   ul.setAttribute("role", "list");
 
-  item.options.forEach((opt, idx) => {
+  item.choices.forEach((opt, idx) => {
     const hit = correctIndices.has(idx);
     const li = document.createElement("li");
     li.className = hit ? "option correct" : "option";
@@ -2452,8 +2579,7 @@ function buildOptionsList(item                  , parsedQuery             )     
     const mark = document.createElement("span");
     mark.className = "opt-mark";
     mark.setAttribute("aria-hidden", "true");
-    const key = item.optionKeys?.[idx] ? `${item.optionKeys[idx]}.` : "";
-    mark.textContent = `${hit ? "✓" : "○"}${key ? ` ${key}` : ""}`;
+    mark.textContent = `${hit ? "✓" : "○"} ${choiceKey(idx)}.`;
     li.appendChild(mark);
 
     if (hit) {
@@ -2483,22 +2609,22 @@ function buildCard(
 
   const stem = document.createElement("p");
   stem.className = "stem";
-  appendHighlighted(stem, item.title, state.mode === "answer" ? null : parsedQuery);
+  appendHighlighted(stem, item.question, state.mode === "answer" ? null : parsedQuery);
   card.appendChild(stem);
 
-  if (item.options.length > 0) {
-    card.appendChild(buildOptionsList(item, parsedQuery));
+  if (item.type !== "boolean") {
+    card.appendChild(buildChoicesList(item, parsedQuery));
   }
 
   const ansLine = document.createElement("div");
   ansLine.className = "answer-line";
   const ansLabel = document.createElement("span");
   ansLabel.className = "answer-label";
-  ansLabel.textContent =
-    item.answerKeys && item.answerKeys.length > 0 ? `答案 (${item.answerKeys.join("")})` : "答案";
+  const ansKeys = item.type === "boolean" ? "" : item.answer.map(choiceKey).join("");
+  ansLabel.textContent = ansKeys ? `答案 (${ansKeys})` : "答案";
   ansLine.appendChild(ansLabel);
   const ansText = document.createElement("span");
-  appendHighlighted(ansText, item.answer, state.mode === "title" ? null : parsedQuery);
+  appendHighlighted(ansText, item.answerText, state.mode === "question" ? null : parsedQuery);
   ansLine.appendChild(ansText);
   card.appendChild(ansLine);
 
@@ -2510,7 +2636,9 @@ function buildCard(
     altLabel.textContent = "⚠ 另见答案";
     altLine.appendChild(altLabel);
     const altText = document.createElement("span");
-    altText.textContent = item.altAnswers.join(" / ");
+    altText.textContent = item.altAnswers
+      .map((indices) => indices.map((i) => item.choices[i]).filter(Boolean).join(" / "))
+      .join(" | ");
     altLine.appendChild(altText);
     card.appendChild(altLine);
   }
@@ -2552,8 +2680,8 @@ function computeMatches(
   const types = state.activeType === "ALL" ? null : [state.activeType];
   const rs = searchBank(state.items, rawQuery, { mode: state.mode, types, limit: 0 });
   const parts           = [];
-  if (rs.counts.title > 0) parts.push(`题干 ${rs.counts.title}`);
-  if (rs.counts.answerOrOption > 0) parts.push(`答案/选项 ${rs.counts.answerOrOption}`);
+  if (rs.counts.question > 0) parts.push(`题干 ${rs.counts.question}`);
+  if (rs.counts.answerOrChoice > 0) parts.push(`答案/选项 ${rs.counts.answerOrChoice}`);
   if (rs.counts.category > 0) parts.push(`仅类别 ${rs.counts.category}`);
   const shownNote = rs.total > state.shownLimit ? `，显示前 ${state.shownLimit} 题` : "";
   const breakdown = parts.length > 0 ? `（${parts.join(" · ")}）` : "";
@@ -2606,46 +2734,10 @@ function resetFilters()       {
   state.shownLimit = PAGE_SIZE;
 }
 
-function parseImportedContent(
-  fileName        ,
-  rawText        ,
-)                                                              {
-  const text = rawText.replace(/^\uFEFF/, "");
-  if (fileName.toLowerCase().endsWith(".json")) {
-    let parsed         ;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error("JSON 语法无效，请检查文件是否完整");
-    }
-    if (Array.isArray(parsed)) {
-      return { items: normalizeItems(parsed                    ), note: "本地导入" };
-    }
-    if (parsed === null || typeof parsed !== "object") {
-      throw new Error("JSON 需为数组或含 items 字段的对象");
-    }
-    const obj = parsed                                                        ;
-    if (!Array.isArray(obj.items)) {
-      throw new Error("JSON 需为数组或含 items 字段的对象");
-    }
-    const title = typeof obj.title === "string" && obj.title.trim() ? obj.title.trim() : undefined;
-    const note = typeof obj.note === "string" && obj.note.trim() ? obj.note.trim() : "本地导入";
-    return { items: normalizeItems(obj.items                    ), title, note };
-  }
-
-  const parsed = parseBankText(text);
-  const note =
-    parsed.warnings.length > 0
-      ? `本地导入（含 ${parsed.warnings.length} 条格式提示）`
-      : "本地导入";
-  return { items: parsed.items, note };
-}
-
 function loadImportedFile(file                         )       {
   if (!file) return;
-  const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".txt") && !lowerName.endsWith(".json")) {
-    showToast("仅支持导入 .txt 或 .json 题库文件", true);
+  if (!file.name.toLowerCase().endsWith(".jsonl")) {
+    showToast("仅支持导入 .jsonl 题库文件", true);
     return;
   }
   if (file.size > MAX_IMPORT_BYTES) {
@@ -2656,20 +2748,20 @@ function loadImportedFile(file                         )       {
   reader.onerror = () => showToast("读取文件失败，请重试", true);
   reader.onload = () => {
     try {
-      const result = parseImportedContent(file.name, String(reader.result ?? ""));
-      if (result.items.length === 0) {
+      const { items } = parseBankJsonl(String(reader.result ?? ""));
+      if (items.length === 0) {
         showToast("未解析出任何题目", true);
         return;
       }
-      state.bankName = result.title ?? file.name.replace(/\.(txt|json)$/i, "");
-      state.bankNote = result.note;
+      state.bankName = file.name.replace(/\.jsonl$/i, "");
+      state.bankNote = "本地导入 (.jsonl)";
       state.isBuiltin = false;
-      state.items = result.items;
+      state.items = items;
       resetFilters();
       renderHeader();
       renderTypeChips();
       runSearch();
-      showToast(`已载入 ${result.items.length} 题`);
+      showToast(`已载入 ${items.length} 题`);
     } catch (err) {
       showToast(`导入失败: ${err instanceof Error ? err.message : String(err)}`, true);
     }
@@ -2725,7 +2817,6 @@ els.form.addEventListener("submit", (e             ) => {
   e.preventDefault();
   runSearch();
 });
-// IME-safe Enter handling (includes Safari keyCode === 229 fallback).
 els.query.addEventListener("keydown", (e               ) => {
   if (e.key === "Enter") {
     e.preventDefault();
@@ -2749,7 +2840,7 @@ els.clearBtn.addEventListener("click", () => {
 });
 els.mode.addEventListener("change", () => {
   const value = els.mode.value;
-  state.mode = value === "title" || value === "answer" ? value : "all";
+  state.mode = value === "question" || value === "answer" ? value : "all";
   state.shownLimit = PAGE_SIZE;
   runSearch();
 });
@@ -2757,7 +2848,6 @@ els.loadMoreBtn.addEventListener("click", () => {
   const prevShown = Math.min(state.shownLimit, state.currentMatches.length);
   state.shownLimit += PAGE_SIZE;
   runSearch();
-  // Keep keyboard focus sensible when the load-more button hides after exhaustion.
   if (els.loadMoreBtn.hidden) {
     const targetCard = els.results.children[prevShown];
     if (targetCard instanceof HTMLElement) {
@@ -2775,10 +2865,10 @@ els.fileInput.addEventListener("change", () => {
 });
 els.resetBtn.addEventListener("click", () => {
   if (state.isBuiltin) return;
-  state.bankName = BUILTIN_DATA.title || "题库本地搜索";
-  state.bankNote = BUILTIN_DATA.note || "";
+  state.bankName = DEFAULT_BANK_NAME;
+  state.bankNote = DEFAULT_BANK_NOTE;
   state.isBuiltin = true;
-  state.items = normalizeItems(BUILTIN_DATA.items || []);
+  state.items = BUILTIN_ITEMS;
   resetFilters();
   renderHeader();
   renderTypeChips();
