@@ -50,6 +50,7 @@ function isPageLink(a) {
   if (!sameSite(href)) return false;
   var u = new URL(href, location.href);
   if (/\\.(png|jpe?g|webp|gif|svg|jxl|pdf|zip|doc|docx|txt|mp3|mp4)$/i.test(u.pathname)) return false;
+  if (/(?:^|\\/)tool(?:\\/|$)/.test(u.pathname)) return false;
   return true;
 }
 
@@ -306,5 +307,6 @@ export function isRoutableHref(href, origin) {
   try { u = new URL(href, origin + '/'); } catch { return false; }
   if (u.origin !== origin) return false;
   if (/\.(png|jpe?g|webp|gif|svg|jxl|pdf|zip|doc|docx|txt|mp3|mp4)$/i.test(u.pathname)) return false;
+  if (/(?:^|\/)tool(?:\/|$)/.test(u.pathname)) return false;
   return true;
 }

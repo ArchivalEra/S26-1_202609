@@ -56,6 +56,15 @@
       "licenseUrl": "https://github.com/nodeca/js-yaml/blob/main/LICENSE",
       "localLicense": "assets/js-yaml/LICENSE",
       "copyright": "Copyright (C) 2011-2015 by Vitaly Puzrin"
+    },
+    "qsearch_labor": {
+      "name": "qbank-search 劳动教育题库离线搜索",
+      "version": "0.1.0",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "tool/qsearch_labor/LICENSE",
+      "source": "https://github.com/ArchivalEra/S26-1_202609/tree/20261130_1455",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
     }
   }
 }

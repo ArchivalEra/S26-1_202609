@@ -147,6 +147,13 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
 }
 console.log(`[build] Copied offline assets to dist/assets/`);
 
+// 独立静态工具页（站点/tool/）原样直拷到 dist/tool/，不进页面清单、搜索索引或 machine/ 镜像。
+const toolSrcDir = path.join(SITE_DIR, 'tool');
+if (fs.existsSync(toolSrcDir)) {
+  copyDir(toolSrcDir, path.join(DIST_DIR, 'tool'));
+  console.log(`[build] Copied static tool pages to dist/tool/`);
+}
+
 {
   const helpersDocSrc = path.join(SITE_DIR, 'HELPERS.md');
   if (fs.existsSync(helpersDocSrc)) {
@@ -172,6 +179,7 @@ console.log(`[build] Copied offline assets to dist/assets/`);
       const pinnedUrl = `https://github.com/ArchivalEra/S26-1_202609/tree/${sha}`;
       if (licDoc.source) licDoc.source = pinnedUrl;
       if (licDoc.components?.site_code?.source) licDoc.components.site_code.source = pinnedUrl;
+      if (licDoc.components?.qsearch_labor?.source) licDoc.components.qsearch_labor.source = pinnedUrl;
       const out = `${JSON.stringify(licDoc, null, 2)}\n`;
       if (!fs.existsSync(distLicPath) || fs.readFileSync(distLicPath, 'utf8') !== out) {
         const tmpPath = distLicPath + '.tmp';
@@ -860,6 +868,10 @@ const NAV_STRUCTURE = [
       { label: "电子技术", path: "符号总览/电子技术.md" },
       { label: "通用电气", path: "符号总览/通用电气.md" }
     ]
+  },
+  {
+    label: "工具包",
+    path: "工具包/index.md"
   }
 ];
 

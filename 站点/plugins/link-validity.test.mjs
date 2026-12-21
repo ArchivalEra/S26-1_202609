@@ -39,7 +39,7 @@ function checkFileLinks(file, bad) {
   const s = readFileSync(file, 'utf8');
   for (const m of s.matchAll(/href="([^"]+)"/g)) {
     const href = m[1];
-    if (/^(https?:)?\/\//.test(href) || href.startsWith('#') || href.startsWith('mailto:')) continue;
+    if (/^(https?:)?\/\//.test(href) || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('data:')) continue;
     const bare = href.split('#')[0].split('?')[0];
     if (!bare) continue;
     const tgt = path.normalize(path.join(path.dirname(file), decodeURIComponent(bare)));

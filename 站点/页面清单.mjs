@@ -14,6 +14,7 @@
 export const TARGET_FILES = [
   'README.md',
   '符号总览/index.md',
+  '工具包/index.md',
   '课程总览/index.md',
   '课程总览/工程数学/index.md',
   '课程总览/工程数学/Walkthrough.md',

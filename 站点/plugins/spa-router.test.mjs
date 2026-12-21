@@ -24,6 +24,8 @@ test('isRoutableHref：锚点/协议/资源文件直通（不接管）', () => {
   for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'jxl', 'pdf', 'doc', 'txt', 'mp3', 'mp4']) {
     assert.equal(isRoutableHref(`/a/b.${ext}`, ORIGIN), false, `${ext} 应直通`);
   }
+  assert.equal(isRoutableHref('/repo/S26-1_202609/tool/qsearch_labor/', ORIGIN), false, '独立工具页非 SPA');
+  assert.equal(isRoutableHref('/tool/qsearch_labor/', ORIGIN), false, '独立工具页非 SPA');
 });
 
 test('isRoutableHref：空与缺省不可路由', () => {
