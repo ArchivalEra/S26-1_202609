@@ -34,4 +34,4 @@ description: >-
 
 - **做课堂笔记前先查对应课件（精简笔记模板）**：整理课堂录音转写或现场照生成课堂笔记前，先到 `/mnt/hdd/study/<课>/课件/`（及 `章节资料/`）检索对应章节的 PPT/PDF 课件，核对公式、符号、概念定义与例题参数后再动笔。笔记采用精简模板（约 `70–115` 行）：标题下用 `1–2` 句 `> ...` 引用块说明有效时段及对照核验的课件，正文只留 `## 这节课在干什么`、`## 行政与考核`（如有）、`## 题号条目`、`## 没编号但讲了的知识点`，将课件核对出的公式/勘误直接融入正文，不单设 `## 课件补充`、`## 本篇没讲的`、`## 转写与术语` 等冗余尾节。
 - **无钩子前道检查**：未知时段先对 `AGENTS.md` 课表硬停手；不跑例行录音缺口扫描（仅用户明确要求时调 `/mnt/hdd/study/工具/录音检索.py`）；不再收 `.doc` 脱壳（历史工具见 `/mnt/hdd/study/工具/提取-doc转写.py`）。
-- **入库收尾链路**：补齐分类/课程/原始资料 `index.md` + `Walkthrough.md` + `.gitignore` 精确白名单 + `站点/页面清单.mjs` 与 `站点/build.mjs` `NAV` → `(cd 站点 && npm run build && npm test)` → `git commit`（钩子自动过门禁）→ `act --action-offline-mode`。
+- **入库收尾链路**：补齐分类/课程/原始资料 `index.md` + `Walkthrough.md` + `.gitignore` 精确白名单 + `站点/页面清单.mjs` 与 `站点/build.mjs` `NAV` → `(cd 站点 && pnpm run build && pnpm test)` → `git commit`（钩子自动过门禁）→ `act --action-offline-mode`。

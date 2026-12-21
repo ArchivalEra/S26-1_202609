@@ -11,21 +11,19 @@
     "test": "node --test plugins/",
     "build:pages": "node build.mjs --canonical-root /S26-1_202609/",
     "size": "size-limit",
-    "hint": "hint dist/index.html",
     "lhci": "lhci autorun"
   },
   "dependencies": {
-    "js-yaml": "5.4.2",
-    "katex": "0.16.28",
-    "marked": "18.0.13"
+    "js-yaml": "5.6.1",
+    "katex": "0.19.1",
+    "marked": "18.4.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@lhci/cli": "^0.16.1",
+    "@lhci/cli": "^0.18.0",
     "@size-limit/file": "^14.3.0",
-    "eslint": "10.15.0",
-    "globals": "17.0.0",
-    "hint": "^7.1.13",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
     "size-limit": "^14.3.0"
   }
 }

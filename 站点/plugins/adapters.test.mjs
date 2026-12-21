@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import katex from 'katex';
+import { loadAll } from 'js-yaml';
 import { createMarkedProvider } from '../adapters/marked.mjs';
 import { createMarkdownRenderer } from '../markdown.mjs';
 import { createFrontmatterParser, parseFrontmatter } from '../symbols/frontmatter.mjs';
@@ -141,12 +142,59 @@ test('KaTeX 兼容实现可注入，公式渲染与目录投影契约完整', ()
   assert.equal(replaceKatexWithText('前<span class="katex"><span><annotation encoding="application/x-tex">A&amp;B</annotation></span></span></span>后'), '前A&B后');
 });
 
+function readSnapPackageMeta(siteDir, snapKey) {
+  const peerIdx = snapKey.indexOf('(');
+  const bareKey = peerIdx === -1 ? snapKey : snapKey.slice(0, peerIdx);
+  const atIdx = bareKey.lastIndexOf('@');
+  assert.ok(atIdx > 0, `无法解析 pnpm-lock 快照键: ${snapKey}`);
+  const name = bareKey.slice(0, atIdx);
+  const lockVersion = bareKey.slice(atIdx + 1);
+  const dirKey = `${name.replace(/\//g, '+')}@${snapKey.slice(atIdx + 1)}`;
+  const pkgJsonPath = path.join(siteDir, 'node_modules', '.pnpm', dirKey, 'node_modules', name, 'package.json');
+  const pkgMeta = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  assert.equal(pkgMeta.version, lockVersion, `已安装 ${name} 版本与 pnpm-lock.yaml 不一致`);
+  return { name, version: pkgMeta.version, license: pkgMeta.license };
+}
+
+function enqueueSnapDeps(queue, snapshots, snapKey) {
+  const snap = snapshots[snapKey];
+  if (!snap) return;
+  for (const [depName, depVer] of Object.entries(snap.dependencies || {})) {
+    queue.push(`${depName}@${depVer}`);
+  }
+  for (const [depName, depVer] of Object.entries(snap.optionalDependencies || {})) {
+    const optKey = `${depName}@${depVer}`;
+    if (snapshots[optKey]) queue.push(optKey);
+  }
+}
+
+function readPnpmRuntimeDeps(siteDir) {
+  const lockDocs = loadAll(readFileSync(path.join(siteDir, 'pnpm-lock.yaml'), 'utf8'));
+  const mainLock = lockDocs.find((doc) => doc?.importers?.['.']?.dependencies);
+  assert.ok(mainLock, 'pnpm-lock.yaml 缺少 importers["."].dependencies 段');
+
+  const snapshots = mainLock.snapshots || {};
+  const queue = Object.entries(mainLock.importers['.'].dependencies).map(([name, meta]) => `${name}@${meta.version}`);
+  const visited = new Set();
+  const lockPkgs = new Map();
+
+  while (queue.length > 0) {
+    const snapKey = queue.shift();
+    if (visited.has(snapKey)) continue;
+    visited.add(snapKey);
+    const meta = readSnapPackageMeta(siteDir, snapKey);
+    lockPkgs.set(`node_modules/${meta.name}`, { version: meta.version, license: meta.license });
+    enqueueSnapDeps(queue, snapshots, snapKey);
+  }
+  return lockPkgs;
+}
+
 function assertDirectDeps(pkg, lockPkgs, licenses) {
   for (const depName of Object.keys(pkg.dependencies || {})) {
     const compKey = depName.replace(/-/g, '_');
     const comp = licenses.components?.[compKey];
     const lockMeta = lockPkgs.get(`node_modules/${depName}`);
-    assert.ok(lockMeta, `package.json 依赖未写入 package-lock.json: ${depName}`);
+    assert.ok(lockMeta, `package.json 依赖未写入 pnpm-lock.yaml: ${depName}`);
     assert.ok(comp, `licenses.json.components 漏登记直接依赖 ${depName}（期望键 ${compKey}）`);
     assert.equal(comp.license, lockMeta.license, `${depName} 许可在 licenses.json 与锁文件中不一致`);
     assert.equal(comp.version, lockMeta.version, `${depName} 版本在 licenses.json 与锁文件中不一致`);
@@ -156,25 +204,22 @@ function assertDirectDeps(pkg, lockPkgs, licenses) {
   }
 }
 
-test('package-lock.json 与 l2.1 licenses.json 双向闭环（防漏包、L1-L8 合同与 ORT 自证）', () => {
+test('pnpm-lock.yaml 与 l2.1 licenses.json 双向闭环（防漏包、L1-L8 合同与 ORT 自证）', () => {
   const pkg = JSON.parse(readFileSync(path.join(SITE_DIR, 'package.json'), 'utf8'));
-  const lock = JSON.parse(readFileSync(path.join(SITE_DIR, 'package-lock.json'), 'utf8'));
   const licenses = JSON.parse(readFileSync(path.join(SITE_DIR, 'licenses.json'), 'utf8'));
 
   assert.equal(licenses.schema, 'l2.1', '站点/licenses.json 必须使用 Static-Contract l2.1 schema');
 
-  const lockPkgs = new Map(
-    Object.entries(lock.packages || {}).filter(([key, meta]) => key !== '' && !meta.dev),
-  );
+  const lockPkgs = readPnpmRuntimeDeps(SITE_DIR);
 
   const ALLOWED_SPDX = new Set([
-    'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Python-2.0', 'BlueOak-1.0.0', '0BSD',
+    'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Python-2.0', 'PSF-2.0', 'BlueOak-1.0.0', '0BSD',
   ]);
 
   // 1. 锁文件里的每一个外部非 dev 依赖都必须处于允许的宽松 SPDX 列表中（零跳过、零豁免）
   for (const [pkgKey, meta] of lockPkgs) {
     assert.ok(meta.license && ALLOWED_SPDX.has(meta.license),
-      `package-lock 依赖 ${pkgKey} 许可未在允许的宽松 SPDX 列表中: ${meta.license}`);
+      `pnpm-lock 依赖 ${pkgKey} 许可未在允许的宽松 SPDX 列表中: ${meta.license}`);
   }
 
   // 2. package.json 的直接依赖必须全部落在 licenses.json 的 components 中且许可/版本/版权一致

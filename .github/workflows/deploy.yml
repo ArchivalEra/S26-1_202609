@@ -40,6 +40,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12
+
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -69,36 +74,26 @@ jobs:
         run: |
           set -euo pipefail
           reuse_nm=false
-          if [ -n "${ACT:-}" ] && [ -f 站点/node_modules/.package-lock.json ]; then
-            if node -e '
-              const fs = require("fs");
-              const lock = JSON.parse(fs.readFileSync("站点/package-lock.json", "utf8"));
-              const inst = JSON.parse(fs.readFileSync("站点/node_modules/.package-lock.json", "utf8"));
-              const root = (lock.packages && lock.packages[""]) || {};
-              const deps = { ...root.dependencies, ...root.devDependencies };
-              for (const n of Object.keys(deps)) {
-                const k = "node_modules/" + n;
-                if (!inst.packages?.[k] || lock.packages?.[k]?.version !== inst.packages[k].version) process.exit(1);
-              }
-            '; then
+          if [ -n "${ACT:-}" ] && [ -f 站点/node_modules/.pnpm/lock.yaml ]; then
+            if cmp -s 站点/pnpm-lock.yaml 站点/node_modules/.pnpm/lock.yaml; then
               reuse_nm=true
-              echo "act: reusing 站点/node_modules (matches 站点/package-lock.json)"
+              echo "act: reusing 站点/node_modules (matches 站点/pnpm-lock.yaml)"
             fi
           fi
           if [ "$reuse_nm" = false ]; then
             if [ -n "${ACT:-}" ]; then
-              export NPM_CONFIG_REGISTRY="${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+              export npm_config_registry="${npm_config_registry:-https://registry.npmmirror.com}"
             fi
-            npm --prefix 站点 ci --ignore-scripts --no-audit --no-fund
+            pnpm --dir 站点 install --frozen-lockfile --ignore-scripts
           fi
           python3 -m ruff check zreflect reflect-local .githooks
           shellcheck -x .githooks/pre-commit .githooks/pre-push .kimi-code/hooks/einfacht-next.sh .kimi-code/hooks/selftest.sh
-          npm --prefix 站点 run lint
+          pnpm --dir 站点 run lint
           # 零构建期依赖：搜索索引由 plugins/site-search.mjs 在 build.mjs 里直接产出
           # （此前用 pagefind，但它按单字索引中文，已弃用）。
-          npm --prefix 站点 run build
+          pnpm --dir 站点 run build
           # 顺手跑一遍插件测试、公式核心测试、hook 测试与版权门禁
-          npm --prefix 站点 test
+          pnpm --dir 站点 test
           node --test 站点/math/math.test.mjs
           python3 .githooks/test-update-readme.py
           python3 tools/check-license-l2.py --selftest

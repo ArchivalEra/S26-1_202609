@@ -603,7 +603,7 @@
 !/站点/HELPERS.md
 !/站点/eslint.config.mjs
 !/站点/package.json
-!/站点/package-lock.json
+!/站点/pnpm-lock.yaml
 !/站点/plugins/accent-colors.test.mjs
 !/站点/plugins/anchors-markup.test.mjs
 !/站点/plugins/build-asset-version.test.mjs

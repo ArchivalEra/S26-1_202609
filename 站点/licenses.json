@@ -35,7 +35,7 @@
     },
     "katex": {
       "name": "KaTeX",
-      "version": "0.16.28",
+      "version": "0.19.1",
       "license": "MIT",
       "licenseUrl": "https://github.com/KaTeX/KaTeX/blob/main/LICENSE",
       "localLicense": "assets/katex/LICENSE",
@@ -43,7 +43,7 @@
     },
     "marked": {
       "name": "marked",
-      "version": "18.0.13",
+      "version": "18.4.2",
       "license": "MIT",
       "licenseUrl": "https://github.com/markedjs/marked/blob/main/LICENSE.md",
       "localLicense": "assets/marked/LICENSE",
@@ -51,7 +51,7 @@
     },
     "js_yaml": {
       "name": "js-yaml",
-      "version": "5.4.2",
+      "version": "5.6.1",
       "license": "MIT",
       "licenseUrl": "https://github.com/nodeca/js-yaml/blob/main/LICENSE",
       "localLicense": "assets/js-yaml/LICENSE",
