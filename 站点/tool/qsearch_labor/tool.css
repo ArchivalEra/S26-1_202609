@@ -1,0 +1,625 @@
+/* Scoped stylesheet for qbank-search running inside the S26 shirone-reader shell.
+ * All surface, primary, text, outline, shadow, font, and header tokens are inherited
+ * directly from shirone-reader.css so light/dark, 0-360° hue, and font-size govern live.
+ */
+
+:root:has(.shirone-tool-qsearch) {
+  scroll-padding-top: calc(var(--header-height, 60px) + 144px);
+}
+
+/* Dedicated non-focus-revealing buffer for execCommand("copy") fallback */
+.qsearch-copy-buffer {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shirone-tool-qsearch {
+  --q-ok: #14532d;
+  --q-ok-container: #e8f5ec;
+  --q-ok-outline: #86c99b;
+  --q-warn: #78350f;
+  --q-warn-container: #fef3c7;
+  --q-warn-outline: #eab308;
+  --q-mark-bg: #fef08a;
+  --q-mark-text: #1c1917;
+
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+[data-theme="dark"] .shirone-tool-qsearch {
+  --q-ok: #86efac;
+  --q-ok-container: #0f291c;
+  --q-ok-outline: #256343;
+  --q-warn: #fcd34d;
+  --q-warn-container: #2e2208;
+  --q-warn-outline: #7c5812;
+  --q-mark-bg: #713f12;
+  --q-mark-text: #fef9c3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shirone-tool-qsearch {
+    --q-ok: #86efac;
+    --q-ok-container: #0f291c;
+    --q-ok-outline: #256343;
+    --q-warn: #fcd34d;
+    --q-warn-container: #2e2208;
+    --q-warn-outline: #7c5812;
+    --q-mark-bg: #713f12;
+    --q-mark-text: #fef9c3;
+  }
+}
+
+.shirone-tool-qsearch :is(button, input, select, textarea) {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.shirone-tool-qsearch [hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+.shirone-tool-qsearch search {
+  display: block;
+}
+
+.shirone-tool-qsearch .visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.shirone-tool-qsearch .skip-link:focus,
+.shirone-tool-qsearch .skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  z-index: 100;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-2);
+}
+
+.shirone-tool-qsearch :where(a:any-link, button, input, select):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.shirone-tool-qsearch .page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 1.125rem;
+}
+
+.article-content .shirone-tool-qsearch h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--md-sys-color-on-surface);
+}
+
+.article-content .shirone-tool-qsearch .subtitle {
+  margin: 0.375rem 0 0;
+  font-size: 0.82rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.shirone-tool-qsearch .bank-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.shirone-tool-qsearch .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+.shirone-tool-qsearch .badge-accent {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 600;
+}
+
+.shirone-tool-qsearch .badge-secondary {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+
+.shirone-tool-qsearch .badge-warn {
+  background: var(--q-warn-container);
+  color: var(--q-warn);
+  border: 1px solid var(--q-warn-outline);
+}
+
+.shirone-tool-qsearch .btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.25rem;
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  border-radius: 9999px;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.shirone-tool-qsearch .btn:hover:not(:disabled) {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.shirone-tool-qsearch .btn-sm {
+  min-block-size: 1.75rem;
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.75rem;
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+.shirone-tool-qsearch .panel {
+  position: sticky;
+  inset-block-start: calc(var(--header-height, 60px) + 8px);
+  z-index: 10;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  padding: 0.875rem;
+  box-shadow: var(--shadow-1);
+  margin-block-end: 1rem;
+}
+
+/* Cover the 8px gap above the sticky panel so scrolled cards don't peek through. */
+.shirone-tool-qsearch .panel::before {
+  content: "";
+  position: absolute;
+  inset-inline: -1px;
+  inset-block-start: -9px;
+  height: 9px;
+  background: var(--md-sys-color-surface);
+  pointer-events: none;
+}
+
+.shirone-tool-qsearch .search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+}
+
+.shirone-tool-qsearch .search-box {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.shirone-tool-qsearch .search-input {
+  font: inherit;
+  width: 100%;
+  min-block-size: 2.75rem;
+  padding-block: 0.625rem;
+  padding-inline: 0.875rem 4.5rem;
+  font-size: max(1rem, 1em);
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 12px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.shirone-tool-qsearch .search-input::-webkit-search-cancel-button,
+.shirone-tool-qsearch .search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.shirone-tool-qsearch .search-input:focus {
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.shirone-tool-qsearch .search-input:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 0;
+}
+
+.shirone-tool-qsearch .clear-btn {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  min-block-size: 1.875rem;
+  min-inline-size: 2.875rem;
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.shirone-tool-qsearch .clear-btn:hover {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+}
+
+.shirone-tool-qsearch .clear-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+.shirone-tool-qsearch .scope-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.82rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.shirone-tool-qsearch .scope-select {
+  font: inherit;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  border-radius: 12px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.shirone-tool-qsearch .scope-select:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 0;
+}
+
+.shirone-tool-qsearch .controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-block-start: 0.625rem;
+}
+
+.shirone-tool-qsearch .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.shirone-tool-qsearch .chip {
+  appearance: none;
+  min-block-size: 1.875rem;
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface-variant);
+  border-radius: 8px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+}
+
+.shirone-tool-qsearch .chip:hover {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.shirone-tool-qsearch .chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 700;
+}
+
+.article-content .shirone-tool-qsearch .hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.shirone-tool-qsearch .kbd {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  padding: 0.0625rem 0.3125rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 5px;
+  color: var(--md-sys-color-on-surface-variant);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.shirone-tool-qsearch .status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 0 0.25rem 0.625rem;
+}
+
+.shirone-tool-qsearch .results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shirone-tool-qsearch .card {
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  padding: 1rem 1.125rem;
+  box-shadow: var(--shadow-1);
+}
+
+.shirone-tool-qsearch .card-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 11rem;
+}
+
+.shirone-tool-qsearch .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-end: 0.625rem;
+}
+
+.shirone-tool-qsearch .qid {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 700;
+}
+
+.shirone-tool-qsearch .card-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 0.375rem;
+}
+
+.article-content .shirone-tool-qsearch .stem {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  margin: 0 0 0.75rem;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.article-content .shirone-tool-qsearch ul.options {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.375rem;
+}
+
+@media (min-width: 640px) {
+  .article-content .shirone-tool-qsearch ul.options.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.article-content .shirone-tool-qsearch li.option {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6875rem;
+  border-radius: 10px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+  font-size: 0.85rem;
+  color: var(--md-sys-color-on-surface-variant);
+  word-break: break-word;
+}
+
+.article-content .shirone-tool-qsearch li.option.correct {
+  border-color: var(--q-ok-outline);
+  background: var(--q-ok-container);
+  color: var(--q-ok);
+  font-weight: 600;
+}
+
+.shirone-tool-qsearch .opt-mark {
+  font-family: var(--font-mono);
+  flex: none;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.shirone-tool-qsearch .answer-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5625rem 0.75rem;
+  border-radius: 10px;
+  background: var(--q-ok-container);
+  border: 1px solid var(--q-ok-outline);
+  color: var(--q-ok);
+  font-size: 0.875rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.shirone-tool-qsearch .alt-answer-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 10px;
+  background: var(--q-warn-container);
+  border: 1px solid var(--q-warn-outline);
+  color: var(--q-warn);
+  font-size: 0.82rem;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.shirone-tool-qsearch .answer-label {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
+
+.shirone-tool-qsearch mark {
+  background: var(--q-mark-bg);
+  color: var(--q-mark-text);
+  border-radius: 4px;
+  padding: 0 0.125rem;
+}
+
+.shirone-tool-qsearch .empty {
+  text-align: center;
+  padding: 3rem 1.25rem;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: 16px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.shirone-tool-qsearch .load-more {
+  display: flex;
+  justify-content: center;
+  margin-block-start: 1.125rem;
+}
+
+.shirone-tool-qsearch .drop-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in oklab, var(--md-sys-color-primary) 16%, transparent);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.shirone-tool-qsearch .drop-overlay.show {
+  display: flex;
+}
+
+.shirone-tool-qsearch .drop-box {
+  pointer-events: none;
+  text-align: center;
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 2px dashed var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+  border-radius: 16px;
+  padding: 1.75rem 2.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-3);
+}
+
+.shirone-tool-qsearch .toast {
+  position: fixed;
+  inset-inline-start: 50%;
+  inset-block-end: 1.5rem;
+  max-width: calc(100vw - 2rem);
+  text-align: center;
+  transform: translateX(-50%) translateY(12px);
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  padding: 0.5625rem 1rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-2);
+  transition: opacity 0.18s, transform 0.18s;
+  z-index: 70;
+}
+
+.shirone-tool-qsearch .toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.shirone-tool-qsearch .toast.error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border: 1px solid var(--md-sys-color-error);
+}
+
+@media (max-width: 639px), (max-height: 620px) {
+  :root:has(.shirone-tool-qsearch) {
+    scroll-padding-top: calc(var(--header-height, 60px) + 1rem);
+  }
+  .shirone-tool-qsearch .panel {
+    position: static;
+  }
+  .shirone-tool-qsearch .panel::before {
+    display: none;
+  }
+  .shirone-tool-qsearch .scope-wrap,
+  .shirone-tool-qsearch .scope-select {
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .shirone-tool-qsearch .btn,
+  .shirone-tool-qsearch .btn-sm,
+  .shirone-tool-qsearch .chip,
+  .shirone-tool-qsearch .clear-btn {
+    min-block-size: 44px;
+  }
+  .shirone-tool-qsearch .search-input,
+  .shirone-tool-qsearch .scope-select {
+    min-block-size: 48px;
+  }
+}

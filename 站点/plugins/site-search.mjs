@@ -842,7 +842,8 @@ panel.addEventListener("click", (e) => { if (e.target === panel) closePanel(); }
 
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement && document.activeElement.tagName) || "");
-  if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+  const slashToSite = e.key === "/" && !typing && document.body.getAttribute("data-slash-owner") !== "tool";
+  if (slashToSite || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
     e.preventDefault();
     openPanel();
   } else if (e.key === "Escape" && !panel.hidden) {

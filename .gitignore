@@ -577,7 +577,11 @@
 !/站点/assets/theme/LICENSE
 !/站点/assets/theme/shirone-reader.css
 !/站点/assets/theme/shirone-reader.js
-!/站点/tool/qsearch_labor/index.html
+!/站点/tool/qsearch_labor/tool.json
+!/站点/tool/qsearch_labor/fragment.html
+!/站点/tool/qsearch_labor/tool.css
+!/站点/tool/qsearch_labor/tool.js
+!/站点/tool/qsearch_labor/bank.jsonl
 !/站点/tool/qsearch_labor/LICENSE
 !/站点/build.mjs
 # 站点/math/：数学引擎（2026-10-29 重构，替换 KaTeX 路径）

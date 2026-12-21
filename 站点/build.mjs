@@ -147,12 +147,8 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
 }
 console.log(`[build] Copied offline assets to dist/assets/`);
 
-// 独立静态工具页（站点/tool/）原样直拷到 dist/tool/，不进页面清单、搜索索引或 machine/ 镜像。
-const toolSrcDir = path.join(SITE_DIR, 'tool');
-if (fs.existsSync(toolSrcDir)) {
-  copyDir(toolSrcDir, path.join(DIST_DIR, 'tool'));
-  console.log(`[build] Copied static tool pages to dist/tool/`);
-}
+// 独立工具目录（站点/tool/）在主循环渲染完后套用同一套 shirone-reader 外壳输出到 dist/tool/，
+// 不进页面清单、搜索索引或 machine/ 镜像。
 
 {
   const helpersDocSrc = path.join(SITE_DIR, 'HELPERS.md');
@@ -908,6 +904,532 @@ fs.writeFileSync(path.join(DIST_DIR, 'assets', 'nav-structure.json'),
   JSON.stringify({ v: 1, nodes: sharedNavModel.nodes }) + '\n', 'utf-8');
 fs.writeFileSync(path.join(DIST_DIR, 'assets', 'site-pages.json'),
   JSON.stringify(SITE_PAGE_PATHS) + '\n', 'utf-8');
+// ── 共享 shirone-reader 外壳（Markdown 页与 /tool/ 工具页共用同一份） ──────
+const attrEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function renderNavGroupHtml(node, navPath, rootRel) {
+  const nodeActive = isActive(node, navPath);
+  const nodeExpanded = isExpanded(node, navPath);
+  const titleHtml = node.indexHref
+    ? `<a href="${rootRel}${node.indexHref}" data-path="${node.indexHref}" class="drawer-nav-link"><span>${node.label}</span></a>`
+    : `<span class="drawer-section-title-text">${node.label}</span>`;
+  const childrenHtml = nodeExpanded ? renderNavListHtml(node.children, navPath, rootRel) : '';
+  const lazyAttr = nodeExpanded ? '' : ' data-nav-lazy="1"';
+  return `<li class="drawer-nav-group ${nodeActive ? 'active' : ''} ${nodeExpanded ? 'expanded' : 'collapsed'}" data-node-id="${attrEsc(node.id)}"${lazyAttr}>
+          <div class="nav-group-header ${node.indexHref ? '' : 'nav-header-clickable'}">
+            ${titleHtml}
+            <button class="nav-collapse-btn" aria-label="折叠或展开 ${node.label}" title="折叠/展开">
+              <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="nav-nested-wrapper">
+            <div class="nav-nested">
+              ${childrenHtml}
+            </div>
+          </div>
+        </li>`;
+}
+
+function renderNavLeafHtml(node, navPath, rootRel) {
+  const nodeActive = isActive(node, navPath);
+  return node.href
+    ? `<li class="drawer-nav-item ${nodeActive ? 'active' : ''}" data-node-id="${attrEsc(node.id)}">
+            <a href="${rootRel}${node.href}" data-path="${node.href}" class="drawer-nav-link">
+              <span>${node.label}</span>
+            </a>
+          </li>`
+    : `<li class="drawer-section-title" data-node-id="${attrEsc(node.id)}">${node.label}</li>`;
+}
+
+function renderNavListHtml(nodes, navPath, rootRel) {
+  let out = '<ul class="drawer-nav-list">';
+  for (const node of nodes) {
+    out += node.children?.length
+      ? renderNavGroupHtml(node, navPath, rootRel)
+      : renderNavLeafHtml(node, navPath, rootRel);
+  }
+  return `${out}</ul>`;
+}
+
+function buildSidebarHtml(navPath, rootRel) {
+  const navModel = buildNavModel(NAV_STRUCTURE, navPath);
+  return renderNavListHtml(navModel.nodes, navPath, rootRel);
+}
+
+function renderBreadcrumbItem(b, i, total) {
+  const isLast = i === total - 1;
+  const sep = isLast ? '' : '<span class="m3-breadcrumb-sep" aria-hidden="true">/</span>';
+  if (isLast || b.href === '#') {
+    const cls = isLast ? 'current-crumb' : 'm3-breadcrumb-plain';
+    const currentAttr = isLast ? ' aria-current="page"' : '';
+    return `<span class="${cls}"${currentAttr}>${b.label}</span>${sep}`;
+  }
+  const dpAttr = b.dataPath ? ` data-path="${b.dataPath}"` : '';
+  return `<a href="${b.href}"${dpAttr}>${b.label}</a>${sep}`;
+}
+
+function renderBreadcrumbsHtml(breadcrumbs) {
+  const total = breadcrumbs.length;
+  return breadcrumbs.map((b, i) => renderBreadcrumbItem(b, i, total)).join('');
+}
+
+function renderShellFooterHtml(codeLicenseHtml, disclaimerText) {
+  const codePart = codeLicenseHtml
+    || '代码 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a>';
+  const disclaimer = disclaimerText || '教材原题版权归原书作者与出版社所有，本站仅作个人学习整理。';
+  return `<footer class="site-footer">
+              <p class="site-footer__legal">
+                © 2026 ArchivalEra ·
+                内容 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a> ·
+                ${codePart} ·
+                <a href="https://isui.ren/repo/S26-1_202609/licenses.json" target="_blank" rel="noopener">许可清单</a> ·
+                <a href="https://github.com/ArchivalEra/S26-1_202609" target="_blank" rel="noopener">GitHub</a>
+              </p>
+              <p class="site-footer__disclaimer">
+                ${disclaimer}
+              </p>
+            </footer>`;
+}
+
+function renderShellHeadStyles(rootRel, hasMath, extraHeadHtml) {
+  const katexLink = hasMath
+    ? `<link rel="stylesheet" href="${rootRel}${assetUrl(KATEX_STYLESHEET)}" data-opt-asset="katex-css">\n  `
+    : '';
+  const extra = extraHeadHtml ? `\n  ${extraHeadHtml}` : '';
+  return `${katexLink}<link rel="stylesheet" href="${rootRel}${assetUrl('assets/theme/shirone-reader.css')}">${extra}`;
+}
+
+function renderShellScripts(rootRel, hasGlossary, glossaryJsonPayload, extraBodyHtml) {
+  const glossaryHtml = hasGlossary
+    ? `<script type="application/json" id="${SYMBOL_JSON_SCRIPT_ID}">${JSON.stringify(glossaryJsonPayload).replace(/<\//g, '<\\/')}</script>\n  `
+      + `<script src="${rootRel}${assetUrl(SYMBOL_RUNTIME_ASSET)}" data-opt-asset="symbols-bubble" defer></script>\n  `
+    : '';
+  const extra = extraBodyHtml ? `${extraBodyHtml}\n  ` : '';
+  return `<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${glossaryHtml}${extra}`;
+}
+
+const SHELL_OPT_DEFAULTS = {
+  metaChipsHtml: '',
+  pagingHtml: '',
+  tocHtml: '',
+  hasMath: false,
+  hasGlossary: false,
+  glossaryJsonPayload: null,
+  description: '',
+  bodyAttrs: '',
+  extraHeadHtml: '',
+  extraBodyHtml: '',
+  footerCodeHtml: '',
+  footerDisclaimer: '',
+};
+
+function normalizeShellOpts(raw) {
+  const opts = { ...SHELL_OPT_DEFAULTS, ...raw };
+  const fullTitle = opts.pageTitle === SITE_NAME ? SITE_NAME : `${opts.pageTitle} | ${SITE_NAME}`;
+  const depth = opts.rootRel === './' ? 0 : opts.rootRel.split('../').length - 1;
+  return {
+    fullTitle,
+    depth,
+    descTag: opts.description ? `\n  <meta name="description" content="${attrEsc(opts.description)}">` : '',
+    extraBodyAttr: opts.bodyAttrs ? ` ${opts.bodyAttrs}` : '',
+    metaChipBar: opts.metaChipsHtml ? `<div class="meta-chip-bar">${opts.metaChipsHtml}</div>` : '',
+    pagingHtml: opts.pagingHtml,
+    tocHtml: opts.tocHtml,
+    headStyles: renderShellHeadStyles(opts.rootRel, opts.hasMath, opts.extraHeadHtml),
+    bodyScripts: renderShellScripts(opts.rootRel, opts.hasGlossary, opts.glossaryJsonPayload, opts.extraBodyHtml),
+    footerHtml: renderShellFooterHtml(opts.footerCodeHtml, opts.footerDisclaimer),
+  };
+}
+
+function renderSiteShell(opts) {
+  const { rootRel, sitePath, pageVer, breadcrumbs, drawerHtml, htmlContent } = opts;
+  const s = normalizeShellOpts(opts);
+  return `<!DOCTYPE html>
+<html lang="zh-CN" data-depth="${s.depth}" data-root="${rootRel}" data-canonical-root="${CANONICAL_ROOT}" data-nav-path="${NAV_JSON_ASSET_URL}" data-pages-path="${PAGES_JSON_ASSET_URL}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">${s.descTag}
+  <meta name="page-ver" content="${pageVer}">
+  <meta name="machine-hash" content="__SITE_MACHINE_HASH__">
+  <title>${s.fullTitle}</title>
+  <script>
+  /* 首帧前应用已保存的主题色与明暗，避免先用默认色渲染再变色（闪光弹 + 二次全量重绘） */
+  (function () {
+    try {
+      var root = document.documentElement;
+      var m = localStorage.getItem("theme") ||
+        (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      root.setAttribute("data-theme", m === "dark" ? "dark" : "light");
+      var hue = localStorage.getItem("theme-hue");
+      if (hue !== null && /^\\d+$/.test(hue)) {
+        root.style.setProperty("--hue", hue);
+        root.style.setProperty("--primary-h", hue);
+      }
+      // 字号也必须在**首帧**恢复，否则会先按 16px 排一次版、脚本跑完再跳一下
+      // （主题闪光弹的同款问题，2026-10-13 已为明暗修过，字号同理）。
+      var fs = localStorage.getItem("site-font-size");
+      if (fs !== null && /^\\d+$/.test(fs)) {
+        root.style.fontSize = fs + "px";
+        root.style.setProperty("--base-font-size", fs + "px");
+      }
+    } catch (e) { /* 隐私模式下 localStorage 可能抛错，忽略 */ }
+  })();
+  </script>
+  <!-- 按页条件加载数学/图元样式，基础页零额外 CSS 阻塞。 -->
+  ${s.headStyles}
+  <!-- 站点图标统一使用轻量静态 WebP（较 GIF 体积减重 >90%） -->
+  <link rel="icon" type="image/webp" href="${rootRel}assets/favicon/favicon.webp">
+  <link rel="apple-touch-icon" href="${rootRel}assets/favicon/apple-touch-icon.webp">
+</head>
+<body data-site-path="${sitePath}"${s.extraBodyAttr}>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+  <div class="site-shell">
+    <!-- Left Column: Full-Height Sidebar (整列导航栏) -->
+    <aside class="m3-drawer" id="m3-drawer">
+      <div class="drawer-header-brand">
+        <a href="${rootRel}" class="sidebar-brand">
+          <img class="site-title-icon" src="${rootRel}assets/favicon/brand.webp" alt="" width="48" height="48" aria-hidden="true">
+          <span class="sidebar-brand-text">${SITE_NAME}</span>
+        </a>
+        <button class="m3-icon-btn drawer-collapse-btn" id="drawer-collapse-btn" aria-label="收起侧边栏" title="收起侧边栏">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-header-toolbar">
+        <span class="drawer-section-title">课程导航目录</span>
+        <button class="drawer-action-btn" id="toggle-all-groups-btn" title="一键收起或展开所有课程分类">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
+          </svg>
+          <span id="toggle-all-text">全部收起</span>
+        </button>
+      </div>
+
+      <div class="drawer-nav-scroll-area">
+        ${drawerHtml}
+      </div>
+
+      <div class="sidebar-resizer" id="sidebar-resizer" title="按住拖拽调整侧边栏宽度，双击恢复默认宽度"></div>
+    </aside>
+
+    <!-- Right Column: Main Content Column (主内容列) -->
+    <div class="main-column">
+      <!-- Top App Bar -->
+      <header class="m3-top-app-bar">
+        <div class="top-bar-left">
+          <button class="m3-icon-btn" id="drawer-toggle" aria-label="展开/收起侧边栏" title="展开/收起侧边栏">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <a href="${rootRel}" class="top-bar-mobile-title">
+            <span>${SITE_NAME}</span>
+          </a>
+          <nav class="top-bar-breadcrumbs" aria-label="当前路径">
+            ${renderBreadcrumbsHtml(breadcrumbs)}
+          </nav>
+        </div>
+
+        <div class="top-bar-right">
+          <div class="stale-top-indicator" id="stale-page-indicator" role="status" aria-live="polite" hidden>
+            <span class="stale-top-indicator__text">当前查看的是旧页面，点击右侧按钮刷新</span>
+            <button class="m3-icon-btn stale-top-indicator__btn" id="stale-refresh-btn" type="button" aria-label="更新页面" title="原地更新最新模块">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
+                <path d="M21 3v5h-5"/>
+              </svg>
+            </button>
+          </div>
+          <button class="m3-icon-btn" id="palette-toggle" aria-label="调色盘" title="主题与调色盘" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+            </svg>
+          </button>
+
+          <!-- Palette Popover -->
+          <div class="palette-popover" id="palette-popover">
+            <div class="palette-header">
+              <span class="palette-title">主题强调色调色盘</span>
+              <button class="palette-reset-btn" id="palette-reset-btn" title="重置为默认色">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+            <div class="palette-current-row">
+              <span class="palette-hue-badge" id="palette-hue-badge">Hue 248°</span>
+              <div class="palette-color-dot" id="palette-color-dot"></div>
+            </div>
+            <div class="palette-mode-row">
+              <span class="palette-mode-label">明暗</span>
+              <div class="palette-mode-switch" role="group" aria-label="明暗主题">
+                <button class="palette-mode-btn" data-theme-set="light" title="浅色">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                  <span>浅色</span>
+                </button>
+                <button class="palette-mode-btn" data-theme-set="dark" title="深色">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
+                  <span>深色</span>
+                </button>
+              </div>
+            </div>
+            <div class="palette-slider-container">
+              <span class="palette-slider-label">色相微调 (0° - 360°)</span>
+              <input type="range" min="0" max="360" value="248" class="palette-slider" id="hue-slider">
+            </div>
+            <!-- 字号（2026-10-29 站长定案）：全站缩放。站内所有尺寸都用 rem，
+                 所以改 html 的 font-size 一处即全站生效——正文、侧栏、代码块、
+                 连同公式字号一起缩放。范围与默认值参照 Octave-UI 的
+                 ThemeManager（12–20px，默认 16）。 -->
+            <div class="palette-slider-container">
+              <span class="palette-slider-label">
+                字号 <span class="palette-font-sample" id="font-sample">Aa</span>
+                <span class="palette-font-value" id="font-size-value">16px</span>
+              </span>
+              <input type="range" min="14" max="25" step="1" value="16" class="palette-slider" id="font-size-slider">
+            </div>
+            <div>
+              <div class="palette-swatches-title">预设配色</div>
+              <div class="palette-swatches-grid">
+                <button class="palette-swatch-item" data-hue="315" title="经典粉紫">
+                  <span class="palette-swatch-dot" style="background: hsl(315, 75%, 45%);"></span>
+                  <span class="palette-swatch-name">粉紫</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="280" title="紫罗兰">
+                  <span class="palette-swatch-dot" style="background: hsl(280, 75%, 45%);"></span>
+                  <span class="palette-swatch-name">紫罗兰</span>
+                </button>
+                <button class="palette-swatch-item active" data-hue="248" title="学术深蓝">
+                  <span class="palette-swatch-dot" style="background: hsl(248, 75%, 45%);"></span>
+                  <span class="palette-swatch-name">深蓝</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="205" title="天青蓝">
+                  <span class="palette-swatch-dot" style="background: hsl(205, 75%, 45%);"></span>
+                  <span class="palette-swatch-name">天青</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="150" title="翡翠绿">
+                  <span class="palette-swatch-dot" style="background: hsl(150, 75%, 40%);"></span>
+                  <span class="palette-swatch-name">翡翠</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="75" title="琥珀黄">
+                  <span class="palette-swatch-dot" style="background: hsl(75, 75%, 40%);"></span>
+                  <span class="palette-swatch-name">琥珀</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="30" title="晚霞橙">
+                  <span class="palette-swatch-dot" style="background: hsl(30, 80%, 48%);"></span>
+                  <span class="palette-swatch-name">晚霞</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="355" title="绯红">
+                  <span class="palette-swatch-dot" style="background: hsl(355, 75%, 45%);"></span>
+                  <span class="palette-swatch-name">绯红</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="182" title="青碧">
+                  <span class="palette-swatch-dot" style="background: hsl(182, 75%, 42%);"></span>
+                  <span class="palette-swatch-name">青碧</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="335" title="玫瑰红">
+                  <span class="palette-swatch-dot" style="background: hsl(335, 75%, 48%);"></span>
+                  <span class="palette-swatch-name">玫瑰</span>
+                </button>
+                <button class="palette-swatch-item" data-hue="225" title="靛蓝">
+                  <span class="palette-swatch-dot" style="background: hsl(225, 75%, 48%);"></span>
+                  <span class="palette-swatch-name">靛蓝</span>
+                </button>
+                <button class="palette-swatch-item" id="palette-random-btn" title="随机配色">
+                  <span class="palette-swatch-dot palette-swatch-mosaic"></span>
+                  <span class="palette-swatch-name">随机</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button class="m3-icon-btn" id="search-toggle" aria-label="全站搜索" title="全站搜索">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          </button>
+
+        </div>
+      </header>
+
+      <!-- 全站搜索面板（点击顶栏放大镜展开；ESC 或点外部关闭） -->
+      <div class="search-panel" id="search-panel" hidden>
+        <div class="search-panel-inner" role="dialog" aria-modal="true" aria-label="全站搜索">
+          <div class="search-panel-head">
+            <svg class="search-panel-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input type="search" id="search-input" class="search-panel-input" placeholder="搜索知识点、例题、习题…" autocomplete="off" spellcheck="false">
+            <button class="m3-icon-btn" id="search-close" aria-label="关闭搜索" title="关闭（ESC）">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="search-panel-body" id="search-results">
+            <p class="search-hint">输入关键词开始搜索。中文按字面子串匹配——搜「沙路法则」只出真正连着出现这四个字的地方；结果按相关度排序，回车打开第一条。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout-container">
+        <!-- Content Area -->
+        <main class="content-wrapper">
+          <article class="article-container">
+            ${/* 正文面包屑已删（2026-10-30 站长定案）：顶栏 .top-bar-breadcrumbs 已经
+                 表达同一条路径，读者在同一屏看到两遍完全相同的层级没有任何信息增益，
+                 只有噪声。全站**只有顶栏**一条面包屑。 */ ''}
+            ${s.metaChipBar}
+
+            <div class="article-content">
+              ${htmlContent}
+            </div>
+
+            ${s.pagingHtml}
+
+            ${s.footerHtml}
+          </article>
+        </main>
+
+        <!-- Table of Contents -->
+        ${s.tocHtml}
+      </div>
+    </div>
+  </div>
+
+  ${s.bodyScripts}
+  <script>(function(){
+    var CFG={sc:${JSON.stringify(SEARCH_CSS_ASSET_URL)},sj:${JSON.stringify(SEARCH_JS_ASSET_URL)},sp:${JSON.stringify(SPA_JS_ASSET_URL)},hp:${JSON.stringify(HELPERS_JS_ASSET_URL)}};
+    var loaded={};
+    function urlOf(rel){var r=document.documentElement.getAttribute("data-root")||"./";return new URL(r+rel,location.href).href;}
+    function addCss(rel,key){if(loaded[key])return;loaded[key]=1;var l=document.createElement("link");l.rel="stylesheet";l.href=urlOf(rel);document.head.appendChild(l);}
+    function addJs(rel){if(loaded[rel])return loaded[rel];loaded[rel]=new Promise(function(res){var s=document.createElement("script");s.defer=true;s.src=urlOf(rel);s.onload=res;s.onerror=res;document.body.appendChild(s);});return loaded[rel];}
+    function bootSearch(open){
+      if(window.__siteSearchLoaded){if(open&&window.__siteSearch&&window.__siteSearch.open)window.__siteSearch.open();return;}
+      window.__siteSearchWantOpen=window.__siteSearchWantOpen||!!open;
+      addCss(CFG.sc,"sc");addJs(CFG.sj);
+    }
+    var st=document.getElementById("search-toggle"),si=document.getElementById("search-input");
+    if(st)st.addEventListener("click",function(){if(!window.__siteSearchLoaded)bootSearch(true);});
+    if(si)si.addEventListener("focus",function(){if(!window.__siteSearchLoaded)bootSearch(false);});
+    document.addEventListener("keydown",function(e){
+      if(window.__siteSearchLoaded)return;
+      var ae=document.activeElement,typing=/^(INPUT|TEXTAREA|SELECT)$/.test((ae&&ae.tagName)||"");
+      var slashToSite=e.key==="/"&&!typing&&document.body.getAttribute("data-slash-owner")!=="tool";
+      if(slashToSite||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){e.preventDefault();bootSearch(true);}
+    });
+    function bootSpa(){if(!window.__spaRouter)addJs(CFG.sp);}
+    var onHover=function(e){if(e.target&&e.target.closest&&e.target.closest("a")){document.removeEventListener("pointerover",onHover);document.removeEventListener("touchstart",onHover);bootSpa();}};
+    document.addEventListener("pointerover",onHover,{passive:true});
+    document.addEventListener("touchstart",onHover,{passive:true});
+    if(typeof requestIdleCallback==="function")requestIdleCallback(bootSpa,{timeout:2000});
+    else setTimeout(bootSpa,1500);
+    if((location.search||"").indexOf("helpers=1")>=0){try{if(new URLSearchParams(location.search).get("helpers")==="1")addJs(CFG.hp);}catch(_e){}}
+  })();</script>
+</body>
+</html>`;
+}
+
+function copyToolAssets(srcDir, destDir) {
+  const SKIP = new Set(['tool.json', 'fragment.html']);
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (SKIP.has(entry.name)) continue;
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    if (entry.isDirectory()) copyDir(srcPath, destPath);
+    else if (/\.png$/i.test(entry.name)) {
+      throw new Error(`[build] 禁止向静态站输出 PNG 文件：${srcPath}`);
+    } else copyFileAtomic(srcPath, destPath);
+  }
+}
+
+function buildToolBreadcrumbs(manifest, rootRel) {
+  const crumbs = [];
+  if (manifest.parent?.label && manifest.parent?.path) {
+    crumbs.push({
+      label: manifest.parent.label,
+      href: `${rootRel}${manifest.parent.path}`,
+      dataPath: manifest.parent.path,
+    });
+  }
+  crumbs.push({ label: manifest.title, href: '#' });
+  return crumbs;
+}
+
+function buildToolFooterLicense(license) {
+  if (!license?.id || !license?.url) return '';
+  return `外壳 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a>`
+    + ` / 工具 <a href="${attrEsc(license.url)}" target="_blank" rel="license noopener">${attrEsc(license.id)}</a>`;
+}
+
+function renderToolDataTags(srcDir, dataSpecs) {
+  const tags = [];
+  const rawChunks = [];
+  for (const spec of dataSpecs || []) {
+    const raw = fs.readFileSync(path.join(srcDir, spec.file), 'utf-8');
+    const escaped = raw.replace(/</g, '\\u003c');
+    rawChunks.push(raw);
+    tags.push(`<script id="${attrEsc(spec.id)}" type="${attrEsc(spec.type)}">${escaped}</script>`);
+  }
+  return { tags, rawChunks };
+}
+
+function buildToolShellOpts(toolId, srcDir, manifest) {
+  const rootRel = '../../';
+  const sitePath = `tool/${toolId}/`;
+  const fragment = fs.readFileSync(path.join(srcDir, manifest.fragment), 'utf-8');
+  const styleLinks = (manifest.styles ?? []).map(
+    (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${f}`)}">`,
+  );
+  const scriptTags = (manifest.scripts ?? []).map(
+    (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${f}`)}" defer></script>`,
+  );
+  const { tags: dataTags, rawChunks } = renderToolDataTags(srcDir, manifest.data);
+  const breadcrumbs = buildToolBreadcrumbs(manifest, rootRel);
+  const verParts = [fragment, ...styleLinks, ...scriptTags, ...rawChunks, JSON.stringify(breadcrumbs)];
+  const pageVer = createHash('sha1').update(verParts.join('|')).digest('hex').slice(0, 10);
+  const navPath = manifest.parent?.mdPath ?? 'README.md';
+  return {
+    rootRel,
+    sitePath,
+    pageTitle: manifest.title,
+    pageVer,
+    breadcrumbs,
+    drawerHtml: buildSidebarHtml(navPath, rootRel),
+    htmlContent: fragment,
+    description: manifest.description ?? '',
+    bodyAttrs: manifest.slashOwner === 'tool' ? 'data-slash-owner="tool"' : '',
+    extraHeadHtml: styleLinks.join('\n  '),
+    extraBodyHtml: [...dataTags, ...scriptTags].join('\n  '),
+    footerCodeHtml: buildToolFooterLicense(manifest.license),
+    footerDisclaimer: manifest.disclaimer ?? '',
+  };
+}
+
+function buildOneToolPage(toolId, srcDir, destDir) {
+  const manifestPath = path.join(srcDir, 'tool.json');
+  if (!fs.existsSync(manifestPath)) {
+    copyDir(srcDir, destDir);
+    return;
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  if (!manifest.title || !manifest.fragment) {
+    throw new Error(`[build] tool.json 缺少 title 或 fragment：${manifestPath}`);
+  }
+  copyToolAssets(srcDir, destDir);
+  const opts = buildToolShellOpts(toolId, srcDir, manifest);
+  fs.writeFileSync(path.join(destDir, 'index.html'), renderSiteShell(opts), 'utf-8');
+  console.log(`[build] Assembled tool page with shirone-reader shell: ${opts.sitePath}index.html`);
+}
+
+function buildToolPages() {
+  const toolSrcDir = path.join(SITE_DIR, 'tool');
+  if (!fs.existsSync(toolSrcDir)) return;
+  for (const ent of fs.readdirSync(toolSrcDir, { withFileTypes: true })) {
+    if (!ent.isDirectory()) continue;
+    buildOneToolPage(ent.name, path.join(toolSrcDir, ent.name), path.join(DIST_DIR, 'tool', ent.name));
+  }
+}
+
 const NAV_JSON_ASSET_URL = assetUrl('assets/nav-structure.json');
 const PAGES_JSON_ASSET_URL = assetUrl('assets/site-pages.json');
 const SEARCH_CSS_ASSET_URL = assetUrl('assets/plugins/site-search.css');
@@ -1425,53 +1947,7 @@ for (const relPath of TARGET_FILES) {
 
   // 侧栏形状 = 唯一真相源 nav-structure.mjs（阶段一，2026-10-21）。
   // buildNavModel 产出归一化节点树；本处只直出顶层与当前激活分支，折叠分支按需水合。
-  const navModel = buildNavModel(NAV_STRUCTURE, relPath);
-
-  // Render Sidebar Tree HTML with Collapsible Groups
-  // 每个 <li> 带 data-node-id（归一化节点 id）：SPA 换页后 drawer-sync 据此对齐 active。
-  const attrEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const renderNavGroup = (node, nodeActive, nodeExpanded) => {
-    const titleHtml = node.indexHref
-      ? `<a href="${rootRel}${node.indexHref}" data-path="${node.indexHref}" class="drawer-nav-link"><span>${node.label}</span></a>`
-      : `<span class="drawer-section-title-text">${node.label}</span>`;
-    const childrenHtml = nodeExpanded ? renderNav(node.children) : '';
-    const lazyAttr = nodeExpanded ? '' : ' data-nav-lazy="1"';
-    let out = '';
-    out += `<li class="drawer-nav-group ${nodeActive ? 'active' : ''} ${nodeExpanded ? 'expanded' : 'collapsed'}" data-node-id="${attrEsc(node.id)}"${lazyAttr}>
-          <div class="nav-group-header ${node.indexHref ? '' : 'nav-header-clickable'}">
-            ${titleHtml}
-            <button class="nav-collapse-btn" aria-label="折叠或展开 ${node.label}" title="折叠/展开">
-              <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
-            </button>
-          </div>
-          <div class="nav-nested-wrapper">
-            <div class="nav-nested">
-              ${childrenHtml}
-            </div>
-          </div>
-        </li>`;
-    return out;
-  };
-  const renderNavLeaf = (node, nodeActive) => (node.href
-    ? `<li class="drawer-nav-item ${nodeActive ? 'active' : ''}" data-node-id="${attrEsc(node.id)}">
-            <a href="${rootRel}${node.href}" data-path="${node.href}" class="drawer-nav-link">
-              <span>${node.label}</span>
-            </a>
-          </li>`
-    : `<li class="drawer-section-title" data-node-id="${attrEsc(node.id)}">${node.label}</li>`);
-  function renderNav(nodes) {
-    let out = '<ul class="drawer-nav-list">';
-    for (const node of nodes) {
-      const nodeActive = isActive(node, relPath);
-      out += node.children?.length
-        ? renderNavGroup(node, nodeActive, isExpanded(node, relPath))
-        : renderNavLeaf(node, nodeActive);
-    }
-    out += '</ul>';
-    return out;
-  }
-
-  const drawerHtml = renderNav(navModel.nodes);
+  const drawerHtml = buildSidebarHtml(relPath, rootRel);
 
   // Render Frontmatter Meta Chips（白名单仅四项：状态 / 日期 / 更新 / 来源；禁止其他气泡）
   // 状态**不读 frontmatter**（2026-10-11 定案）：从 README 的课程状态表继承。
@@ -1559,300 +2035,22 @@ for (const relPath of TARGET_FILES) {
     JSON.stringify(breadcrumbs),
   ].join('|')).digest('hex').slice(0, 10);
 
-  // Final HTML Document
-  const finalHtml = `<!DOCTYPE html>
-<html lang="zh-CN" data-depth="${rootRel === './' ? 0 : rootRel.split('../').length - 1}" data-root="${rootRel}" data-canonical-root="${CANONICAL_ROOT}" data-nav-path="${NAV_JSON_ASSET_URL}" data-pages-path="${PAGES_JSON_ASSET_URL}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="page-ver" content="${pageVer}">
-  <meta name="machine-hash" content="__SITE_MACHINE_HASH__">
-  <title>${pageMeta.title === SITE_NAME ? SITE_NAME : `${pageMeta.title} | ${SITE_NAME}`}</title>
-  <script>
-  /* 首帧前应用已保存的主题色与明暗，避免先用默认色渲染再变色（闪光弹 + 二次全量重绘） */
-  (function () {
-    try {
-      var root = document.documentElement;
-      var m = localStorage.getItem("theme") ||
-        (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      root.setAttribute("data-theme", m === "dark" ? "dark" : "light");
-      var hue = localStorage.getItem("theme-hue");
-      if (hue !== null && /^\\d+$/.test(hue)) {
-        root.style.setProperty("--hue", hue);
-        root.style.setProperty("--primary-h", hue);
-      }
-      // 字号也必须在**首帧**恢复，否则会先按 16px 排一次版、脚本跑完再跳一下
-      // （主题闪光弹的同款问题，2026-10-13 已为明暗修过，字号同理）。
-      var fs = localStorage.getItem("site-font-size");
-      if (fs !== null && /^\\d+$/.test(fs)) {
-        root.style.fontSize = fs + "px";
-        root.style.setProperty("--base-font-size", fs + "px");
-      }
-    } catch (e) { /* 隐私模式下 localStorage 可能抛错，忽略 */ }
-  })();
-  </script>
-  <!-- 按页条件加载数学/图元样式，基础页零额外 CSS 阻塞。 -->
-  ${hasMath ? `<link rel="stylesheet" href="${rootRel}${assetUrl(KATEX_STYLESHEET)}" data-opt-asset="katex-css">\n  ` : ''}<link rel="stylesheet" href="${rootRel}${assetUrl('assets/theme/shirone-reader.css')}">
-  <!-- 站点图标统一使用轻量静态 WebP（较 GIF 体积减重 >90%） -->
-  <link rel="icon" type="image/webp" href="${rootRel}assets/favicon/favicon.webp">
-  <link rel="apple-touch-icon" href="${rootRel}assets/favicon/apple-touch-icon.webp">
-</head>
-<body data-site-path="${sitePathOf(relPath)}">
-  <div class="drawer-backdrop" id="drawer-backdrop"></div>
-
-  <div class="site-shell">
-    <!-- Left Column: Full-Height Sidebar (整列导航栏) -->
-    <aside class="m3-drawer" id="m3-drawer">
-      <div class="drawer-header-brand">
-        <a href="${rootRel}" class="sidebar-brand">
-          <img class="site-title-icon" src="${rootRel}assets/favicon/brand.webp" alt="" width="48" height="48" aria-hidden="true">
-          <span class="sidebar-brand-text">${SITE_NAME}</span>
-        </a>
-        <button class="m3-icon-btn drawer-collapse-btn" id="drawer-collapse-btn" aria-label="收起侧边栏" title="收起侧边栏">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M15 18l-6-6 6-6"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="drawer-header-toolbar">
-        <span class="drawer-section-title">课程导航目录</span>
-        <button class="drawer-action-btn" id="toggle-all-groups-btn" title="一键收起或展开所有课程分类">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M7 15l5 5 5-5M7 9l5-5 5 5"/>
-          </svg>
-          <span id="toggle-all-text">全部收起</span>
-        </button>
-      </div>
-
-      <div class="drawer-nav-scroll-area">
-        ${drawerHtml}
-      </div>
-
-      <div class="sidebar-resizer" id="sidebar-resizer" title="按住拖拽调整侧边栏宽度，双击恢复默认宽度"></div>
-    </aside>
-
-    <!-- Right Column: Main Content Column (主内容列) -->
-    <div class="main-column">
-      <!-- Top App Bar -->
-      <header class="m3-top-app-bar">
-        <div class="top-bar-left">
-          <button class="m3-icon-btn" id="drawer-toggle" aria-label="展开/收起侧边栏" title="展开/收起侧边栏">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
-          </button>
-          <a href="${rootRel}" class="top-bar-mobile-title">
-            <span>${SITE_NAME}</span>
-          </a>
-          <nav class="top-bar-breadcrumbs" aria-label="当前路径">
-            ${breadcrumbs.map((b, i) => (i === breadcrumbs.length - 1 || b.href === '#') ? `<span class="${i === breadcrumbs.length - 1 ? 'current-crumb' : 'm3-breadcrumb-plain'}">${b.label}</span>${i === breadcrumbs.length - 1 ? '' : '<span class="m3-breadcrumb-sep">/</span>'}` : `<a href="${b.href}"${b.dataPath ? ` data-path="${b.dataPath}"` : ''}>${b.label}</a><span class="m3-breadcrumb-sep">/</span>`).join('')}
-          </nav>
-        </div>
-
-        <div class="top-bar-right">
-          <div class="stale-top-indicator" id="stale-page-indicator" role="status" aria-live="polite" hidden>
-            <span class="stale-top-indicator__text">当前查看的是旧页面，点击右侧按钮刷新</span>
-            <button class="m3-icon-btn stale-top-indicator__btn" id="stale-refresh-btn" type="button" aria-label="更新页面" title="原地更新最新模块">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
-                <path d="M21 3v5h-5"/>
-              </svg>
-            </button>
-          </div>
-          <button class="m3-icon-btn" id="palette-toggle" aria-label="调色盘" title="主题与调色盘" aria-expanded="false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
-              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
-              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
-              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
-              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
-            </svg>
-          </button>
-
-          <!-- Palette Popover -->
-          <div class="palette-popover" id="palette-popover">
-            <div class="palette-header">
-              <span class="palette-title">主题强调色调色盘</span>
-              <button class="palette-reset-btn" id="palette-reset-btn" title="重置为默认色">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-              </button>
-            </div>
-            <div class="palette-current-row">
-              <span class="palette-hue-badge" id="palette-hue-badge">Hue 248°</span>
-              <div class="palette-color-dot" id="palette-color-dot"></div>
-            </div>
-            <div class="palette-mode-row">
-              <span class="palette-mode-label">明暗</span>
-              <div class="palette-mode-switch" role="group" aria-label="明暗主题">
-                <button class="palette-mode-btn" data-theme-set="light" title="浅色">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-                  <span>浅色</span>
-                </button>
-                <button class="palette-mode-btn" data-theme-set="dark" title="深色">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/></svg>
-                  <span>深色</span>
-                </button>
-              </div>
-            </div>
-            <div class="palette-slider-container">
-              <span class="palette-slider-label">色相微调 (0° - 360°)</span>
-              <input type="range" min="0" max="360" value="248" class="palette-slider" id="hue-slider">
-            </div>
-            <!-- 字号（2026-10-29 站长定案）：全站缩放。站内所有尺寸都用 rem，
-                 所以改 html 的 font-size 一处即全站生效——正文、侧栏、代码块、
-                 连同公式字号一起缩放。范围与默认值参照 Octave-UI 的
-                 ThemeManager（12–20px，默认 16）。 -->
-            <div class="palette-slider-container">
-              <span class="palette-slider-label">
-                字号 <span class="palette-font-sample" id="font-sample">Aa</span>
-                <span class="palette-font-value" id="font-size-value">16px</span>
-              </span>
-              <input type="range" min="14" max="25" step="1" value="16" class="palette-slider" id="font-size-slider">
-            </div>
-            <div>
-              <div class="palette-swatches-title">预设配色</div>
-              <div class="palette-swatches-grid">
-                <button class="palette-swatch-item" data-hue="315" title="经典粉紫">
-                  <span class="palette-swatch-dot" style="background: hsl(315, 75%, 45%);"></span>
-                  <span class="palette-swatch-name">粉紫</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="280" title="紫罗兰">
-                  <span class="palette-swatch-dot" style="background: hsl(280, 75%, 45%);"></span>
-                  <span class="palette-swatch-name">紫罗兰</span>
-                </button>
-                <button class="palette-swatch-item active" data-hue="248" title="学术深蓝">
-                  <span class="palette-swatch-dot" style="background: hsl(248, 75%, 45%);"></span>
-                  <span class="palette-swatch-name">深蓝</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="205" title="天青蓝">
-                  <span class="palette-swatch-dot" style="background: hsl(205, 75%, 45%);"></span>
-                  <span class="palette-swatch-name">天青</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="150" title="翡翠绿">
-                  <span class="palette-swatch-dot" style="background: hsl(150, 75%, 40%);"></span>
-                  <span class="palette-swatch-name">翡翠</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="75" title="琥珀黄">
-                  <span class="palette-swatch-dot" style="background: hsl(75, 75%, 40%);"></span>
-                  <span class="palette-swatch-name">琥珀</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="30" title="晚霞橙">
-                  <span class="palette-swatch-dot" style="background: hsl(30, 80%, 48%);"></span>
-                  <span class="palette-swatch-name">晚霞</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="355" title="绯红">
-                  <span class="palette-swatch-dot" style="background: hsl(355, 75%, 45%);"></span>
-                  <span class="palette-swatch-name">绯红</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="182" title="青碧">
-                  <span class="palette-swatch-dot" style="background: hsl(182, 75%, 42%);"></span>
-                  <span class="palette-swatch-name">青碧</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="335" title="玫瑰红">
-                  <span class="palette-swatch-dot" style="background: hsl(335, 75%, 48%);"></span>
-                  <span class="palette-swatch-name">玫瑰</span>
-                </button>
-                <button class="palette-swatch-item" data-hue="225" title="靛蓝">
-                  <span class="palette-swatch-dot" style="background: hsl(225, 75%, 48%);"></span>
-                  <span class="palette-swatch-name">靛蓝</span>
-                </button>
-                <button class="palette-swatch-item" id="palette-random-btn" title="随机配色">
-                  <span class="palette-swatch-dot palette-swatch-mosaic"></span>
-                  <span class="palette-swatch-name">随机</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button class="m3-icon-btn" id="search-toggle" aria-label="全站搜索" title="全站搜索">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          </button>
-
-        </div>
-      </header>
-
-      <!-- 全站搜索面板（点击顶栏放大镜展开；ESC 或点外部关闭） -->
-      <div class="search-panel" id="search-panel" hidden>
-        <div class="search-panel-inner" role="dialog" aria-modal="true" aria-label="全站搜索">
-          <div class="search-panel-head">
-            <svg class="search-panel-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-            <input type="search" id="search-input" class="search-panel-input" placeholder="搜索知识点、例题、习题…" autocomplete="off" spellcheck="false">
-            <button class="m3-icon-btn" id="search-close" aria-label="关闭搜索" title="关闭（ESC）">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-          <div class="search-panel-body" id="search-results">
-            <p class="search-hint">输入关键词开始搜索。中文按字面子串匹配——搜「沙路法则」只出真正连着出现这四个字的地方；结果按相关度排序，回车打开第一条。</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="layout-container">
-        <!-- Content Area -->
-        <main class="content-wrapper">
-          <article class="article-container">
-            ${/* 正文面包屑已删（2026-10-30 站长定案）：顶栏 .top-bar-breadcrumbs 已经
-                 表达同一条路径，读者在同一屏看到两遍完全相同的层级没有任何信息增益，
-                 只有噪声。全站**只有顶栏**一条面包屑。 */ ''}
-            ${metaChipsHtml ? `<div class="meta-chip-bar">${metaChipsHtml}</div>` : ''}
-
-            <div class="article-content">
-              ${htmlContent}
-            </div>
-
-            ${pagingHtml}
-
-            <footer class="site-footer">
-              <p class="site-footer__legal">
-                © 2026 ArchivalEra ·
-                内容 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a> ·
-                代码 <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="license noopener">AGPL-3.0</a> ·
-                <a href="https://isui.ren/repo/S26-1_202609/licenses.json" target="_blank" rel="noopener">许可清单</a> ·
-                <a href="https://github.com/ArchivalEra/S26-1_202609" target="_blank" rel="noopener">GitHub</a>
-              </p>
-              <p class="site-footer__disclaimer">
-                教材原题版权归原书作者与出版社所有，本站仅作个人学习整理。
-              </p>
-            </footer>
-          </article>
-        </main>
-
-        <!-- Table of Contents -->
-        ${tocHtml}
-      </div>
-    </div>
-  </div>
-
-  <script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>
-  ${hasGlossary ? `<script type="application/json" id="${SYMBOL_JSON_SCRIPT_ID}">${JSON.stringify(glossaryJsonPayload).replace(/<\//g, '<\\/')}</script>\n  ` : ''}${hasGlossary ? `<script src="${rootRel}${assetUrl(SYMBOL_RUNTIME_ASSET)}" data-opt-asset="symbols-bubble" defer></script>\n  ` : ''}
-  <script>(function(){
-    var CFG={sc:${JSON.stringify(SEARCH_CSS_ASSET_URL)},sj:${JSON.stringify(SEARCH_JS_ASSET_URL)},sp:${JSON.stringify(SPA_JS_ASSET_URL)},hp:${JSON.stringify(HELPERS_JS_ASSET_URL)}};
-    var loaded={};
-    function urlOf(rel){var r=document.documentElement.getAttribute("data-root")||"./";return new URL(r+rel,location.href).href;}
-    function addCss(rel,key){if(loaded[key])return;loaded[key]=1;var l=document.createElement("link");l.rel="stylesheet";l.href=urlOf(rel);document.head.appendChild(l);}
-    function addJs(rel){if(loaded[rel])return loaded[rel];loaded[rel]=new Promise(function(res){var s=document.createElement("script");s.defer=true;s.src=urlOf(rel);s.onload=res;s.onerror=res;document.body.appendChild(s);});return loaded[rel];}
-    function bootSearch(open){
-      if(window.__siteSearchLoaded){if(open&&window.__siteSearch&&window.__siteSearch.open)window.__siteSearch.open();return;}
-      window.__siteSearchWantOpen=window.__siteSearchWantOpen||!!open;
-      addCss(CFG.sc,"sc");addJs(CFG.sj);
-    }
-    var st=document.getElementById("search-toggle"),si=document.getElementById("search-input");
-    if(st)st.addEventListener("click",function(){if(!window.__siteSearchLoaded)bootSearch(true);});
-    if(si)si.addEventListener("focus",function(){if(!window.__siteSearchLoaded)bootSearch(false);});
-    document.addEventListener("keydown",function(e){
-      if(window.__siteSearchLoaded)return;
-      var ae=document.activeElement,typing=/^(INPUT|TEXTAREA|SELECT)$/.test((ae&&ae.tagName)||"");
-      if((e.key==="/"&&!typing)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){e.preventDefault();bootSearch(true);}
-    });
-    function bootSpa(){if(!window.__spaRouter)addJs(CFG.sp);}
-    var onHover=function(e){if(e.target&&e.target.closest&&e.target.closest("a")){document.removeEventListener("pointerover",onHover);document.removeEventListener("touchstart",onHover);bootSpa();}};
-    document.addEventListener("pointerover",onHover,{passive:true});
-    document.addEventListener("touchstart",onHover,{passive:true});
-    if(typeof requestIdleCallback==="function")requestIdleCallback(bootSpa,{timeout:2000});
-    else setTimeout(bootSpa,1500);
-    if((location.search||"").indexOf("helpers=1")>=0){try{if(new URLSearchParams(location.search).get("helpers")==="1")addJs(CFG.hp);}catch(_e){}}
-  })();</script>
-</body>
-</html>`;
+  // Final HTML Document (shared shirone-reader shell)
+  const finalHtml = renderSiteShell({
+    rootRel,
+    sitePath: sitePathOf(relPath),
+    pageTitle: pageMeta.title,
+    pageVer,
+    breadcrumbs,
+    drawerHtml,
+    metaChipsHtml,
+    htmlContent,
+    pagingHtml,
+    tocHtml,
+    hasMath,
+    hasGlossary,
+    glossaryJsonPayload,
+  });
 
   const outFilePath = path.join(DIST_DIR, targetHtmlPath);
   const htmlWithVers = finalHtml;
@@ -2003,6 +2201,9 @@ for (const relPath of TARGET_FILES) {
 }
 
 for (const w of symbolPageWarns) console.warn(`[符号·逐页] ${w}`);
+
+// 独立工具页（站点/tool/*）套用同一份 shirone-reader 外壳，非 SPA，按页懒加载工具资产。
+buildToolPages();
 
 // 账本落盘：FACTS 的 symbols_bubbled / symbols_uncovered 与
 // plugins/symbol-coverage.test.mjs 都读这一份，别处不重算。
@@ -2358,7 +2559,7 @@ a:hover{text-decoration:underline}
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) {
-        if (ent.name !== 'machine' && ent.name !== 'tool') patchMachineHash(p);
+        if (ent.name !== 'machine') patchMachineHash(p);
       } else if (ent.name.endsWith('.html')) {
         const raw = fs.readFileSync(p, 'utf-8');
         if (raw.includes('__SITE_MACHINE_HASH__')) {

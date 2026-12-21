@@ -28,6 +28,28 @@ test('isRoutableHref：锚点/协议/资源文件直通（不接管）', () => {
   assert.equal(isRoutableHref('/tool/qsearch_labor/', ORIGIN), false, '独立工具页非 SPA');
 });
 
+test('构建产物中的工具页共用 shirone-reader 外壳并保持非 SPA 隔离与主题管辖', () => {
+  const toolHtmlPath = path.join(path.dirname(new URL(import.meta.url).pathname), '../dist/tool/qsearch_labor/index.html');
+  if (!fs.existsSync(toolHtmlPath)) return;
+  const html = fs.readFileSync(toolHtmlPath, 'utf8');
+  assert.match(html, /class="m3-drawer"/, '缺少左侧抽屉');
+  assert.match(html, /assets\/favicon\/brand\.webp/, '缺少侧栏动态 brand.webp');
+  assert.match(html, /assets\/theme\/shirone-reader\.css\?v=[0-9a-f]{10}/, '未复用主站主题样式');
+  assert.match(html, /assets\/app\.js\?v=[0-9a-f]{10}/, '未复用主站核心脚本');
+  assert.match(html, /data-slash-owner="tool"/, '未声明 / 快捷键归工具所有');
+  assert.match(html, /localStorage\.getItem\("theme-hue"\)/, '未复用主站首帧防闪脚本');
+  assert.match(html, /<nav class="top-bar-breadcrumbs" aria-label="当前路径">/, '缺少顶栏面包屑');
+  assert.match(html, /<a href="\.\.\/\.\.\/工具包\/" data-path="工具包\/">工具包<\/a>/, '面包屑缺少可点工具包父链');
+  assert.match(html, /aria-current="page">劳动教育题库<\/span>/, '面包屑缺少当前工具页');
+  assert.match(html, /id="stale-page-indicator"/, '缺少顶栏旧页更新指示器');
+  assert.match(html, /name="machine-hash" content="[0-9a-f]{16}"/, 'machine-hash 未回填');
+  assert.match(html, /外壳 <a[^>]+>AGPL-3\.0<\/a>\s*\/\s*工具 <a[^>]+>MPL-2\.0<\/a>/, '页脚许可不符合外壳/工具分标');
+  assert.match(html, /\.\.\/\.\.\/tool\/qsearch_labor\/tool\.css\?v=[0-9a-f]{10}/, '工具 CSS 未加版本戳');
+  assert.match(html, /\.\.\/\.\.\/tool\/qsearch_labor\/tool\.js\?v=[0-9a-f]{10}/, '工具 JS 未加版本戳');
+  assert.match(html, /<script id="bank-data" type="application\/x-ndjson">/, '缺少内嵌 JSONL 题库');
+  assert.doesNotMatch(html, /__SITE_MACHINE_HASH__/, '残留 machine-hash 占位符');
+});
+
 test('isRoutableHref：空与缺省不可路由', () => {
   assert.equal(isRoutableHref('', ORIGIN), false);
   assert.equal(isRoutableHref(null, ORIGIN), false);

@@ -317,7 +317,8 @@ test('CSS：组节点 active 只命中标题那一层，不许用后代选择器
 test('构建期：组节点也输出 active 类（与运行时 collectActive 对齐，消首帧闪烁）', () => {
   const src = readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
   // 组节点模板串里必须出现 nodeActive
-  const groupTpl = src.slice(src.indexOf("out += `<li class=\"drawer-nav-group"), src.indexOf("out += `<li class=\"drawer-nav-group") + 300);
+  const idx = src.indexOf('<li class="drawer-nav-group');
+  const groupTpl = idx >= 0 ? src.slice(idx, idx + 300) : '';
   assert.ok(groupTpl.includes('nodeActive'), '组节点 <li> 的 class 里必须拼上 active（nodeActive）');
   assert.ok(groupTpl.includes('nodeExpanded'), 'expanded 照旧保留');
 });
