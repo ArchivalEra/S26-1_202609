@@ -2033,6 +2033,7 @@ for (const relPath of TARGET_FILES) {
     metaChipsHtml,
     pagingHtml,
     JSON.stringify(breadcrumbs),
+    hasGlossary ? JSON.stringify(glossaryJsonPayload) : '',
   ].join('|')).digest('hex').slice(0, 10);
 
   // Final HTML Document (shared shirone-reader shell)

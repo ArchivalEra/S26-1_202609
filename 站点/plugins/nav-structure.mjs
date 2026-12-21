@@ -425,6 +425,13 @@ function hydrateAll() {
   });
 }
 
+function resetCache() {
+  window.__siteNavData = null;
+  window.__sitePagesData = null;
+  navPromise = null;
+  pagesPromise = null;
+}
+
 window.__navStructure = {
   NAV_JSON_ID: NAV_JSON_ID,
   PAGES_JSON_ID: PAGES_JSON_ID,
@@ -432,6 +439,7 @@ window.__navStructure = {
   readPagesJson: readPagesJson,
   loadNavJson: loadNavJson,
   loadPagesJson: loadPagesJson,
+  resetCache: resetCache,
   collectActive: collectActive,
   hydrateIdsSync: hydrateIdsSync,
   ensureHydrated: ensureHydrated,

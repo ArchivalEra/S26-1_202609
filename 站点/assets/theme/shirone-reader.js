@@ -1227,6 +1227,7 @@
   initAnchorFocus();
 
   const STALE_SCROLL_KEY = "stale-reload-scroll-y";
+  const STALE_LATEST_VER_KEY = "site-latest-ver";
 
   function extractQueryVer(url) {
     const s = String(url || "");
@@ -1272,8 +1273,9 @@
   }
 
   function isContentStale(cached, remote) {
+    if (cached.pageVer && remote.pageVer) return cached.pageVer !== remote.pageVer;
     if (!cached.machineHash || !remote.machineHash) return true;
-    return cached.machineHash !== remote.machineHash || cached.pageVer !== remote.pageVer;
+    return cached.machineHash !== remote.machineHash;
   }
 
   function isAssetStale(a, b) {
@@ -1283,10 +1285,28 @@
   function diffVersionModules(cached, remote) {
     const changed = [];
     if (isContentStale(cached, remote)) changed.push("content");
-    if (cached.navVer !== remote.navVer || cached.pagesVer !== remote.pagesVer) changed.push("nav");
+    if (isAssetStale(cached.navVer, remote.navVer) || isAssetStale(cached.pagesVer, remote.pagesVer)) changed.push("nav");
     if (isAssetStale(cached.cssVer, remote.cssVer)) changed.push("css");
     if (isAssetStale(cached.jsVer, remote.jsVer)) changed.push("js");
     return changed;
+  }
+
+  function saveLatestVer(ver) {
+    if (!ver) return;
+    const keys = ["navVer", "pagesVer", "cssVer", "jsVer"];
+    const payload = {};
+    let hasAny = false;
+    for (const k of keys) {
+      payload[k] = ver[k] || "";
+      if (payload[k]) hasAny = true;
+    }
+    if (!hasAny) return;
+    try { sessionStorage.setItem(STALE_LATEST_VER_KEY, JSON.stringify(payload)); } catch (_e) { return; }
+  }
+
+  function isToolPage() {
+    if (document.body?.getAttribute?.("data-slash-owner") === "tool") return true;
+    return /(?:^|\/)tool(?:\/|$)/.test(location.pathname || "");
   }
 
   const MODULE_LABELS = { content: "正文", nav: "导航", css: "样式", js: "脚本" };
@@ -1313,10 +1333,16 @@
     } catch (_e) { return; }
   }
 
+  function needsHardReload(changed) {
+    if (changed.includes("js")) return true;
+    if (isToolPage() && changed.includes("content")) return true;
+    return false;
+  }
+
   function applyModularRefresh(state, btn) {
     const { changed, html, path } = state;
     const stillSame = (location.pathname + location.search) === path;
-    if (changed.includes("js") || changed.includes("nav") || !stillSame || !html || typeof window.__spaApplyHtml !== "function") {
+    if (needsHardReload(changed) || !stillSame || !html || typeof window.__spaApplyHtml !== "function") {
       saveReloadScroll();
       location.reload();
       return;
@@ -1356,7 +1382,7 @@
     let inFlight = false;
     const checkLocalMissing = () => {
       const cached = readVersionFromDoc(document);
-      if (!cached.machineHash) {
+      if (!cached.pageVer && !cached.machineHash) {
         state.changed = ["content"];
         state.html = "";
         state.path = location.pathname + location.search;
@@ -1364,7 +1390,34 @@
       }
       return cached;
     };
-    const run = (force) => {
+    const clearState = () => {
+      state.changed = [];
+      state.html = "";
+      state.path = location.pathname + location.search;
+      updateStaleIndicator(state);
+    };
+    const setStaleState = (changed, html, checkPath) => {
+      state.changed = changed;
+      state.html = changed.length ? html : "";
+      state.path = checkPath;
+      updateStaleIndicator(state);
+    };
+    const canAutoApplyChanges = (changed, opts) =>
+      Boolean(opts?.autoApply) && changed.length > 0
+        && !needsHardReload(changed) && typeof window.__spaApplyHtml === "function";
+    const handleRemoteHtml = (html, cached, checkPath, opts) => {
+      if (!html || (location.pathname + location.search) !== checkPath) return;
+      const remote = readVersionFromHtml(html);
+      saveLatestVer(remote);
+      const changed = diffVersionModules(cached, remote);
+      if (canAutoApplyChanges(changed, opts)) {
+        Promise.resolve(window.__spaApplyHtml(html, { keepScroll: true, modules: changed }))
+          .then((ok) => (ok ? clearState() : setStaleState(changed, html, checkPath)));
+        return;
+      }
+      setStaleState(changed, html, checkPath);
+    };
+    const run = (force, opts) => {
       const now = Date.now();
       if (inFlight || (!force && now - lastCheckAt < 15000)) return;
       const cached = checkLocalMissing();
@@ -1373,19 +1426,13 @@
       lastCheckAt = now;
       fetch(checkPath, { cache: "reload", credentials: "same-origin" })
         .then((r) => (r.ok ? r.text() : ""))
-        .then((html) => {
-          if (!html || (location.pathname + location.search) !== checkPath) return;
-          const remote = readVersionFromHtml(html);
-          const changed = diffVersionModules(cached, remote);
-          state.changed = changed;
-          state.html = changed.length ? html : "";
-          state.path = checkPath;
-          updateStaleIndicator(state);
-        })
+        .then((html) => handleRemoteHtml(html, cached, checkPath, opts))
         .catch(() => {})
         .finally(() => { inFlight = false; });
     };
-    window.__staleCheck = (force) => run(Boolean(force));
+    window.__staleCheck = (force, opts) => run(Boolean(force), opts);
+    window.__staleClear = clearState;
+    window.__staleDiffModules = diffVersionModules;
     const schedule = () => setTimeout(() => run(true), 1500);
     if (document.readyState === "complete") schedule();
     else window.addEventListener("load", schedule, { once: true });

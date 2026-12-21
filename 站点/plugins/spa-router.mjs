@@ -122,6 +122,45 @@ function syncMetaTag(doc, name) {
   else if (cur && !next) cur.removeAttribute("content");
 }
 
+var LATEST_VER_KEY = "site-latest-ver";
+
+function readDocVer(doc) {
+  var root = doc && doc.documentElement;
+  var cssEl = doc && doc.querySelector ? doc.querySelector('link[href*="shirone-reader.css?v="]') : null;
+  var jsEl = doc && doc.querySelector ? doc.querySelector('script[src*="assets/app.js?v="]') : null;
+  return {
+    navVer: root ? (root.getAttribute("data-nav-path") || "") : "",
+    pagesVer: root ? (root.getAttribute("data-pages-path") || "") : "",
+    cssVer: queryVerOf(cssEl ? cssEl.getAttribute("href") : ""),
+    jsVer: queryVerOf(jsEl ? jsEl.getAttribute("src") : "")
+  };
+}
+
+function readLatestVer() {
+  try {
+    var raw = sessionStorage.getItem(LATEST_VER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function recordDocVer(doc) {
+  var ver = readDocVer(doc);
+  if (!ver.navVer && !ver.pagesVer && !ver.cssVer && !ver.jsVer) return;
+  try { sessionStorage.setItem(LATEST_VER_KEY, JSON.stringify(ver)); } catch (e) {}
+}
+
+function isBehindLatestVer(doc) {
+  var latest = readLatestVer();
+  if (!latest) return false;
+  var cur = readDocVer(doc);
+  var keys = ["navVer", "pagesVer", "cssVer", "jsVer"];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (latest[k] && cur[k] && latest[k] !== cur[k]) return true;
+  }
+  return false;
+}
+
 function syncDocAttrs(doc) {
   var nr = doc.documentElement && doc.documentElement.getAttribute("data-root");
   if (nr) document.documentElement.setAttribute("data-root", nr);
@@ -131,6 +170,17 @@ function syncDocAttrs(doc) {
   if (pp) document.documentElement.setAttribute("data-pages-path", pp);
   var sp = doc.body && doc.body.getAttribute("data-site-path");
   if (sp) document.body.setAttribute("data-site-path", sp);
+}
+
+function swapDrawerNav(doc) {
+  var nextNav = doc.querySelector(".drawer-nav-scroll-area");
+  var curNav = document.querySelector(".drawer-nav-scroll-area");
+  if (!nextNav || !curNav) return false;
+  var savedTop = curNav.scrollTop || 0;
+  curNav.replaceWith(nextNav);
+  nextNav.scrollTop = savedTop;
+  try { if (window.__navStructure && window.__navStructure.resetCache) window.__navStructure.resetCache(); } catch (e) {}
+  return true;
 }
 
 function syncOptionalBlock(doc, sel, placeFn) {
@@ -177,6 +227,14 @@ function applyDocModules(doc, baseUrl, opts) {
     }
     syncOptAssets(doc, baseUrl);
   }
+  if (wantNav) {
+    var curNp = document.documentElement.getAttribute("data-nav-path") || "";
+    var nextNp = (doc.documentElement && doc.documentElement.getAttribute("data-nav-path")) || "";
+    var curPp = document.documentElement.getAttribute("data-pages-path") || "";
+    var nextPp = (doc.documentElement && doc.documentElement.getAttribute("data-pages-path")) || "";
+    var navVerChanged = (curNp && nextNp && curNp !== nextNp) || (curPp && nextPp && curPp !== nextPp);
+    if (navVerChanged) swapDrawerNav(doc);
+  }
   if (wantNav || wantContent) syncDocAttrs(doc);
   if (wantCss) swapThemeCss(doc, baseUrl);
   return true;
@@ -186,7 +244,12 @@ window.__spaApplyHtml = function (html, opts) {
   var savedY = window.scrollY || window.pageYOffset || 0;
   var doc = new DOMParser().parseFromString(String(html || ""), "text/html");
   if (!applyDocModules(doc, location.href, opts)) return false;
-  try { if (window.__drawerSync) window.__drawerSync.onNavigate(); } catch (e) {}
+  try {
+    if (window.__drawerSync) {
+      if (opts && opts.keepScroll && window.__drawerSync.sync) window.__drawerSync.sync();
+      else if (window.__drawerSync.onNavigate) window.__drawerSync.onNavigate();
+    }
+  } catch (e) {}
   try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
   try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
   try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
@@ -216,17 +279,35 @@ function navigate(rawUrl, hash, push, opts4) {
   inflight = ctl;
   var opts = ctl ? { signal: ctl.signal, credentials: "same-origin" } : { credentials: "same-origin" };
   var doFetch = function (extra) { return fetch(url, Object.assign({}, opts, extra || {})); };
+  var usedReload = false;
   return doFetch().catch(function (err) {
     // 网络/缓存竞态先绕过 SW 重试一次（cache:reload 直连网络），移动端整页跳代价最大
     if (err?.name === "AbortError") throw err;
+    usedReload = true;
     return doFetch({ cache: "reload" });
   }).then(function (res) {
     if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "unknown"));
     return res.text();
   }).then(function (html) {
-    if (inflight !== ctl) return; // 已被更新的一次导航取代
-    inflight = null;
+    if (inflight !== ctl) return null;
     var doc = new DOMParser().parseFromString(html, "text/html");
+    if (!usedReload && isBehindLatestVer(doc)) {
+      usedReload = true;
+      return doFetch({ cache: "reload" }).then(function (res) {
+        if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "unknown"));
+        return res.text();
+      }).then(function (freshHtml) {
+        if (inflight !== ctl) return null;
+        var freshDoc = new DOMParser().parseFromString(freshHtml, "text/html");
+        recordDocVer(freshDoc);
+        return freshDoc;
+      });
+    }
+    if (usedReload) recordDocVer(doc);
+    return doc;
+  }).then(function (doc) {
+    if (!doc || inflight !== ctl) return; // 已被更新的一次导航取代
+    inflight = null;
     var ok = applyDocModules(doc, u.href, { modules: ["content", "nav"] });
     if (!ok) {
       // 结构不符 → 整页跳转兜底（soft 模式改为上报失败，见函数头）
@@ -255,8 +336,12 @@ function navigate(rawUrl, hash, push, opts4) {
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
-    // 前台切页已完成（秒开）；后台异步 reload 比对当前页版本并顺手刷新缓存
-    try { if (window.__staleCheck) window.__staleCheck(true); } catch (e) {}
+    // 前台切页已完成（秒开）；若已走 reload 则直接清提示，否则后台 reload 比对并自动无感更新非 JS 模块
+    if (usedReload) {
+      try { if (window.__staleClear) window.__staleClear(); } catch (e) {}
+    } else {
+      try { if (window.__staleCheck) window.__staleCheck(true, { autoApply: true }); } catch (e) {}
+    }
     if (restoreY === null && hash) {
       if (typeof window.__focusAnchorTarget === "function") {
         if (!document.getElementById(hash)) window.scrollTo(0, 0);
