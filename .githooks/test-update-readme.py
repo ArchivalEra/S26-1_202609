@@ -26,6 +26,10 @@ class ReadmeHookTest(unittest.TestCase):
         self.git('config', 'commit.gpgsign', 'false')
         self.git('config', 'core.hooksPath', '.githooks')
         shutil.copytree(SOURCE, self.repo / '.githooks', ignore=shutil.ignore_patterns('__pycache__'))
+        local_dst = self.repo / 'reflect-local'
+        local_dst.mkdir()
+        shutil.copy2(SOURCE.parent / 'reflect-local' / 'repo_hook_lib.py',
+                     local_dst / 'repo_hook_lib.py')
         self.readme = self.write('README.md', '# 学期\n\n' + self.status_block(['工程数学']) +
                                  '\n<!-- AUTO-CATALOG:START -->\n<!-- AUTO-CATALOG:END -->\n')
         self.write('课程总览/index.md', '# 课程总览\n\n[工程数学](工程数学/index.md)\n')
@@ -371,24 +375,25 @@ class ReadmeHookTest(unittest.TestCase):
         self.assertIn('课程入口缺少分类链接', result.stdout.decode())
 
     def test_exam_prep_light_checks(self):
-        """备考页检查（2026-10-13 改轻）：①考点覆盖（只提示）②弱保真（拦）。
+        """备考页检查：①考点覆盖（剥反引号，真缺阻断）②弱保真（拦）。
 
         **备考页没有固定形态**——钩子不规定骨架、不要求节名与 Walkthrough 同名。
         """
-        # 笔记 + Walkthrough（含一条考点）+ 备考（**自己起节名**，结构故意不同）
+        # 笔记 + Walkthrough（含一条考点，验证反引号不误报）+ 备考（**自己起节名**，结构故意不同）
         self.write('课程总览/工程数学/课堂笔记/2026-10-01-预备课.md',
                    '# 预备课\n\n考点一要点，贡献率 64.1%。\n')
         self.index.write_text('[笔记](行列式学习.md)\n[预备课](2026-10-01-预备课.md)\n')
         self.append('课程总览/工程数学/index.md', '新增预备课。')
         self.append('课程总览/index.md', '新增预备课。')
         self.write('课程总览/工程数学/Walkthrough.md',
-                   '# Walkthrough\n\n## 2026-10-01 ｜ 专题一：预备课\n\n- **考点一**：要点。\n')
+                   '# Walkthrough\n\n## 2026-10-01 ｜ 专题一：预备课\n\n- **考点一**：要点。\n'
+                   '- **74LS290 是异步的**：示例。\n')
         prep = self.write('课程总览/工程数学/备考.md',
                           '# 备考\n\n## 我自己的小标题\n\n'
-                          '### 考点：考点一\n\n贡献率 64.1%。\n\n'
+                          '### 考点：考点一\n\n`74LS290` 是异步的，贡献率 64.1%。\n\n'
                           '[笔记原文 ↗](./课堂笔记/2026-10-01-预备课.md#预备课)\n')
         self.stage()
-        self.git('commit', '-m', '备考页结构自定：合规放行')
+        self.git('commit', '-m', '备考页结构自定且反引号剥除：合规放行')
 
         # ① 编造数字 → 拒（弱保真仍然拦）
         prep.write_text(prep.read_text().replace('64.1%', '88.8%'))
@@ -396,20 +401,22 @@ class ReadmeHookTest(unittest.TestCase):
         result = self.git('commit', '-m', '编造数字', success=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('找不到出处', result.stdout.decode())
+        self.assertIn('修法：', result.stdout.decode())
         prep.write_text(prep.read_text().replace('88.8%', '64.1%'))
 
-        # ② Walkthrough 加了新考点、备考没跟 → 放行，但给出提示
+        # ② Walkthrough 加了新考点、备考没跟 → 明确阻断并给出修法
         self.write('课程总览/工程数学/Walkthrough.md',
                    '# Walkthrough\n\n## 2026-10-01 ｜ 专题一：预备课\n\n'
-                   '- **考点一**：要点。\n- **考点二**：新加的考点。\n')
+                   '- **考点一**：要点。\n- **74LS290 是异步的**：示例。\n- **考点二**：新加的考点。\n')
         self.append('课程总览/工程数学/index.md', 'Walkthrough 加考点二。')
         self.append('课程总览/index.md', 'Walkthrough 加考点二。')
         self.stage()
-        result = self.git('commit', '-m', 'Walkthrough 加考点、备考未跟')
-        self.assertEqual(result.returncode, 0)
-        self.assertIn('没找到', result.stdout.decode())  # 有提示
+        result = self.git('commit', '-m', 'Walkthrough 加考点、备考未跟', success=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('没找到', result.stdout.decode())
+        self.assertIn('修法：', result.stdout.decode())
 
-        # ③ 备考补上考点二 → 提示消失
+        # ③ 备考补上考点二 → 放行
         prep.write_text(prep.read_text().replace(
             '### 考点：考点一\n', '### 考点：考点一\n\n考点二：补上了。\n'))
         self.append('课程总览/工程数学/index.md', '备考补上考点二。')

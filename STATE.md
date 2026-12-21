@@ -38,8 +38,11 @@
 | Gate | Phase | What it guards | Knobs consumed | Why it may be off |
 |---|---|---|---|---|
 | `check_doc_paths.py`（活文档路径闸门） | commit | 活状态文档里写的仓库内路径必须真实存在（消灭跑不通的判据） | `REFLECT_DOCS`, `REFLECT_READMES` | -- |
+| `check_exam_prep.py`（备考页闸门） | commit | Walkthrough 考点覆盖（剥反引号、真缺阻断）与弱保真数字出处校验 | -- | -- |
 | `check_headings.py`（页面标题白名单闸门） | commit | 受管课堂笔记/作业只允许白名单标题，「完成边界」居末且禁止条件备注/来源与边界等已废标题 | -- | -- |
 | `check_license.py`（license_l2） | commit | Static-Contract l2.1 许可合同（L1-L8 + ORT 策略 + package.json 闭环 + rolling） | -- | -- |
+| `check_markdown.py`（Markdown 结构闸门） | commit | 检查暂存 Markdown 的渲染错误与结构问题（标题跳级、表格列数、围栏/数学定界、数学内中文等） | -- | -- |
+| `check_repo_rules.py`（仓规与索引闸门） | commit | 白名单、课程状态、链接/锚点、索引同步、构建清单、侧栏覆盖/标题与内容卫生 | -- | -- |
 | `check_study.py`（工作区闸门） | commit | study/ 不许进 git；根层不许散落转写与照片（归位才能被检索与索引看见） | -- | -- |
 | `check_tools_untracked.py`（tools_untracked） | commit | local tools directory must remain untracked by git and absent from .gitignore whitelists | -- | -- |
 | `check_transcript_privacy.py`（课堂转写隐私闸门） | commit | 转写原件不许新增入库（棘轮：既有欠债记基线，只许缩小） | -- | -- |
@@ -63,5 +66,5 @@
 | `check_history.py`（History document） | start-of-work | the one carrier where prose is allowed: single file or fold directory must exist and stay off every scan surface | `REFLECT_HISTORY`, `REFLECT_HISTORY_MODE`, `REFLECT_DOCS`, `REFLECT_READMES`, `REFLECT_QUESTIONS`, `REFLECT_FACTS` | a repo that keeps no history document states so by pointing REFLECT_HISTORY at nothing; the exemption then has no subject |
 | `doctor.py`（start-of-work doctor） | start-of-work | process / port liveness (probes things that can die => runs_at=start-of-work, not in pre-commit) | `REFLECT_DOCTOR`, `REFLECT_DOCTOR_TIMEOUT` | this repo has no doctor.json spec: no process/port liveness is checked => state it is off |
 
-25 gates; 12 may be disabled.
+28 gates; 12 may be disabled.
 <!-- /AUTO:GATES -->

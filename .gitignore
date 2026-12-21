@@ -723,7 +723,10 @@
 !/tools/ort/license-classifications.yml
 # SW 已根除（2026-10-23）：sw-template.js 退役，换成一次性清老用户的 sw-kill.mjs
 !/reflect-local/check_doc_paths.py
+!/reflect-local/check_exam_prep.py
 !/reflect-local/check_license.py
+!/reflect-local/check_markdown.py
+!/reflect-local/check_repo_rules.py
 !/reflect-local/check_study.py
 !/reflect-local/check_tools_untracked.py
 !/reflect-local/check_transcript_privacy.py
@@ -732,6 +735,7 @@
 !/reflect-local/hook.py
 !/reflect-local/measure_edu.py
 !/reflect-local/principles.json
+!/reflect-local/repo_hook_lib.py
 !/reflect-local/transcript_baseline.json
 !/zreflect/SEAL.json
 !/zreflect/SUITE.sig.jsonl
