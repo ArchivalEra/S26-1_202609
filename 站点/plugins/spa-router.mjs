@@ -122,45 +122,6 @@ function syncMetaTag(doc, name) {
   else if (cur && !next) cur.removeAttribute("content");
 }
 
-var LATEST_VER_KEY = "site-latest-ver";
-
-function readDocVer(doc) {
-  var root = doc && doc.documentElement;
-  var cssEl = doc && doc.querySelector ? doc.querySelector('link[href*="shirone-reader.css?v="]') : null;
-  var jsEl = doc && doc.querySelector ? doc.querySelector('script[src*="assets/app.js?v="]') : null;
-  return {
-    navVer: root ? (root.getAttribute("data-nav-path") || "") : "",
-    pagesVer: root ? (root.getAttribute("data-pages-path") || "") : "",
-    cssVer: queryVerOf(cssEl ? cssEl.getAttribute("href") : ""),
-    jsVer: queryVerOf(jsEl ? jsEl.getAttribute("src") : "")
-  };
-}
-
-function readLatestVer() {
-  try {
-    var raw = sessionStorage.getItem(LATEST_VER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
-}
-
-function recordDocVer(doc) {
-  var ver = readDocVer(doc);
-  if (!ver.navVer && !ver.pagesVer && !ver.cssVer && !ver.jsVer) return;
-  try { sessionStorage.setItem(LATEST_VER_KEY, JSON.stringify(ver)); } catch (e) {}
-}
-
-function isBehindLatestVer(doc) {
-  var latest = readLatestVer();
-  if (!latest) return false;
-  var cur = readDocVer(doc);
-  var keys = ["navVer", "pagesVer", "cssVer", "jsVer"];
-  for (var i = 0; i < keys.length; i++) {
-    var k = keys[i];
-    if (latest[k] && cur[k] && latest[k] !== cur[k]) return true;
-  }
-  return false;
-}
-
 function syncDocAttrs(doc) {
   var nr = doc.documentElement && doc.documentElement.getAttribute("data-root");
   if (nr) document.documentElement.setAttribute("data-root", nr);
@@ -195,8 +156,7 @@ function applyDocModules(doc, baseUrl, opts) {
   var o = opts || {};
   var modules = Array.isArray(o.modules) ? o.modules : null;
   var wantContent = !modules || modules.indexOf("content") >= 0;
-  var wantNav = !modules || modules.indexOf("nav") >= 0;
-  var wantCss = !modules || modules.indexOf("css") >= 0;
+  var wantShell = !modules || modules.indexOf("shell") >= 0;
   if (wantContent) {
     var nextMain = doc.querySelector(".article-content");
     var curMain = document.querySelector(".article-content");
@@ -210,7 +170,6 @@ function applyDocModules(doc, baseUrl, opts) {
     });
     if (doc.title) document.title = doc.title;
     syncMetaTag(doc, "page-ver");
-    syncMetaTag(doc, "machine-hash");
     var nextCrumb = doc.querySelector(".top-bar-breadcrumbs");
     var curCrumb = document.querySelector(".top-bar-breadcrumbs");
     if (nextCrumb && curCrumb) curCrumb.replaceWith(nextCrumb);
@@ -227,16 +186,18 @@ function applyDocModules(doc, baseUrl, opts) {
     }
     syncOptAssets(doc, baseUrl);
   }
-  if (wantNav) {
+  if (wantShell) {
     var curNp = document.documentElement.getAttribute("data-nav-path") || "";
     var nextNp = (doc.documentElement && doc.documentElement.getAttribute("data-nav-path")) || "";
     var curPp = document.documentElement.getAttribute("data-pages-path") || "";
     var nextPp = (doc.documentElement && doc.documentElement.getAttribute("data-pages-path")) || "";
-    var navVerChanged = (curNp && nextNp && curNp !== nextNp) || (curPp && nextPp && curPp !== nextPp);
-    if (navVerChanged) swapDrawerNav(doc);
+    if ((curNp && nextNp && curNp !== nextNp) || (curPp && nextPp && curPp !== nextPp)) {
+      swapDrawerNav(doc);
+    }
+    syncMetaTag(doc, "machine-hash");
+    swapThemeCss(doc, baseUrl);
   }
-  if (wantNav || wantContent) syncDocAttrs(doc);
-  if (wantCss) swapThemeCss(doc, baseUrl);
+  if (wantShell || wantContent) syncDocAttrs(doc);
   return true;
 }
 
@@ -279,36 +240,18 @@ function navigate(rawUrl, hash, push, opts4) {
   inflight = ctl;
   var opts = ctl ? { signal: ctl.signal, credentials: "same-origin" } : { credentials: "same-origin" };
   var doFetch = function (extra) { return fetch(url, Object.assign({}, opts, extra || {})); };
-  var usedReload = false;
   return doFetch().catch(function (err) {
     // 网络/缓存竞态先绕过 SW 重试一次（cache:reload 直连网络），移动端整页跳代价最大
     if (err?.name === "AbortError") throw err;
-    usedReload = true;
     return doFetch({ cache: "reload" });
   }).then(function (res) {
     if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "unknown"));
     return res.text();
   }).then(function (html) {
-    if (inflight !== ctl) return null;
-    var doc = new DOMParser().parseFromString(html, "text/html");
-    if (!usedReload && isBehindLatestVer(doc)) {
-      usedReload = true;
-      return doFetch({ cache: "reload" }).then(function (res) {
-        if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "unknown"));
-        return res.text();
-      }).then(function (freshHtml) {
-        if (inflight !== ctl) return null;
-        var freshDoc = new DOMParser().parseFromString(freshHtml, "text/html");
-        recordDocVer(freshDoc);
-        return freshDoc;
-      });
-    }
-    if (usedReload) recordDocVer(doc);
-    return doc;
-  }).then(function (doc) {
-    if (!doc || inflight !== ctl) return; // 已被更新的一次导航取代
+    if (inflight !== ctl) return; // 已被更新的一次导航取代
     inflight = null;
-    var ok = applyDocModules(doc, u.href, { modules: ["content", "nav"] });
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var ok = applyDocModules(doc, u.href, { modules: ["content", "shell"] });
     if (!ok) {
       // 结构不符 → 整页跳转兜底（soft 模式改为上报失败，见函数头）
       if (soft) throw new Error("not_a_site_page");
@@ -336,12 +279,8 @@ function navigate(rawUrl, hash, push, opts4) {
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
-    // 前台切页已完成（秒开）；若已走 reload 则直接清提示，否则后台 reload 比对并自动无感更新非 JS 模块
-    if (usedReload) {
-      try { if (window.__staleClear) window.__staleClear(); } catch (e) {}
-    } else {
-      try { if (window.__staleCheck) window.__staleCheck(true, { autoApply: true }); } catch (e) {}
-    }
+    // 前台切页已完成（秒开）；后台异步 reload 按两个量（page-ver / machine-hash）无感更新
+    try { if (window.__staleCheck) window.__staleCheck(true, { autoApply: true }); } catch (e) {}
     if (restoreY === null && hash) {
       if (typeof window.__focusAnchorTarget === "function") {
         if (!document.getElementById(hash)) window.scrollTo(0, 0);

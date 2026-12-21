@@ -1227,7 +1227,6 @@
   initAnchorFocus();
 
   const STALE_SCROLL_KEY = "stale-reload-scroll-y";
-  const STALE_LATEST_VER_KEY = "site-latest-ver";
 
   function extractQueryVer(url) {
     const s = String(url || "");
@@ -1245,13 +1244,9 @@
   }
 
   function readVersionFromDoc(doc) {
-    const root = doc?.documentElement;
     return {
-      machineHash: readMetaVal(doc, "machine-hash"),
       pageVer: readMetaVal(doc, "page-ver"),
-      navVer: root ? (root.getAttribute("data-nav-path") || "") : "",
-      pagesVer: root ? (root.getAttribute("data-pages-path") || "") : "",
-      cssVer: extractQueryVer(readAttr(doc, 'link[href*="shirone-reader.css?v="]', "href")),
+      machineHash: readMetaVal(doc, "machine-hash"),
       jsVer: extractQueryVer(readAttr(doc, 'script[src*="assets/app.js?v="]', "src")),
     };
   }
@@ -1263,45 +1258,25 @@
 
   function readVersionFromHtml(html) {
     return {
-      machineHash: matchAttr(html, /<meta\s+name="machine-hash"\s+content="([^"]+)"/i),
       pageVer: matchAttr(html, /<meta\s+name="page-ver"\s+content="([^"]+)"/i),
-      navVer: matchAttr(html, /data-nav-path="([^"]+)"/i),
-      pagesVer: matchAttr(html, /data-pages-path="([^"]+)"/i),
-      cssVer: extractQueryVer(matchAttr(html, /<link[^>]+href="([^"]*shirone-reader\.css\?v=[^"]+)"/i)),
+      machineHash: matchAttr(html, /<meta\s+name="machine-hash"\s+content="([^"]+)"/i),
       jsVer: extractQueryVer(matchAttr(html, /<script[^>]+src="([^"]*assets\/app\.js\?v=[^"]+)"/i)),
     };
   }
 
-  function isContentStale(cached, remote) {
-    if (cached.pageVer && remote.pageVer) return cached.pageVer !== remote.pageVer;
-    if (!cached.machineHash || !remote.machineHash) return true;
-    return cached.machineHash !== remote.machineHash;
-  }
-
-  function isAssetStale(a, b) {
-    return Boolean(a && b && a !== b);
+  // 只用两个量判定：html 自哈希（page-ver）管「内容」，Birthright 哈希（machine-hash）管「非内容」。
+  function isJsChanged(cached, remote) {
+    return Boolean(cached.jsVer && remote.jsVer && cached.jsVer !== remote.jsVer);
   }
 
   function diffVersionModules(cached, remote) {
     const changed = [];
-    if (isContentStale(cached, remote)) changed.push("content");
-    if (isAssetStale(cached.navVer, remote.navVer) || isAssetStale(cached.pagesVer, remote.pagesVer)) changed.push("nav");
-    if (isAssetStale(cached.cssVer, remote.cssVer)) changed.push("css");
-    if (isAssetStale(cached.jsVer, remote.jsVer)) changed.push("js");
+    const hasBothPageVer = Boolean(cached.pageVer && remote.pageVer);
+    const hasBothMachine = Boolean(cached.machineHash && remote.machineHash);
+    if (hasBothPageVer ? cached.pageVer !== remote.pageVer : !hasBothMachine) changed.push("content");
+    if (hasBothMachine && cached.machineHash !== remote.machineHash) changed.push("shell");
+    if (isJsChanged(cached, remote)) changed.push("js");
     return changed;
-  }
-
-  function saveLatestVer(ver) {
-    if (!ver) return;
-    const keys = ["navVer", "pagesVer", "cssVer", "jsVer"];
-    const payload = {};
-    let hasAny = false;
-    for (const k of keys) {
-      payload[k] = ver[k] || "";
-      if (payload[k]) hasAny = true;
-    }
-    if (!hasAny) return;
-    try { sessionStorage.setItem(STALE_LATEST_VER_KEY, JSON.stringify(payload)); } catch (_e) { return; }
   }
 
   function isToolPage() {
@@ -1309,7 +1284,7 @@
     return /(?:^|\/)tool(?:\/|$)/.test(location.pathname || "");
   }
 
-  const MODULE_LABELS = { content: "正文", nav: "导航", css: "样式", js: "脚本" };
+  const MODULE_LABELS = { content: "内容", shell: "非内容", js: "脚本" };
 
   function buildStaleLabel(changed) {
     const parts = changed.map((m) => MODULE_LABELS[m]).filter(Boolean);
@@ -1390,27 +1365,25 @@
       }
       return cached;
     };
-    const clearState = () => {
-      state.changed = [];
-      state.html = "";
-      state.path = location.pathname + location.search;
-      updateStaleIndicator(state);
-    };
     const setStaleState = (changed, html, checkPath) => {
       state.changed = changed;
       state.html = changed.length ? html : "";
       state.path = checkPath;
       updateStaleIndicator(state);
     };
-    const canAutoApplyChanges = (changed, opts) =>
-      Boolean(opts?.autoApply) && changed.length > 0
-        && !needsHardReload(changed) && typeof window.__spaApplyHtml === "function";
+    const clearState = () => setStaleState([], "", location.pathname + location.search);
+    // 只有非内容（shell）变化时始终静默原地替换，不打扰读者；
+    // SPA 切页刚进入时连 content 也一并无感应用。js 变更和工具页正文变更只提示不强刷。
+    const canSilentApply = (changed, opts) => {
+      if (!changed.length || needsHardReload(changed) || typeof window.__spaApplyHtml !== "function") return false;
+      const shellOnly = changed.every((m) => m === "shell");
+      return shellOnly || Boolean(opts?.autoApply);
+    };
     const handleRemoteHtml = (html, cached, checkPath, opts) => {
       if (!html || (location.pathname + location.search) !== checkPath) return;
       const remote = readVersionFromHtml(html);
-      saveLatestVer(remote);
       const changed = diffVersionModules(cached, remote);
-      if (canAutoApplyChanges(changed, opts)) {
+      if (canSilentApply(changed, opts)) {
         Promise.resolve(window.__spaApplyHtml(html, { keepScroll: true, modules: changed }))
           .then((ok) => (ok ? clearState() : setStaleState(changed, html, checkPath)));
         return;
@@ -1431,7 +1404,6 @@
         .finally(() => { inFlight = false; });
     };
     window.__staleCheck = (force, opts) => run(Boolean(force), opts);
-    window.__staleClear = clearState;
     window.__staleDiffModules = diffVersionModules;
     const schedule = () => setTimeout(() => run(true), 1500);
     if (document.readyState === "complete") schedule();

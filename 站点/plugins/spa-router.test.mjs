@@ -301,9 +301,11 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
   assert.ok(readerJs.includes('cache: "reload"'), '后台比对必须用 reload 顺手覆盖 HTTP 缓存');
   assert.ok(readerJs.includes('diffVersionModules'), '缺少模块化版本 diff');
   assert.ok(readerJs.includes('window.__spaApplyHtml'), '小漩涡点击须优先原地热替换不刷新页面');
-  assert.ok(readerJs.includes('if (cached.pageVer && remote.pageVer) return cached.pageVer !== remote.pageVer;'),
-    'content 过期判定须按当前页 pageVer 独立判断，不绑死全站 machine-hash');
-  assert.ok(readerJs.includes('site-latest-ver'), '须记录已验证的最新全站资源版本供跨页去陈');
+  assert.ok(readerJs.includes('hasBothPageVer ? cached.pageVer !== remote.pageVer : !hasBothMachine'),
+    'content 过期判定须只看 page-ver（html 自哈希）');
+  assert.ok(readerJs.includes('hasBothMachine && cached.machineHash !== remote.machineHash'),
+    '非内容过期判定须只看 Birthright machine-hash');
+  assert.ok(!readerJs.includes('site-latest-ver'), '不再维护多余的 site-latest-ver 存储');
   assert.ok(readerJs.includes('isToolPage() && changed.includes("content")'), '工具页正文变更须整页重载以免破坏事件绑定');
   assert.ok(readerJs.includes('"visibilitychange"'), '切回标签页时必须懒检查');
   assert.ok(readerJs.includes('e.persisted'), 'bfcache 恢复时必须懒检查');
@@ -312,9 +314,9 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
   assert.ok(!spaSrc.includes('stale-page-toast'), 'SPA 路由不应再残留底部悬浮窗引用');
   assert.ok(spaSrc.includes('window.__spaApplyHtml'), 'SPA 路由须暴露 __spaApplyHtml 供模块化热替换');
   assert.ok(spaSrc.includes('swapThemeCss'), 'SPA 路由须支持样式表无闪烁热替换');
-  assert.ok(spaSrc.includes('swapDrawerNav'), 'SPA 路由须支持导航版本变化时原地替换侧栏并清缓存');
-  assert.ok(spaSrc.includes('isBehindLatestVer'), 'SPA 切页命中落后于已验证版本的缓存时须 reload 自愈');
-  assert.ok(spaSrc.includes('window.__staleCheck(true, { autoApply: true })'), 'SPA 秒开切页后须在后台异步比对并无感应用非 JS 更新');
+  assert.ok(spaSrc.includes('swapDrawerNav'), 'SPA 路由须支持非内容更新时原地替换侧栏并清缓存');
+  assert.ok(!spaSrc.includes('site-latest-ver'), 'SPA 路由不再维护多余的 site-latest-ver 存储');
+  assert.ok(spaSrc.includes('window.__staleCheck(true, { autoApply: true })'), 'SPA 秒开切页后须按两个量无感应用更新');
 
   // 产物校验：Birthright 与首页 machine-hash 必须完全同源，且无占位符残留
   const birthright = fs.readFileSync(path.join(HERE, '../dist/machine/Birthright.html'), 'utf8');
@@ -329,18 +331,12 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
   assert.ok(!indexHtml.includes('stale-page-toast'), 'index.html 不得残留底部悬浮窗');
 });
 
-test('⑨ 运行时验证：machineHash 单独变化不误报正文、nav/content 无感自愈、js 变化仍提示', async () => {
+test('⑨ 运行时验证：两量解耦（page-ver 管内容 / machine-hash 管非内容）', async () => {
   const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
   const env = makeFakeReaderEnv();
-  const store = new Map();
-  const sessionStorage = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-    removeItem: (k) => { store.delete(k); },
-  };
   let barHidden = true;
   let barText = '';
-  let applyCalls = 0;
+  const applyCalls = [];
   let remoteHtml = '';
   const staleBar = {
     get hidden() { return barHidden; },
@@ -349,84 +345,79 @@ test('⑨ 运行时验证：machineHash 单独变化不误报正文、nav/conten
   };
   const origGetById = env.document.getElementById;
   env.document.getElementById = (id) => (id === 'stale-page-indicator' ? staleBar : origGetById(id));
-  env.document.documentElement.getAttribute = (k) => ({
-    'data-nav-path': 'assets/nav-structure.json?v=1111111111',
-    'data-pages-path': 'assets/site-pages.json?v=2222222222',
-  }[k] || null);
   env.document.querySelector = (s) => {
     if (s === 'meta[name="machine-hash"]') return { getAttribute: () => 'oldhash000000000' };
     if (s === 'meta[name="page-ver"]') return { getAttribute: () => 'page111111' };
-    if (s === 'link[href*="shirone-reader.css?v="]') return { getAttribute: () => './assets/theme/shirone-reader.css?v=css1111111' };
     if (s === 'script[src*="assets/app.js?v="]') return { getAttribute: () => './assets/app.js?v=js11111111' };
     return null;
   };
   env.document.body.getAttribute = () => null;
   let reloadCalls = 0;
   const location = { pathname: '/repo/S26-1_202609/', search: '', reload: () => { reloadCalls += 1; } };
-  env.window.__spaApplyHtml = () => { applyCalls += 1; return true; };
+  env.window.__spaApplyHtml = (_html, opts) => { applyCalls.push(opts.modules); return true; };
   const fetch = async () => ({ ok: true, text: async () => remoteHtml });
   const ctx = vm.createContext({
     ...env,
     location,
-    sessionStorage,
     fetch,
     navigator: { clipboard: { writeText: async () => {} } },
-    Set, Array, Math, Number, String, Boolean, Object, Promise, Date, JSON,
+    Set, Array, Math, Number, String, Boolean, Object, Promise, Date,
   });
   vm.runInContext(readerJs, ctx);
 
-  // 1) 仅全站 machine-hash 变化 → 不报任何模块过期
   const diff = env.window.__staleDiffModules;
+  // 1) 仅 machine-hash 变化 → 只换非内容（shell），不标内容旧
   assert.deepEqual(
     [...diff(
-      { machineHash: 'aaa', pageVer: 'p1', navVer: 'n1', pagesVer: 's1', cssVer: 'c1', jsVer: 'j1' },
-      { machineHash: 'bbb', pageVer: 'p1', navVer: 'n1', pagesVer: 's1', cssVer: 'c1', jsVer: 'j1' },
+      { pageVer: 'p1', machineHash: 'aaa', jsVer: 'j1' },
+      { pageVer: 'p1', machineHash: 'bbb', jsVer: 'j1' },
     )],
-    [],
-    '仅 machine-hash 变化不得误报正文过期',
+    ['shell'],
+    '仅 machine-hash 变化须只标记 shell',
   );
-  // 2) pageVer 缺失时回退比较 machine-hash
+  // 2) 仅 page-ver 变化 → 只换内容（content），不标非内容旧
   assert.deepEqual(
     [...diff(
-      { machineHash: 'aaa', pageVer: '', navVer: 'n1', pagesVer: 's1', cssVer: 'c1', jsVer: 'j1' },
-      { machineHash: 'bbb', pageVer: '', navVer: 'n1', pagesVer: 's1', cssVer: 'c1', jsVer: 'j1' },
+      { pageVer: 'p1', machineHash: 'aaa', jsVer: 'j1' },
+      { pageVer: 'p2', machineHash: 'aaa', jsVer: 'j1' },
     )],
     ['content'],
-    '缺 page-ver 时须回退比较 machine-hash',
+    '仅 page-ver 变化须只标记 content',
   );
-  // 3) SPA autoApply：nav+content 变化原地无感应用，不弹横条，并写入 site-latest-ver
-  remoteHtml = '<html data-nav-path="assets/nav-structure.json?v=9999999999" data-pages-path="assets/site-pages.json?v=2222222222">'
-    + '<meta name="page-ver" content="page222222"><meta name="machine-hash" content="newhash000000000">'
-    + '<link rel="stylesheet" href="./assets/theme/shirone-reader.css?v=css1111111">'
-    + '<script src="./assets/app.js?v=js11111111"></script></html>';
-  env.window.__staleCheck(true, { autoApply: true });
+  // 3) 仅 shell 变化时即使非 autoApply 也静默替换非内容，不弹提示条
+  remoteHtml = '<meta name="page-ver" content="page111111"><meta name="machine-hash" content="newhash000000000">'
+    + '<script src="./assets/app.js?v=js11111111"></script>';
+  env.window.__staleCheck(true);
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(applyCalls, 1, 'autoApply 须原地热替换 content+nav');
-  assert.equal(barHidden, true, 'autoApply 成功后顶栏提示须保持隐藏');
-  assert.equal(JSON.parse(store.get('site-latest-ver')).navVer, 'assets/nav-structure.json?v=9999999999');
+  assert.deepEqual(applyCalls.map((a) => [...a]), [['shell']], '仅 shell 变化须静默只换非内容');
+  assert.equal(barHidden, true, '仅 shell 变化不得弹出提示条');
 
-  // 4) js 变化不得静默应用，须显示提示条等待用户点击刷新
-  remoteHtml = '<html data-nav-path="assets/nav-structure.json?v=9999999999" data-pages-path="assets/site-pages.json?v=2222222222">'
-    + '<meta name="page-ver" content="page111111"><meta name="machine-hash" content="newhash000000000">'
-    + '<link rel="stylesheet" href="./assets/theme/shirone-reader.css?v=css1111111">'
-    + '<script src="./assets/app.js?v=js99999999"></script></html>';
+  // 4) SPA autoApply：content + shell 一起变化时静默全换
+  remoteHtml = '<meta name="page-ver" content="page222222"><meta name="machine-hash" content="newhash000000000">'
+    + '<script src="./assets/app.js?v=js11111111"></script>';
   env.window.__staleCheck(true, { autoApply: true });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(applyCalls, 1, 'js 变化不得静默应用');
+  assert.deepEqual([...applyCalls[1]], ['content', 'shell'], 'autoApply 须同时换内容与非内容');
+  assert.equal(barHidden, true, 'autoApply 成功后顶栏提示须保持隐藏');
+
+  // 5) js 变化不得静默应用，须显示提示条
+  remoteHtml = '<meta name="page-ver" content="page111111"><meta name="machine-hash" content="newhash000000000">'
+    + '<script src="./assets/app.js?v=js99999999"></script>';
+  env.window.__staleCheck(true, { autoApply: true });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(applyCalls.length, 2, 'js 变化不得静默应用');
   assert.equal(barHidden, false, 'js 变化须显示提示条');
   assert.match(barText, /脚本/, '提示条须标明脚本更新');
 
-  // 5) 工具页正文变化不得静默替换 DOM（否则破坏 tool.js 事件绑定）
+  // 6) 工具页正文变化不得静默替换 DOM（否则破坏 tool.js 事件绑定）
   location.pathname = '/repo/S26-1_202609/tool/qsearch_labor/';
   env.document.body.getAttribute = (k) => (k === 'data-slash-owner' ? 'tool' : null);
-  remoteHtml = '<html data-nav-path="assets/nav-structure.json?v=1111111111" data-pages-path="assets/site-pages.json?v=2222222222">'
-    + '<meta name="page-ver" content="page999999"><meta name="machine-hash" content="newhash000000000">'
-    + '<link rel="stylesheet" href="./assets/theme/shirone-reader.css?v=css1111111">'
-    + '<script src="./assets/app.js?v=js11111111"></script></html>';
+  remoteHtml = '<meta name="page-ver" content="page999999"><meta name="machine-hash" content="oldhash000000000">'
+    + '<script src="./assets/app.js?v=js11111111"></script>';
   env.window.__staleCheck(true, { autoApply: true });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(applyCalls, 1, '工具页正文变化不得静默替换');
+  assert.equal(applyCalls.length, 2, '工具页正文变化不得静默替换');
   assert.equal(reloadCalls, 0, '工具页正文变化不得未经确认自动重载');
   assert.equal(barHidden, false, '工具页正文变化须显示提示条');
-  assert.match(barText, /正文/, '提示条须标明正文更新');
+  assert.match(barText, /内容/, '提示条须标明内容更新');
 });
