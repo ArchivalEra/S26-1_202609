@@ -174,7 +174,7 @@
 }
 
 html {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 
@@ -202,6 +202,7 @@ body {
 .m3-top-app-bar {
   position: sticky;
   top: 0;
+  flex-shrink: 0;
   height: var(--header-height);
   background-color: var(--md-sys-color-surface-container-lowest);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -1676,8 +1677,6 @@ a.sym-gloss:hover {
 }
 .site-footer a:hover {
   text-decoration: underline;
-}
-
 }
 
 /* 去掉 WebKit 的默认展开三角 */

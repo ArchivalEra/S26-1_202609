@@ -176,6 +176,7 @@ console.log(`[build] Copied offline assets to dist/assets/`);
       if (licDoc.source) licDoc.source = pinnedUrl;
       if (licDoc.components?.site_code?.source) licDoc.components.site_code.source = pinnedUrl;
       if (licDoc.components?.qsearch_labor?.source) licDoc.components.qsearch_labor.source = pinnedUrl;
+      if (licDoc.components?.qsearch_custom?.source) licDoc.components.qsearch_custom.source = pinnedUrl;
       const out = `${JSON.stringify(licDoc, null, 2)}\n`;
       if (!fs.existsSync(distLicPath) || fs.readFileSync(distLicPath, 'utf8') !== out) {
         const tmpPath = distLicPath + '.tmp';
@@ -868,7 +869,11 @@ const NAV_STRUCTURE = [
   },
   {
     label: "工具包",
-    path: "工具包/index.md"
+    path: "工具包/index.md",
+    children: [
+      { label: "劳动教育题库", path: "工具包/劳动教育题库/" },
+      { label: "自定义题库", path: "工具包/自定义题库/" }
+    ]
   }
 ];
 
@@ -1373,9 +1378,22 @@ function renderToolDataTags(srcDir, dataSpecs) {
   return { tags, rawChunks };
 }
 
+function toolSitePathOf(toolId, manifest) {
+  return manifest.route || `tool/${toolId}/`;
+}
+
+function toolRootRelOf(sitePath) {
+  const depth = sitePath.split('/').filter(Boolean).length;
+  return depth === 0 ? './' : '../'.repeat(depth);
+}
+
+function toolNavPathOf(manifest) {
+  return manifest.route || manifest.parent?.mdPath || 'README.md';
+}
+
 function buildToolShellOpts(toolId, srcDir, manifest) {
-  const rootRel = '../../';
-  const sitePath = `tool/${toolId}/`;
+  const sitePath = toolSitePathOf(toolId, manifest);
+  const rootRel = toolRootRelOf(sitePath);
   const fragment = fs.readFileSync(path.join(srcDir, manifest.fragment), 'utf-8');
   const styleLinks = (manifest.styles ?? []).map(
     (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${f}`)}">`,
@@ -1387,7 +1405,7 @@ function buildToolShellOpts(toolId, srcDir, manifest) {
   const breadcrumbs = buildToolBreadcrumbs(manifest, rootRel);
   const verParts = [fragment, ...styleLinks, ...scriptTags, ...rawChunks, JSON.stringify(breadcrumbs)];
   const pageVer = createHash('sha1').update(verParts.join('|')).digest('hex').slice(0, 10);
-  const navPath = manifest.parent?.mdPath ?? 'README.md';
+  const navPath = toolNavPathOf(manifest);
   return {
     rootRel,
     sitePath,
@@ -1405,16 +1423,18 @@ function buildToolShellOpts(toolId, srcDir, manifest) {
   };
 }
 
-function buildOneToolPage(toolId, srcDir, destDir) {
+function buildOneToolPage(toolId, srcDir) {
   const manifestPath = path.join(srcDir, 'tool.json');
   if (!fs.existsSync(manifestPath)) {
-    copyDir(srcDir, destDir);
+    copyDir(srcDir, path.join(DIST_DIR, 'tool', toolId));
     return;
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
   if (!manifest.title || !manifest.fragment) {
     throw new Error(`[build] tool.json 缺少 title 或 fragment：${manifestPath}`);
   }
+  const sitePath = manifest.route || `tool/${toolId}/`;
+  const destDir = path.join(DIST_DIR, sitePath);
   copyToolAssets(srcDir, destDir);
   const opts = buildToolShellOpts(toolId, srcDir, manifest);
   fs.writeFileSync(path.join(destDir, 'index.html'), renderSiteShell(opts), 'utf-8');
@@ -1426,7 +1446,7 @@ function buildToolPages() {
   if (!fs.existsSync(toolSrcDir)) return;
   for (const ent of fs.readdirSync(toolSrcDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
-    buildOneToolPage(ent.name, path.join(toolSrcDir, ent.name), path.join(DIST_DIR, 'tool', ent.name));
+    buildOneToolPage(ent.name, path.join(toolSrcDir, ent.name));
   }
 }
 

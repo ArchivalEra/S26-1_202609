@@ -199,7 +199,7 @@
 
 .shirone-tool-qsearch .panel {
   position: sticky;
-  inset-block-start: calc(var(--header-height, 60px) + 8px);
+  inset-block-start: var(--header-height, 60px);
   z-index: 10;
   background: var(--md-sys-color-surface-container-lowest);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -209,15 +209,75 @@
   margin-block-end: 1rem;
 }
 
-/* Cover the 8px gap above the sticky panel so scrolled cards don't peek through. */
-.shirone-tool-qsearch .panel::before {
-  content: "";
-  position: absolute;
-  inset-inline: -1px;
-  inset-block-start: -9px;
-  height: 9px;
-  background: var(--md-sys-color-surface);
-  pointer-events: none;
+.shirone-tool-qsearch .spec-card {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 16px;
+  padding: 0.875rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.shirone-tool-qsearch .spec-summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  list-style-position: inside;
+}
+
+.shirone-tool-qsearch .spec-body {
+  margin-block-start: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shirone-tool-qsearch .spec-lead {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.shirone-tool-qsearch .spec-table-wrap {
+  overflow-x: auto;
+}
+
+.shirone-tool-qsearch .spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.shirone-tool-qsearch .spec-table :is(th, td) {
+  text-align: start;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  vertical-align: top;
+}
+
+.shirone-tool-qsearch .spec-table th {
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container);
+}
+
+.shirone-tool-qsearch .spec-code {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-highest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--md-sys-color-on-surface);
+}
+
+.shirone-tool-qsearch .spec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .shirone-tool-qsearch .search-row {

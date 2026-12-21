@@ -1,0 +1,24 @@
+{
+  "title": "自定义题库",
+  "route": "工具包/自定义题库/",
+  "description": "S26-1 本地 JSONL 自定义题库检索工具，支持选择或拖入 .jsonl 题库文件，附极简 JSONL 格式规范与示例。",
+  "parent": {
+    "label": "工具包",
+    "path": "工具包/",
+    "mdPath": "工具包/index.md"
+  },
+  "license": {
+    "id": "MPL-2.0",
+    "url": "https://www.mozilla.org/en-US/MPL/2.0/"
+  },
+  "disclaimer": "纯本地离线解析，文件不会离开浏览器。",
+  "slashOwner": "tool",
+  "fragment": "fragment.html",
+  "styles": [
+    "tool.css"
+  ],
+  "scripts": [
+    "tool.js"
+  ],
+  "data": []
+}

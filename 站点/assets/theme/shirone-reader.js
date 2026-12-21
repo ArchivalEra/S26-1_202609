@@ -1281,7 +1281,9 @@
 
   function isToolPage() {
     if (document.body?.getAttribute?.("data-slash-owner") === "tool") return true;
-    return /(?:^|\/)tool(?:\/|$)/.test(location.pathname || "");
+    const p = location.pathname || "";
+    if (/(?:^|\/)tool(?:\/|$)/.test(p)) return true;
+    return /(?:^|\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\/(?!index\.html?$)[^/]+(?:\/|$)/i.test(p);
   }
 
   const MODULE_LABELS = { content: "内容", shell: "非内容", js: "脚本" };

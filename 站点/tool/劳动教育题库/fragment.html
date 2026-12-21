@@ -1,15 +1,10 @@
-<div class="shirone-tool-qsearch">
+<div class="shirone-tool-qsearch" data-bank-mode="builtin">
   <a href="#results-heading" class="skip-link visually-hidden">跳到题目列表</a>
 
   <div class="page-header">
     <div>
       <h1 id="bank-title">劳动教育题库</h1>
       <p class="subtitle" id="bank-subtitle">加载中…</p>
-    </div>
-    <div class="bank-actions">
-      <input id="file-input" type="file" accept=".jsonl,application/x-ndjson" hidden />
-      <button type="button" class="btn" id="import-btn">导入本地题库 (.jsonl)</button>
-      <button type="button" class="btn" id="reset-btn" hidden>切回内置题库</button>
     </div>
   </div>
 
@@ -45,7 +40,7 @@
         <div class="controls">
           <div class="chips" id="type-chips" role="group" aria-label="题型筛选"></div>
           <p class="hint" id="search-hint">
-            快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Ctrl</span>/<span class="kbd">⌘</span>+<span class="kbd">K</span> 搜全站 · <span class="kbd">Esc</span> 清空 · 支持拖入题库文件
+            快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Ctrl</span>/<span class="kbd">⌘</span>+<span class="kbd">K</span> 搜全站 · <span class="kbd">Esc</span> 清空
           </p>
         </div>
       </form>
@@ -62,8 +57,5 @@
     <button type="button" class="btn" id="load-more-btn" hidden>显示更多</button>
   </div>
 
-  <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
-    <div class="drop-box">松开以在本地载入题库（.jsonl）</div>
-  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>

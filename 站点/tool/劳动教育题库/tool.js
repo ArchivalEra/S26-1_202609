@@ -881,8 +881,10 @@ function searchBank(
                                     
  
 
-const DEFAULT_BANK_NAME = "劳动教育题库";
-const DEFAULT_BANK_NOTE = "JSONL 单一真源（离线内嵌）";
+const rootEl = document.querySelector             (".shirone-tool-qsearch");
+const IS_CUSTOM_MODE = rootEl?.dataset.bankMode === "custom";
+const DEFAULT_BANK_NAME = IS_CUSTOM_MODE ? "自定义题库" : "劳动教育题库";
+const DEFAULT_BANK_NOTE = IS_CUSTOM_MODE ? "纯本地解析，不上传" : "JSONL 单一真源（离线内置）";
 const INITIAL_TITLE = document.title;
 const PAGE_SIZE = 50;
 const DEFER_AFTER_INDEX = 6;
@@ -890,7 +892,9 @@ const LIVE_DEBOUNCE_MS = 220;
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
 const bankDataEl = document.getElementById("bank-data");
-const BUILTIN_ITEMS                     = parseBankJsonl(bankDataEl?.textContent ?? "").items;
+const BUILTIN_ITEMS                     = IS_CUSTOM_MODE
+  ? []
+  : parseBankJsonl(bankDataEl?.textContent ?? "").items;
 
 const state           = {
   bankName: DEFAULT_BANK_NAME,
@@ -923,10 +927,14 @@ const els = {
   liveRegion: requireEl                 ("live-region"),
   results: requireEl                ("results"),
   loadMoreBtn: requireEl                   ("load-more-btn"),
-  importBtn: requireEl                   ("import-btn"),
-  resetBtn: requireEl                   ("reset-btn"),
-  fileInput: requireEl                  ("file-input"),
-  dropOverlay: requireEl                ("drop-overlay"),
+  importBtn: document.getElementById("import-btn")                            ,
+  resetBtn: document.getElementById("reset-btn")                            ,
+  fileInput: document.getElementById("file-input")                           ,
+  dropOverlay: document.getElementById("drop-overlay")                         ,
+  specDetails: document.getElementById("jsonl-spec")                             ,
+  exampleCode: document.getElementById("jsonl-example")                      ,
+  copyExampleBtn: document.getElementById("copy-example-btn")                            ,
+  downloadExampleBtn: document.getElementById("download-example-btn")                            ,
   toast: requireEl                ("toast"),
 };
 
@@ -1069,13 +1077,19 @@ function countTypes(items                    )                            {
 
 function renderHeader()       {
   els.title.textContent = state.bankName;
-  document.title = state.isBuiltin ? INITIAL_TITLE : `${state.bankName} | 本地搜索`;
-  const counts = countTypes(state.items);
-  const parts = [`共 ${state.items.length} 题`];
-  for (const [k, v] of counts) parts.push(`${TYPE_LABELS[k]} ${v}`);
+  document.title = state.isBuiltin ? INITIAL_TITLE : `${state.bankName} | ${DEFAULT_BANK_NAME}`;
+  const parts           = [];
+  if (IS_CUSTOM_MODE && state.items.length === 0) {
+    parts.push("未载入题库 · 请选择或拖入 .jsonl 文件");
+  } else {
+    const counts = countTypes(state.items);
+    parts.push(`共 ${state.items.length} 题`);
+    for (const [k, v] of counts) parts.push(`${TYPE_LABELS[k]} ${v}`);
+  }
   if (state.bankNote) parts.push(state.bankNote);
   els.subtitle.textContent = parts.join(" · ");
-  els.resetBtn.hidden = state.isBuiltin;
+  if (els.resetBtn) els.resetBtn.hidden = IS_CUSTOM_MODE ? state.items.length === 0 : true;
+  if (els.specDetails) els.specDetails.open = state.items.length === 0;
 }
 
 function syncChipStates()       {
@@ -1455,24 +1469,50 @@ els.loadMoreBtn.addEventListener("click", () => {
     }
   }
 });
-els.importBtn.addEventListener("click", () => els.fileInput.click());
-els.fileInput.addEventListener("change", () => {
-  loadImportedFile(els.fileInput.files?.[0]);
-  els.fileInput.value = "";
-});
-els.resetBtn.addEventListener("click", () => {
-  if (state.isBuiltin) return;
-  state.bankName = DEFAULT_BANK_NAME;
-  state.bankNote = DEFAULT_BANK_NOTE;
-  state.isBuiltin = true;
-  state.items = BUILTIN_ITEMS;
-  resetFilters();
-  renderHeader();
-  renderTypeChips();
-  runSearch();
-  els.query.focus();
-  showToast("已切回内置题库");
-});
+if (els.importBtn && els.fileInput) {
+  const fileInput = els.fileInput;
+  els.importBtn.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    loadImportedFile(fileInput.files?.[0]);
+    fileInput.value = "";
+  });
+}
+if (els.resetBtn) {
+  els.resetBtn.addEventListener("click", () => {
+    state.bankName = DEFAULT_BANK_NAME;
+    state.bankNote = DEFAULT_BANK_NOTE;
+    state.isBuiltin = true;
+    state.items = BUILTIN_ITEMS;
+    resetFilters();
+    renderHeader();
+    renderTypeChips();
+    runSearch();
+    els.query.focus();
+    showToast(IS_CUSTOM_MODE ? "已清空题库" : "已重置");
+  });
+}
+if (els.copyExampleBtn && els.exampleCode) {
+  const exampleCode = els.exampleCode;
+  els.copyExampleBtn.addEventListener("click", () => {
+    void copyText(`${(exampleCode.textContent ?? "").trim()}\n`, "示例 JSONL");
+  });
+}
+if (els.downloadExampleBtn && els.exampleCode) {
+  const exampleCode = els.exampleCode;
+  els.downloadExampleBtn.addEventListener("click", () => {
+    const content = `${(exampleCode.textContent ?? "").trim()}\n`;
+    const blob = new Blob([content], { type: "application/x-ndjson;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "example-bank.jsonl";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("已下载 example-bank.jsonl");
+  });
+}
 
 function isShellOverlayOpen()          {
   const searchPanel = document.getElementById("search-panel");
@@ -1501,37 +1541,40 @@ function handleGlobalKeydown(e               )       {
 
 document.addEventListener("keydown", handleGlobalKeydown);
 
-// Drag & drop import events
-window.addEventListener("dragenter", (e           ) => {
-  if (!hasDraggedFiles(e)) return;
-  e.preventDefault();
-  dragDepth += 1;
-  els.dropOverlay.classList.add("show");
-});
-window.addEventListener("dragover", (e           ) => {
-  if (!hasDraggedFiles(e)) return;
-  e.preventDefault();
-});
-window.addEventListener("dragleave", (e           ) => {
-  if (dragDepth === 0) return;
-  if (e.relatedTarget === null) {
+// Drag & drop import events (custom mode only)
+if (IS_CUSTOM_MODE && els.dropOverlay) {
+  const dropOverlay = els.dropOverlay;
+  window.addEventListener("dragenter", (e           ) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    dropOverlay.classList.add("show");
+  });
+  window.addEventListener("dragover", (e           ) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+  });
+  window.addEventListener("dragleave", (e           ) => {
+    if (dragDepth === 0) return;
+    if (e.relatedTarget === null) {
+      dragDepth = 0;
+    } else {
+      dragDepth = Math.max(0, dragDepth - 1);
+    }
+    if (dragDepth === 0) dropOverlay.classList.remove("show");
+  });
+  window.addEventListener("blur", () => {
     dragDepth = 0;
-  } else {
-    dragDepth = Math.max(0, dragDepth - 1);
-  }
-  if (dragDepth === 0) els.dropOverlay.classList.remove("show");
-});
-window.addEventListener("blur", () => {
-  dragDepth = 0;
-  els.dropOverlay.classList.remove("show");
-});
-window.addEventListener("drop", (e           ) => {
-  if (!hasDraggedFiles(e)) return;
-  e.preventDefault();
-  dragDepth = 0;
-  els.dropOverlay.classList.remove("show");
-  loadImportedFile(e.dataTransfer?.files?.[0]);
-});
+    dropOverlay.classList.remove("show");
+  });
+  window.addEventListener("drop", (e           ) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dropOverlay.classList.remove("show");
+    loadImportedFile(e.dataTransfer?.files?.[0]);
+  });
+}
 
 renderHeader();
 renderTypeChips();

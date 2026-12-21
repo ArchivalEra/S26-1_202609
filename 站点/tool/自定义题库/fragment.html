@@ -1,0 +1,100 @@
+<div class="shirone-tool-qsearch" data-bank-mode="custom">
+  <a href="#results-heading" class="skip-link visually-hidden">跳到题目列表</a>
+
+  <div class="page-header">
+    <div>
+      <h1 id="bank-title">自定义题库</h1>
+      <p class="subtitle" id="bank-subtitle">未载入题库 · 请选择或拖入 .jsonl 文件</p>
+    </div>
+    <div class="bank-actions">
+      <input id="file-input" type="file" accept=".jsonl,application/x-ndjson" hidden />
+      <button type="button" class="btn" id="import-btn">导入题库 (.jsonl)</button>
+      <button type="button" class="btn" id="reset-btn" hidden>清空题库</button>
+    </div>
+  </div>
+
+  <section class="panel" aria-label="题库检索控制">
+    <search>
+      <form id="search-form">
+        <div class="search-row">
+          <div class="search-box">
+            <label for="query" class="visually-hidden">搜索题目关键词</label>
+            <input
+              id="query"
+              class="search-input"
+              type="search"
+              aria-describedby="search-hint"
+              placeholder="输入关键词或空格分词（全角/半角/小数/分数自动对齐）"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              enterkeyhint="search"
+              spellcheck="false"
+            />
+            <button type="button" class="clear-btn" id="clear-btn" hidden>清空</button>
+          </div>
+          <label class="scope-wrap" for="mode">
+            <span class="visually-hidden">搜索范围</span>
+            <select id="mode" class="scope-select">
+              <option value="all">搜全部字段</option>
+              <option value="question">只搜题干</option>
+              <option value="answer">只搜答案</option>
+            </select>
+          </label>
+        </div>
+        <div class="controls">
+          <div class="chips" id="type-chips" role="group" aria-label="题型筛选"></div>
+          <p class="hint" id="search-hint">
+            快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Ctrl</span>/<span class="kbd">⌘</span>+<span class="kbd">K</span> 搜全站 · <span class="kbd">Esc</span> 清空 · 支持拖入 .jsonl
+          </p>
+        </div>
+      </form>
+    </search>
+  </section>
+
+  <details class="spec-card" id="jsonl-spec" open>
+    <summary class="spec-summary">JSONL 题库格式规范与示例（UTF-8，每行一题，仅本地解析不上传）</summary>
+    <div class="spec-body">
+      <p class="spec-lead">采用国际通用 <code>.jsonl</code>（JSON Lines）格式，每行一个独立 JSON 对象，无外层数组，禁未知字段。单选 / 多选 / 判断统一使用 <code>0-based</code> 升序索引数组表示答案。</p>
+      <div class="spec-table-wrap">
+        <table class="spec-table">
+          <thead>
+            <tr><th>字段</th><th>必填</th><th>类型 / 约束</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>id</code></td><td>是</td><td>稳定唯一字符串（<code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>）</td></tr>
+            <tr><td><code>type</code></td><td>是</td><td><code>"single"</code> | <code>"multi"</code> | <code>"boolean"</code></td></tr>
+            <tr><td><code>question</code></td><td>是</td><td>非空题干字符串</td></tr>
+            <tr><td><code>choices</code></td><td>是</td><td>字符串数组（至少 2 项）；<code>boolean</code> 固定为 <code>["正确","错误"]</code></td></tr>
+            <tr><td><code>answer</code></td><td>是</td><td>0-based 升序不重复整数数组；<code>single</code> / <code>boolean</code> 仅 1 项</td></tr>
+            <tr><td><code>category</code></td><td>是</td><td>分类字符串（可为空串 <code>""</code>）</td></tr>
+            <tr><td><code>tags</code></td><td>是</td><td>标签字符串数组（可为 <code>[]</code>）</td></tr>
+            <tr><td><code>context</code> / <code>explanation</code> / <code>source</code> / <code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td>否</td><td>可选扩展：材料、解析、出处、合并计数、仅考试标记、备选答案数组</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"水的沸点（标准大气压）是多少?","choices":["90°C","100°C","110°C","120°C"],"answer":[1],"category":"示例","tags":[]}
+{"id":"demo-0002","type":"multi","question":"以下哪些属于三原色（色光）?","choices":["红","绿","蓝","黄"],"answer":[0,1,2],"category":"示例","tags":["光学"]}
+{"id":"demo-0003","type":"boolean","question":"地球是太阳系中距离太阳最近的行星。","choices":["正确","错误"],"answer":[1],"category":"示例","tags":[]}</code></pre>
+      <div class="spec-actions">
+        <button type="button" class="btn btn-sm" id="copy-example-btn">复制示例 JSONL</button>
+        <button type="button" class="btn btn-sm" id="download-example-btn">下载示例 (.jsonl)</button>
+      </div>
+    </div>
+  </details>
+
+  <h2 id="results-heading" class="visually-hidden" tabindex="-1">搜索结果</h2>
+  <div class="status-bar">
+    <span id="status-bar"></span>
+    <span id="live-region" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
+  </div>
+  <div class="results" id="results"></div>
+  <div class="load-more" id="load-more">
+    <button type="button" class="btn" id="load-more-btn" hidden>显示更多</button>
+  </div>
+
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+    <div class="drop-box">松开以在本地载入题库（.jsonl）</div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
