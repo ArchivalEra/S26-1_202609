@@ -3,7 +3,7 @@ id: okf.course.power_bigdata_ai.originals.index
 name: 原始资料
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-12-18"
+last_updated: "2026-12-22"
 sources:
   - 课堂转写 09-20
   - 课堂转写 09-22
@@ -51,4 +51,4 @@ sources:
 
 | 资料 | 类型 | 日期 | 覆盖范围 | 状态 |
 | :--- | :--- | :--- | :--- | :--- |
-| 待提供 | — | — | — | 未提供 |
+| `微信图片_20261222131444_461_28.jxl` | 雨课堂课件截图（无损 JXL） | 2026-12-22 | 第六章作业四两题题面（已通过 `docfix` + `ocr` 核对并整理入库） | 已归档 `/mnt/hdd/study/电力大数据与人工智能/原始资料/`，见 [2026-12-15作业](../作业/2026-12-15作业.md) |
