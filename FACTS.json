@@ -1,144 +1,288 @@
 {
- "schema": 1,
- "generated": "2026-12-21T17:56:56+0800",
- "_why": "事实台账：每条 = 一个测出来的值 + 复跑命令 + 出处。别手改，跑 zreflect/facts.py。",
+ "schema": 2,
+ "generated": "2026-12-24T22:11:17+0800",
+ "_why": "事实台账：每条 = 一个测出来的值 + 结构化复跑步骤 + 出处。别手改，跑 zreflect/facts.py。",
  "facts": {
   "courses": {
    "value": 9,
-   "cmd": "test -d 课程总览 && ls -d 课程总览/*/ | wc -l",
    "source": "课程总览/",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-11-11",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,sys;d='课程总览';sys.exit(1) if not os.path.isdir(d) else print(sum(1 for e in os.listdir(d) if os.path.isdir(os.path.join(d,e))))"
+     ]
+    }
+   ],
    "note": "course count"
   },
   "notes": {
-   "value": 102,
-   "cmd": "test -d 课程总览 && find 课程总览 -path '*/课堂笔记/*.md' ! -name 'index.md' | wc -l",
+   "value": 106,
    "source": "课程总览/",
-   "measured_at": "2026-12-21T17:56:42+0800",
-   "first_seen": "2026-12-21",
+   "measured_at": "2026-12-24T22:11:02+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,sys;d='课程总览';k='课堂笔记';sys.exit(1) if not os.path.isdir(d) else print(sum(1 for r,_,fs in os.walk(d) if os.path.basename(r)==k for f in fs if f.endswith('.md') and f!='index.md'))"
+     ]
+    }
+   ],
    "note": "note: classroom notes (index excluded)"
   },
   "homework": {
-   "value": 68,
-   "cmd": "test -d 课程总览 && find 课程总览 -path '*/作业/*.md' ! -name 'index.md' | wc -l",
+   "value": 70,
    "source": "课程总览/",
-   "measured_at": "2026-12-21T17:56:42+0800",
-   "first_seen": "2026-12-18",
+   "measured_at": "2026-12-24T22:11:02+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,sys;d='课程总览';k='作业';sys.exit(1) if not os.path.isdir(d) else print(sum(1 for r,_,fs in os.walk(d) if os.path.basename(r)==k for f in fs if f.endswith('.md') and f!='index.md'))"
+     ]
+    }
+   ],
    "note": "note: homework pages (index excluded)"
   },
   "textbook": {
    "value": 27,
-   "cmd": "test -d 课程总览 && find 课程总览 -path '*/教材解析/*.md' ! -name 'index.md' | wc -l",
    "source": "课程总览/",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-11-27",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,sys;d='课程总览';k='教材解析';sys.exit(1) if not os.path.isdir(d) else print(sum(1 for r,_,fs in os.walk(d) if k in os.path.relpath(r,d).split(os.sep) for f in fs if f.endswith('.md') and f!='index.md'))"
+     ]
+    }
+   ],
    "note": "note: textbook analyses (index excluded)"
   },
   "problems": {
    "value": 278,
-   "cmd": "python3 -c \"import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) for f in glob.glob('课程总览/电路原理/作业/习题册第*.md') for ln in open(f,encoding='utf-8') if ln.startswith('### ') for s in re.findall(r'(?:选|填|计|判|画图)\\s*([0-9][0-9、,\\s]*)', re.sub(r'（[^）]*）','',ln[4:]))))\"",
    "source": "课程总览/电路原理/作业/",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-10-10",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) for f in glob.glob('课程总览/电路原理/作业/习题册第*.md') for ln in open(f,encoding='utf-8') if ln.startswith('### ') for s in re.findall(r'(?:选|填|计|判|画图)\\s*([0-9][0-9、,\\s]*)', re.sub(r'（[^）]*）','',ln[4:]))))"
+     ]
+    }
+   ],
    "note": "习题册题数（合并题号的标题按题号展开计数）"
   },
   "figures": {
    "value": 174,
-   "cmd": "test -d 课程总览/电路原理/作业/figures && ls 课程总览/电路原理/作业/figures/ | wc -l",
    "source": "课程总览/电路原理/作业/figures/",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-10-14",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,sys;d='课程总览/电路原理/作业/figures';sys.exit(1) if not os.path.isdir(d) else print(sum(1 for e in os.listdir(d) if not e.startswith('.')))"
+     ]
+    }
+   ],
    "note": "note: exercise-book figure count"
   },
   "glossary_entries": {
    "value": 284,
-   "cmd": "awk '/^:::glossary-dict/{f=1;next} /^:::/{f=0} f&&/^sym-/{n++} END{print n}' 符号总览/*.md",
    "source": "站点/符号包/通用.md + 课程总览/*/教材解析/符号入门.md",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-11-27",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import glob;n=0\nfor p in glob.glob('符号总览/*.md'):\n f=False\n for ln in open(p,encoding='utf-8'):\n  if ln.startswith(':::glossary-dict'): f=True; continue\n  if ln.startswith(':::'): f=False; continue\n  if f and ln.startswith('sym-'): n+=1\nprint(n)"
+     ]
+    }
+   ],
    "note": "全部符号包的词条合计（通用 + 电机学 / 电路原理 / 工程数学 / 电子技术）"
   },
   "symbol_packs": {
    "value": 6,
-   "cmd": "grep -cE \"^  '[^']+': '[^']+.md',$\" 站点/符号环境.mjs",
    "source": "站点/符号环境.mjs",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-11-27",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import re;pat=re.compile(r\"^  '[^']+': '[^']+.md',$\");print(sum(1 for ln in open('站点/符号环境.mjs',encoding='utf-8') if pat.match(ln.rstrip('\\n'))))"
+     ]
+    }
+   ],
    "note": "符号包个数（SYMBOL_PACKS 注册表条数；正文引用它，别手抄「三包/五包」——会随加包腐烂）"
   },
   "lab_tests": {
    "value": 0,
-   "cmd": "echo 0",
    "source": ".kimi-code/学习通API/",
-   "measured_at": "2026-12-21T17:56:42+0800",
+   "measured_at": "2026-12-24T22:11:02+0800",
    "first_seen": "2026-11-27",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "print(0)"
+     ]
+    }
+   ],
    "note": "lab 回归测试项数（canonical 三件；与 lab 闸同一套文件，改名单两边一起红）"
   },
   "sitepages": {
-   "value": 284,
-   "cmd": "test -f 站点/页面清单.mjs && sed -n '/^export const TARGET_FILES = \\[/,/^\\];/p' 站点/页面清单.mjs | grep -c \"^  '\"",
+   "value": 290,
    "source": "站点/build.mjs",
-   "measured_at": "2026-12-21T17:56:42+0800",
-   "first_seen": "2026-12-21",
+   "measured_at": "2026-12-24T22:11:02+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,re,sys;p='站点/页面清单.mjs';sys.exit(1) if not os.path.isfile(p) else None;txt=open(p,encoding='utf-8').read();m=re.search(r'^export const TARGET_FILES = \\[(.*?)^\\];',txt,re.S|re.M);print(sum(1 for ln in (m.group(1) if m else '').splitlines() if ln.startswith(\"  '\")))"
+     ]
+    }
+   ],
    "note": "note: site pages (TARGET_FILES length)"
   },
   "md_files": {
-   "value": 314,
-   "cmd": "test -d .git && git ls-files '*.md' | wc -l",
+   "value": 321,
    "source": "repo",
-   "measured_at": "2026-12-21T17:56:42+0800",
-   "first_seen": "2026-12-21",
+   "measured_at": "2026-12-24T22:11:02+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,subprocess,sys;sys.exit(1) if not os.path.isdir('.git') else None;r=subprocess.run(['git','ls-files','*.md'],capture_output=True,text=True,encoding='utf-8',check=True);print(sum(1 for ln in r.stdout.splitlines() if ln.strip()))"
+     ]
+    }
+   ],
    "note": "受管 Markdown 篇数"
   },
   "hooktests": {
    "value": 26,
-   "cmd": "test -f .githooks/test-update-readme.py && python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'",
    "source": ".githooks/test-update-readme.py",
-   "measured_at": "2026-12-21T17:56:53+0800",
+   "measured_at": "2026-12-24T22:11:13+0800",
    "first_seen": "2026-12-07",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,re,subprocess,sys;p='.githooks/test-update-readme.py';sys.exit(1) if not os.path.isfile(p) else None;r=subprocess.run([sys.executable,p],capture_output=True,text=True,encoding='utf-8',errors='replace');m=re.search(r'Ran (\\d+) tests',r.stdout+r.stderr);sys.exit(1) if (r.returncode!=0 or not m) else print(m.group(1))"
+     ]
+    }
+   ],
    "note": "钩子集成测试项数",
-   "calibrate": "python3 -c \"print(sum(1 for l in open('.githooks/test-update-readme.py', encoding='utf-8') if 'def test_' in l))\"",
+   "calibrate_steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "print(sum(1 for l in open('.githooks/test-update-readme.py', encoding='utf-8') if 'def test_' in l))"
+     ]
+    }
+   ],
    "calibrate_expect": "26"
   },
   "plugin_tests": {
-   "value": 882,
-   "cmd": "test -d 站点/plugins && cd 站点 && node --test plugins/ 2>&1 | awk 'NF==3 && $3 ~ /^[0-9]+$/ && ($2==\"tests\"||$2==\"fail\"||$2==\"cancelled\") {v[$2]=$3} END {t=v[\"tests\"]; f=v[\"fail\"]+0; c=v[\"cancelled\"]+0; if (t==\"\") {print \"plugin_tests：没读到 tests 汇总行（node --test 没跑完？）\" > \"/dev/stderr\"; exit 1} print t; if (f+c>0) {print \"plugin_tests：fail=\" f \" cancelled=\" c \" (chr(8658)+chr(32)+chr(32418)+chr(27979)+chr(35797)+chr(65292)+chr(38750)+chr(38646)+chr(36864)+chr(20986)) (chr(65288)+chr(105)+chr(115)+chr(115)+chr(117)+chr(101)+chr(32)+chr(35)+chr(49)+chr(56)+chr(32)+chr(20915)+chr(31574)+chr(32)+chr(35)+chr(55)+chr(65289)) \" > \"/dev/stderr\"; exit 1}}'",
+   "value": 896,
    "source": "站点/plugins/",
-   "measured_at": "2026-12-21T17:56:56+0800",
-   "first_seen": "2026-12-21",
+   "measured_at": "2026-12-24T22:11:17+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import os,re,subprocess,sys;d='站点';sys.exit(1) if not os.path.isdir(os.path.join(d,'plugins')) else None;r=subprocess.run(['node','--test','plugins/'],cwd=d,capture_output=True,text=True,encoding='utf-8',errors='replace');vals={};[vals.__setitem__(ps[1],int(ps[2])) for ln in (r.stdout+r.stderr).splitlines() for ps in [ln.split()] if len(ps)==3 and ps[2].isdigit() and ps[1] in ('tests','fail','cancelled')];sys.exit('plugin_tests: missing summary') if 'tests' not in vals else None;f=vals.get('fail',0)+vals.get('cancelled',0);print(vals['tests']);sys.exit(f'plugin_tests: fail={vals.get(\"fail\",0)} cancelled={vals.get(\"cancelled\",0)}') if f else None"
+     ]
+    }
+   ],
    "note": "站点插件测试项数（fail+cancelled>0 ⇒ 复跑非零退出）"
   },
   "history_state_claims": {
    "value": 0,
-   "cmd": "grep -cE '\\*\\*(当前|目前|如今)\\*\\*|^当前|^目前' HISTORY.md || true",
    "source": "HISTORY.md",
-   "measured_at": "2026-12-21T17:56:56+0800",
+   "measured_at": "2026-12-24T22:11:17+0800",
    "first_seen": "2026-11-10",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import re;pat=re.compile(r'\\*\\*(当前|目前|如今)\\*\\*|^当前|^目前');print(sum(1 for ln in open('HISTORY.md',encoding='utf-8') if pat.search(ln)))"
+     ]
+    }
+   ],
    "note": "HISTORY.md 里的「当前/目前/如今」式状态断言条数（应为 0）"
   },
   "symbols_bubbled": {
-   "value": 38490,
-   "cmd": "python3 -c \"import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_bubbled'])\"",
+   "value": 38951,
    "source": "站点/dist/symbol-coverage.json",
-   "measured_at": "2026-12-21T17:56:56+0800",
-   "first_seen": "2026-12-21",
+   "measured_at": "2026-12-24T22:11:17+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_bubbled'])"
+     ]
+    }
+   ],
    "note": "全站真冒泡的符号锚点数（a.sym-gloss；公式+正文令牌+图内合计）"
   },
   "symbols_uncovered": {
    "value": 0,
-   "cmd": "python3 -c \"import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_uncovered'])\"",
    "source": "站点/dist/symbol-coverage.json",
-   "measured_at": "2026-12-21T17:56:56+0800",
+   "measured_at": "2026-12-24T22:11:17+0800",
    "first_seen": "2026-11-05",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "-c",
+      "import json;print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_uncovered'])"
+     ]
+    }
+   ],
    "note": "该冒泡却没冒的符号数（未解析令牌/裸 span/链接目标缺失；>0 构建即红）"
   },
   "core_seal": {
-   "value": "05ad13bba544847f4079ce99a1195a47a6efa827e9fcc35a70d05f51f1d2c14e",
-   "cmd": "python3 zreflect/trust.py --verify-seal",
+   "value": "cce2b927310ffd7daf0a3571de840d1b0d7bead96696ca7867a1efde4c58efd9",
    "source": "seal",
-   "measured_at": "2026-12-21T17:56:56+0800",
-   "first_seen": "2026-12-18",
+   "measured_at": "2026-12-24T22:11:17+0800",
+   "first_seen": "2026-12-24",
+   "steps": [
+    {
+     "argv": [
+      "{python}",
+      "zreflect/trust.py",
+      "--verify-seal"
+     ]
+    }
+   ],
    "note": "共享核心双层 SHA-256 Merkle 根（由 trust.py --verify-seal 复跑验证）"
   }
  }

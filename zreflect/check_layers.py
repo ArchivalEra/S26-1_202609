@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Middle-layer gate: disallow pass-through and single-use wrapper layers in suite modules."""
+"""Middle-layer gate (zero-dep baseline): single-file pass-through and private single-use wrappers.
+
+Scope boundary: scans `zreflect/` (unless `REFLECT_LAYERS_ROOT` is set) for top-level
+one-statement verbatim pass-throughs (no defaults) and same-module single-use private
+wrappers. Does not cover `reflect-local/`, multi-line relays, cross-module indirection,
+or call-site parameter contracts — use pluggable `check_arch.py`, `check_contracts.py`,
+and `check_deadcode.py` for large legacy repositories.
+"""
 from __future__ import annotations
 
 import ast
@@ -247,7 +254,7 @@ def _cases():
 
 
 GATE = meta("Middle-layer gate",
-            "suite callers invoke target functions directly without pass-through or single-use wrapper middle layers",
+            "zero-dep baseline: single-file top-level pass-through and private single-use wrappers (use check_arch/check_contracts/check_deadcode for large repos)",
             knobs=("REFLECT_LAYERS_ROOT",), scopes=("*.py",))
 
 if __name__ == "__main__":

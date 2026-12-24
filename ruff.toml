@@ -53,7 +53,8 @@ target-version = "py311"
 
 [lint]
 select = ["C901", "F", "E9", "B", "SIM", "RET",
-          "I", "ISC", "PIE", "C4", "TRY", "EM", "N"]
+          "I", "ISC", "PIE", "C4", "TRY", "EM", "N",
+          "TID251", "TID253"]  # TID254/TID255 are preview-only in Ruff 0.17.6
 ignore = [
     "ARG005",   # 自证夹具的 runner 签名（见上）
     "S603",     # 自己的工具链

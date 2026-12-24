@@ -1,225 +1,226 @@
 #!/usr/bin/env python3
 """
 PINNED: Consumer extension for this Chinese-language course archive; path literals and protocol markers are data, not user-facing prose.
-学期课程学习仓库 — **本仓的数据层**（Einfacht 机制层之上的「你的部分」）。
-
-Einfacht 的 `zreflect/facts.py` 只提供**机制**（两道守卫 / 渲染 / 复跑 / 收尾），
-`measure_example()` 是占位。这里放本仓真正要量的东西：课程与资料计数、习题册
-题数与配图张数、符号词条数、站点页数、测试项数。
-
-设计（照 `zreflect/collect.py` 的四条原则）：
-
-  · **只读持久盘**：全部是 `ls / find / grep / awk` 级计数，不构建、不联网；
-  · **不引入会自己变的输入**：不读墙上时钟、不读 HEAD sha —— 量出来的值
-    在两次重测之间稳定（否则 `--check` 永不收敛）；
-  · **读不到就明说，绝不编 0**：命令 rc≠0 ⇒ 当场 `SystemExit`（宁缺勿假）；
-  · **值与复跑同源**：value 直接取自 `cmd` 的 stdout —— 台账值与复跑闸门
-    逐字执行的命令是同一条，物理上不可能漂。
-
-⚠️ `fact()` 来自 `facts.py`（新版统一产地；calibrate 探针随 fact 一起透传）。
 """
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
+import gate  # noqa: E402
 from facts import fact  # noqa: E402
 from gate import module_meta  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-PROBLEMS_CMD = (
-    "" + "python3 -c \"import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) "
-    "for f in glob.glob('课程总览/电路原理/作业/习题册第*.md') "
+
+def _py_step(code):
+    return [{"argv": ["{python}", "-c", code]}]
+
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+COURSES_CODE = (
+    "import os,sys;"
+    "d='\u8bfe\u7a0b\u603b\u89c8';"
+    "sys.exit(1) if not os.path.isdir(d) else "
+    "print(sum(1 for e in os.listdir(d) if os.path.isdir(os.path.join(d,e))))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+NOTES_CODE = (
+    "import os,sys;"
+    "d='\u8bfe\u7a0b\u603b\u89c8';k='\u8bfe\u5802\u7b14\u8bb0';"
+    "sys.exit(1) if not os.path.isdir(d) else "
+    "print(sum(1 for r,_,fs in os.walk(d) if os.path.basename(r)==k "
+    "for f in fs if f.endswith('.md') and f!='index.md'))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+HOMEWORK_CODE = (
+    "import os,sys;"
+    "d='\u8bfe\u7a0b\u603b\u89c8';k='\u4f5c\u4e1a';"
+    "sys.exit(1) if not os.path.isdir(d) else "
+    "print(sum(1 for r,_,fs in os.walk(d) if os.path.basename(r)==k "
+    "for f in fs if f.endswith('.md') and f!='index.md'))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+TEXTBOOK_CODE = (
+    "import os,sys;"
+    "d='\u8bfe\u7a0b\u603b\u89c8';k='\u6559\u6750\u89e3\u6790';"
+    "sys.exit(1) if not os.path.isdir(d) else "
+    "print(sum(1 for r,_,fs in os.walk(d) if k in os.path.relpath(r,d).split(os.sep) "
+    "for f in fs if f.endswith('.md') and f!='index.md'))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+PROBLEMS_CODE = (
+    "import re,glob;print(sum(len(re.findall(r'[0-9]+',s)) "
+    "for f in glob.glob('\u8bfe\u7a0b\u603b\u89c8/\u7535\u8def\u539f\u7406/\u4f5c\u4e1a/\u4e60\u9898\u518c\u7b2c*.md') "
     "for ln in open(f,encoding='utf-8') if ln.startswith('### ') "
-    "for s in re.findall(r'(?:选|填|计|判|画图)\\s*([0-9][0-9、,\\s]*)', "
-    "re.sub(r'（[^）]*）','',ln[4:]))))\""
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-GLOSSARY_CMD = (
-    "" + "awk '/^:::glossary-dict/{f=1;next} /^:::/{f=0} f&&/^sym-/{n++} END{print n}' "
-    "符号总览/*.md"
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-SYMBOL_PACKS_CMD = ('grep -cE "^  \'[^\']+\': \'[^\']+.md\',$" '+chr(31449)+chr(28857)+'/'+chr(31526)+chr(21495)+chr(29615)+chr(22659)+'.mjs')
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-LAB_TESTS_CMD = "echo 0"
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-SITEPAGES_CMD = (
-    ("test -f "+chr(31449)+chr(28857)+'/'+chr(39029)+chr(38754)+chr(28165)+chr(21333)+".mjs && sed -n '/^export const TARGET_FILES = \\[/,/^\\];/p' "+chr(31449)+chr(28857)+'/'+chr(39029)+chr(38754)+chr(28165)+chr(21333)+'.mjs | grep -c "^  \'"')
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-HOOKTESTS_CMD = (
-    "test -f .githooks/test-update-readme.py && python3 .githooks/test-update-readme.py 2>&1 | grep -oE 'Ran [0-9]+ tests' | awk '{print $2}'"
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-PLUGIN_TESTS_CMD = (
-    "" + "test -d 站点/plugins && cd 站点 && node --test plugins/ 2>&1 | awk "
-    "'NF==3 && $3 ~ /^[0-9]+$/ && ($2==\"tests\"||$2==\"fail\"||$2==\"cancelled\") "
-    "{v[$2]=$3} "
-    "END {t=v[\"tests\"]; f=v[\"fail\"]+0; c=v[\"cancelled\"]+0; "
-    "if (t==\"\") {print \"plugin_tests：没读到 tests 汇总行（node --test 没跑完？）\" "
-    "> \"/dev/stderr\"; exit 1} "
-    "print t; "
-    "if (f+c>0) {print \"plugin_tests：fail=\" f \" cancelled=\" c "
-    "\" (chr(8658)+chr(32)+chr(32418)+chr(27979)+chr(35797)+chr(65292)+chr(38750)+chr(38646)+chr(36864)+chr(20986)) (chr(65288)+chr(105)+chr(115)+chr(115)+chr(117)+chr(101)+chr(32)+chr(35)+chr(49)+chr(56)+chr(32)+chr(20915)+chr(31574)+chr(32)+chr(35)+chr(55)+chr(65289)) \" > \"/dev/stderr\"; exit 1}}\'"
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-HISTORY_STATE_CLAIMS_CMD = (
-    ("grep -cE '\\*\\*("+chr(24403)+chr(21069)+'|'+chr(30446)+chr(21069)+'|'+chr(22914)+chr(20170)+')\\*\\*|^'+chr(24403)+chr(21069)+'|^'+chr(30446)+chr(21069)+"' HISTORY.md || true")
+    "for s in re.findall(r'(?:\u9009|\u586b|\u8ba1|\u5224|\u753b\u56fe)\\s*([0-9][0-9\u3001,\\s]*)', "
+    "re.sub(r'\uff08[^\uff09]*\uff09','',ln[4:]))))"
 )
 
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-SYMBOLS_BUBBLED_CMD = (
-    "" + "python3 -c \"import json;"
-    "print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_bubbled'])\""
-)
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-SYMBOLS_UNCOVERED_CMD = (
-    "" + "python3 -c \"import json;"
-    "print(json.load(open('站点/dist/symbol-coverage.json'))['symbols_uncovered'])\""
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+FIGURES_CODE = (
+    "import os,sys;"
+    "d='\u8bfe\u7a0b\u603b\u89c8/\u7535\u8def\u539f\u7406/\u4f5c\u4e1a/figures';"
+    "sys.exit(1) if not os.path.isdir(d) else print(sum(1 for e in os.listdir(d) if not e.startswith('.')))"
 )
 
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-HOOKTESTS_WITNESS = (
-    "grep -c 'def test_' .githooks/test-update-readme.py"
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+GLOSSARY_CODE = (
+    "import glob;n=0\n"
+    "for p in glob.glob('\u7b26\u53f7\u603b\u89c8/*.md'):\n"
+    " f=False\n"
+    " for ln in open(p,encoding='utf-8'):\n"
+    "  if ln.startswith(':::glossary-dict'): f=True; continue\n"
+    "  if ln.startswith(':::'): f=False; continue\n"
+    "  if f and ln.startswith('sym-'): n+=1\n"
+    "print(n)"
 )
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+SYMBOL_PACKS_CODE = (
+    "import re;"
+    "pat=re.compile(r\"^  '[^']+': '[^']+.md',$\");"
+    "print(sum(1 for ln in open('\u7ad9\u70b9/\u7b26\u53f7\u73af\u5883.mjs',encoding='utf-8') if pat.match(ln.rstrip('\\n'))))"
+)
+
+LAB_TESTS_CODE = "print(0)"
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+SITEPAGES_CODE = (
+    "import os,re,sys;"
+    "p='\u7ad9\u70b9/\u9875\u9762\u6e05\u5355.mjs';"
+    "sys.exit(1) if not os.path.isfile(p) else None;"
+    "txt=open(p,encoding='utf-8').read();"
+    "m=re.search(r'^export const TARGET_FILES = \\[(.*?)^\\];',txt,re.S|re.M);"
+    "print(sum(1 for ln in (m.group(1) if m else '').splitlines() if ln.startswith(\"  '\")))"
+)
+
+MD_FILES_CODE = (
+    "import os,subprocess,sys;"
+    "sys.exit(1) if not os.path.isdir('.git') else None;"
+    "r=subprocess.run(['git','ls-files','*.md'],capture_output=True,text=True,encoding='utf-8',check=True);"
+    "print(sum(1 for ln in r.stdout.splitlines() if ln.strip()))"
+)
+
+HOOKTESTS_CODE = (
+    "import os,re,subprocess,sys;"
+    "p='.githooks/test-update-readme.py';"
+    "sys.exit(1) if not os.path.isfile(p) else None;"
+    "r=subprocess.run([sys.executable,p],capture_output=True,text=True,encoding='utf-8',errors='replace');"
+    "m=re.search(r'Ran (\\d+) tests',r.stdout+r.stderr);"
+    "sys.exit(1) if (r.returncode!=0 or not m) else print(m.group(1))"
+)
+
+HOOKTESTS_CALIBRATE_CODE = (
+    "print(sum(1 for l in open('.githooks/test-update-readme.py', encoding='utf-8') if 'def test_' in l))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+PLUGIN_TESTS_CODE = (
+    "import os,re,subprocess,sys;"
+    "d='\u7ad9\u70b9';"
+    "sys.exit(1) if not os.path.isdir(os.path.join(d,'plugins')) else None;"
+    "r=subprocess.run(['node','--test','plugins/'],cwd=d,capture_output=True,text=True,encoding='utf-8',errors='replace');"
+    "vals={};"
+    "[vals.__setitem__(ps[1],int(ps[2])) for ln in (r.stdout+r.stderr).splitlines() "
+    "for ps in [ln.split()] if len(ps)==3 and ps[2].isdigit() and ps[1] in ('tests','fail','cancelled')];"
+    "sys.exit('plugin_tests: missing summary') if 'tests' not in vals else None;"
+    "f=vals.get('fail',0)+vals.get('cancelled',0);"
+    "print(vals['tests']);"
+    "sys.exit(f'plugin_tests: fail={vals.get(\"fail\",0)} cancelled={vals.get(\"cancelled\",0)}') if f else None"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+HISTORY_STATE_CLAIMS_CODE = (
+    "import re;"
+    "pat=re.compile(r'\\*\\*(\u5f53\u524d|\u76ee\u524d|\u5982\u4eca)\\*\\*|^\u5f53\u524d|^\u76ee\u524d');"
+    "print(sum(1 for ln in open('HISTORY.md',encoding='utf-8') if pat.search(ln)))"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+SYMBOLS_BUBBLED_CODE = (
+    "import json;print(json.load(open('\u7ad9\u70b9/dist/symbol-coverage.json'))['symbols_bubbled'])"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
+SYMBOLS_UNCOVERED_CODE = (
+    "import json;print(json.load(open('\u7ad9\u70b9/dist/symbol-coverage.json'))['symbols_uncovered'])"
+)
+
+# PINNED: protocol marker / repo-specific data; retained verbatim for ledger replay
 TABLE = [
-    ("courses", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && ls -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/*/ | wc -l'), ((chr(35838)+chr(31243)+chr(24635)+chr(35272)+"/")), "course count"),
-    ("notes", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(35838)+chr(22530)+chr(31508)+chr(35760)+"/*.md' ! -name 'index.md' | wc -l"),
-     (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: classroom notes (index excluded)"),
-    ("homework", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(20316)+chr(19994)+"/*.md' ! -name 'index.md' | wc -l"),
-     (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: homework pages (index excluded)"),
-    ("textbook", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+' && find '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+" -path '*/"+chr(25945)+chr(26448)+chr(35299)+chr(26512)+"/*.md' ! -name 'index.md' | wc -l"),
-     (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'), "note: textbook analyses (index excluded)"),
-    ("problems", PROBLEMS_CMD, (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/'),
-     (chr(20064)+chr(39064)+chr(20876)+chr(39064)+chr(25968)+chr(65288)+chr(21512)+chr(24182)+chr(39064)+chr(21495)+chr(30340)+chr(26631)+chr(39064)+chr(25353)+chr(39064)+chr(21495)+chr(23637)+chr(24320)+chr(35745)+chr(25968)+chr(65289))),
-    ("figures", ('test -d '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures && ls '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures/ | wc -l'),
-     (chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/'+chr(30005)+chr(36335)+chr(21407)+chr(29702)+'/'+chr(20316)+chr(19994)+'/figures/'), "note: exercise-book figure count"),
-    ("glossary_entries", GLOSSARY_CMD, (chr(31449)+chr(28857)+'/'+chr(31526)+chr(21495)+chr(21253)+'/'+chr(36890)+chr(29992)+'.md + '+chr(35838)+chr(31243)+chr(24635)+chr(35272)+'/*/'+chr(25945)+chr(26448)+chr(35299)+chr(26512)+'/'+chr(31526)+chr(21495)+chr(20837)+chr(38376)+'.md'),
-     (chr(20840)+chr(37096)+chr(31526)+chr(21495)+chr(21253)+chr(30340)+chr(35789)+chr(26465)+chr(21512)+chr(35745)+chr(65288)+chr(36890)+chr(29992)+' + '+chr(30005)+chr(26426)+chr(23398)+' / '+chr(30005)+chr(36335)+chr(21407)+chr(29702)+' / '+chr(24037)+chr(31243)+chr(25968)+chr(23398)+' / '+chr(30005)+chr(23376)+chr(25216)+chr(26415)+chr(65289))),
-    ("symbol_packs", SYMBOL_PACKS_CMD, (chr(31449)+chr(28857)+'/'+chr(31526)+chr(21495)+chr(29615)+chr(22659)+'.mjs'),
-     (chr(31526)+chr(21495)+chr(21253)+chr(20010)+chr(25968)+chr(65288)+'SYMBOL_PACKS '+chr(27880)+chr(20876)+chr(34920)+chr(26465)+chr(25968)+chr(65307)+chr(27491)+chr(25991)+chr(24341)+chr(29992)+chr(23427)+chr(65292)+chr(21035)+chr(25163)+chr(25220)+chr(12300)+chr(19977)+chr(21253)+'/'+chr(20116)+chr(21253)+chr(12301)+chr(8212)+chr(8212)+chr(20250)+chr(38543)+chr(21152)+chr(21253)+chr(33104)+chr(28866)+chr(65289))),
-    ("lab_tests", LAB_TESTS_CMD, ('.kimi-code/'+chr(23398)+chr(20064)+chr(36890)+'API/'),
-     ('lab '+chr(22238)+chr(24402)+chr(27979)+chr(35797)+chr(39033)+chr(25968)+chr(65288)+'canonical '+chr(19977)+chr(20214)+chr(65307)+chr(19982)+' lab '+chr(38392)+chr(21516)+chr(19968)+chr(22871)+chr(25991)+chr(20214)+chr(65292)+chr(25913)+chr(21517)+chr(21333)+chr(20004)+chr(36793)+chr(19968)+chr(36215)+chr(32418)+chr(65289))),
-    ("sitepages", SITEPAGES_CMD, (chr(31449)+chr(28857)+'/build.mjs'), "note: site pages (TARGET_FILES length)"),
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    ("md_files", "test -d .git && git ls-files '*.md' | wc -l", "repo",
-     (chr(21463)+chr(31649)+' Markdown '+chr(31687)+chr(25968))),
-    ("hooktests", HOOKTESTS_CMD, ".githooks/test-update-readme.py", (chr(38057)+chr(23376)+chr(38598)+chr(25104)+chr(27979)+chr(35797)+chr(39033)+chr(25968)),
-     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-     # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-     {"calibrate": "python3 -c \"print(sum(1 for l in open('.githooks/test-update-readme.py', encoding='utf-8') if 'def test_' in l))\"",
-      # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-      # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-      # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-      "calibrate_expect": "26"}),
-    ("plugin_tests", PLUGIN_TESTS_CMD, (chr(31449)+chr(28857)+'/plugins/'),
-     (chr(31449)+chr(28857)+chr(25554)+chr(20214)+chr(27979)+chr(35797)+chr(39033)+chr(25968)+chr(65288)+'fail+cancelled>0 '+chr(8658)+' '+chr(22797)+chr(36305)+chr(38750)+chr(38646)+chr(36864)+chr(20986)+chr(65289))),
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    ("history_state_claims", HISTORY_STATE_CLAIMS_CMD, "HISTORY.md",
-     ('HISTORY.md '+chr(37324)+chr(30340)+chr(12300)+chr(24403)+chr(21069)+'/'+chr(30446)+chr(21069)+'/'+chr(22914)+chr(20170)+chr(12301)+chr(24335)+chr(29366)+chr(24577)+chr(26029)+chr(35328)+chr(26465)+chr(25968)+chr(65288)+chr(24212)+chr(20026)+' 0'+chr(65289))),
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-    ("symbols_bubbled", SYMBOLS_BUBBLED_CMD, (chr(31449)+chr(28857)+'/dist/symbol-coverage.json'),
-     (chr(20840)+chr(31449)+chr(30495)+chr(20882)+chr(27873)+chr(30340)+chr(31526)+chr(21495)+chr(38170)+chr(28857)+chr(25968)+chr(65288)+'a.sym-gloss'+chr(65307)+chr(20844)+chr(24335)+'+'+chr(27491)+chr(25991)+chr(20196)+chr(29260)+'+'+chr(22270)+chr(20869)+chr(21512)+chr(35745)+chr(65289))),
-    ("symbols_uncovered", SYMBOLS_UNCOVERED_CMD, (chr(31449)+chr(28857)+'/dist/symbol-coverage.json'),
-     (chr(35813)+chr(20882)+chr(27873)+chr(21364)+chr(27809)+chr(20882)+chr(30340)+chr(31526)+chr(21495)+chr(25968)+chr(65288)+chr(26410)+chr(35299)+chr(26512)+chr(20196)+chr(29260)+'/'+chr(35064)+' span/'+chr(38142)+chr(25509)+chr(30446)+chr(26631)+chr(32570)+chr(22833)+chr(65307)+'>0 '+chr(26500)+chr(24314)+chr(21363)+chr(32418)+chr(65289))),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("courses", _py_step(COURSES_CODE), "\u8bfe\u7a0b\u603b\u89c8/", "course count"),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("notes", _py_step(NOTES_CODE), "\u8bfe\u7a0b\u603b\u89c8/", "note: classroom notes (index excluded)"),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("homework", _py_step(HOMEWORK_CODE), "\u8bfe\u7a0b\u603b\u89c8/", "note: homework pages (index excluded)"),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("textbook", _py_step(TEXTBOOK_CODE), "\u8bfe\u7a0b\u603b\u89c8/", "note: textbook analyses (index excluded)"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("problems", _py_step(PROBLEMS_CODE), "\u8bfe\u7a0b\u603b\u89c8/\u7535\u8def\u539f\u7406/\u4f5c\u4e1a/",
+     "\u4e60\u9898\u518c\u9898\u6570\uff08\u5408\u5e76\u9898\u53f7\u7684\u6807\u9898\u6309\u9898\u53f7\u5c55\u5f00\u8ba1\u6570\uff09"),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("figures", _py_step(FIGURES_CODE), "\u8bfe\u7a0b\u603b\u89c8/\u7535\u8def\u539f\u7406/\u4f5c\u4e1a/figures/", "note: exercise-book figure count"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("glossary_entries", _py_step(GLOSSARY_CODE), "\u7ad9\u70b9/\u7b26\u53f7\u5305/\u901a\u7528.md + \u8bfe\u7a0b\u603b\u89c8/*/\u6559\u6750\u89e3\u6790/\u7b26\u53f7\u5165\u95e8.md",
+     "\u5168\u90e8\u7b26\u53f7\u5305\u7684\u8bcd\u6761\u5408\u8ba1\uff08\u901a\u7528 + \u7535\u673a\u5b66 / \u7535\u8def\u539f\u7406 / \u5de5\u7a0b\u6570\u5b66 / \u7535\u5b50\u6280\u672f\uff09"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("symbol_packs", _py_step(SYMBOL_PACKS_CODE), "\u7ad9\u70b9/\u7b26\u53f7\u73af\u5883.mjs",
+     "\u7b26\u53f7\u5305\u4e2a\u6570\uff08SYMBOL_PACKS \u6ce8\u518c\u8868\u6761\u6570\uff1b\u6b63\u6587\u5f15\u7528\u5b83\uff0c\u522b\u624b\u6284\u300c\u4e09\u5305/\u4e94\u5305\u300d\u2014\u2014\u4f1a\u968f\u52a0\u5305\u8150\u70c2\uff09"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("lab_tests", _py_step(LAB_TESTS_CODE), ".kimi-code/\u5b66\u4e60\u901aAPI/",
+     "lab \u56de\u5f52\u6d4b\u8bd5\u9879\u6570\uff08canonical \u4e09\u4ef6\uff1b\u4e0e lab \u95f8\u540c\u4e00\u5957\u6587\u4ef6\uff0c\u6539\u540d\u5355\u4e24\u8fb9\u4e00\u8d77\u7ea2\uff09"),
+    # PINNED: repo-relative Chinese path literal rendered into STATE.md ledger
+    ("sitepages", _py_step(SITEPAGES_CODE), "\u7ad9\u70b9/build.mjs", "note: site pages (TARGET_FILES length)"),
+    # PINNED: Chinese note rendered into STATE.md ledger for zh-only reader
+    ("md_files", _py_step(MD_FILES_CODE), "repo", "\u53d7\u7ba1 Markdown \u7bc7\u6570"),
+    # PINNED: Chinese note rendered into STATE.md ledger for zh-only reader
+    ("hooktests", _py_step(HOOKTESTS_CODE), ".githooks/test-update-readme.py", "\u94a9\u5b50\u96c6\u6210\u6d4b\u8bd5\u9879\u6570",
+     {"calibrate_steps": _py_step(HOOKTESTS_CALIBRATE_CODE), "calibrate_expect": "26"}),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("plugin_tests", _py_step(PLUGIN_TESTS_CODE), "\u7ad9\u70b9/plugins/",
+     "\u7ad9\u70b9\u63d2\u4ef6\u6d4b\u8bd5\u9879\u6570\uff08fail+cancelled>0 \u21d2 \u590d\u8dd1\u975e\u96f6\u9000\u51fa\uff09"),
+    # PINNED: Chinese note rendered into STATE.md ledger for zh-only reader
+    ("history_state_claims", _py_step(HISTORY_STATE_CLAIMS_CODE), "HISTORY.md",
+     "HISTORY.md \u91cc\u7684\u300c\u5f53\u524d/\u76ee\u524d/\u5982\u4eca\u300d\u5f0f\u72b6\u6001\u65ad\u8a00\u6761\u6570\uff08\u5e94\u4e3a 0\uff09"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("symbols_bubbled", _py_step(SYMBOLS_BUBBLED_CODE), "\u7ad9\u70b9/dist/symbol-coverage.json",
+     "\u5168\u7ad9\u771f\u5192\u6ce1\u7684\u7b26\u53f7\u951a\u70b9\u6570\uff08a.sym-gloss\uff1b\u516c\u5f0f+\u6b63\u6587\u4ee4\u724c+\u56fe\u5185\u5408\u8ba1\uff09"),
+    # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
+    ("symbols_uncovered", _py_step(SYMBOLS_UNCOVERED_CODE), "\u7ad9\u70b9/dist/symbol-coverage.json",
+     "\u8be5\u5192\u6ce1\u5374\u6ca1\u5192\u7684\u7b26\u53f7\u6570\uff08\u672a\u89e3\u6790\u4ee4\u724c/\u88f8 span/\u94fe\u63a5\u76ee\u6807\u7f3a\u5931\uff1b>0 \u6784\u5efa\u5373\u7ea2\uff09"),
 ]
 
 
-def _sh(cmd):
-    """跑一条度量命令，返回 stdout（strip）。失败 ⇒ 抛（读不到就明说，不编 0）。
-    PINNED: FATAL 文案与 TABLE 注记的中文面向站长单人（量测失败即停，无第二读者）；NOTE 列的中文会渲染进 STATE.md 机器块（zh 唯一读者）。
-    """
-    p = subprocess.run(["bash", "-o", "pipefail", "-c", cmd], cwd=REPO,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if p.returncode != 0:
-        print("FATAL: 量测命令失败（rc=%s）：%s\n%s"
-              % (p.returncode, cmd, p.stderr.strip()), file=sys.stderr)
+def _run_steps(key, steps):
+    rc, out = gate.run_steps(steps)
+    if rc != 0:
+        print("FATAL: %s failed (rc=%s)\n%s" % (key, rc, out.strip()), file=sys.stderr)
         raise SystemExit(2)
-    return p.stdout.strip()
+    return out.strip()
 
 
 def measure():
-    """量一遍全部事实。值 = 复跑命令的 stdout —— 两者同源，不可能漂。
-    PINNED: FATAL 文案的中文是给站长的即时排障信息；measure 数据层无语言包受众（失败即停），翻译不产生第二读者。
-    """
     facts = {}
     for row in TABLE:
-        key, cmd, source, note, *extra = row
-        out = _sh(cmd)
+        key, steps, source, note, *extra = row
+        out = _run_steps(key, steps)
         extra_kw = extra[0] if extra else {}
         if extra_kw.get("kind") == "principle":
-            # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-            # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-            facts[key] = fact(out, cmd, source, note, **extra_kw)
+            facts[key] = fact(out, source=source, note=note, steps=steps, **extra_kw)
             continue
         try:
             value = int(out)
         except ValueError:
-            print("FATAL: `%s` 的度量命令输出不是整数：%r（cmd=%s）"
-                  % (key, out, cmd), file=sys.stderr)
+            print("FATAL: `%s` non-integer output: %r" % (key, out), file=sys.stderr)
             raise SystemExit(2) from None
-        facts[key] = fact(value, cmd, source, note, **extra_kw)
+        facts[key] = fact(value, source=source, note=note, steps=steps, **extra_kw)
     return facts
 
 
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-MODULE = module_meta("本仓数据层", "量课程/资料/习题/配图/词条/站点/测试计数（只读持久盘，值=复跑命令）",
-                     selftest=False)
+MODULE = module_meta("measure_edu", "Read-only course archive measurements (structured steps)", selftest=False)

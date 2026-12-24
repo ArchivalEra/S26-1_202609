@@ -1,8 +1,26 @@
+```json
+{
+  "status": "resolved",
+  "settling": {
+    "kind": "command",
+    "steps": [
+      {
+        "argv": [
+          "{python}",
+          "-c",
+          "import glob,re,sys;ok={'id','name','type','spec_version','title','last_updated','date','sources','符号排除','符号排除公式','符号强制'};fs=glob.glob('课程总览/**/*.md',recursive=True)+glob.glob('符号总览/**/*.md',recursive=True)+glob.glob('模板/**/*.md',recursive=True)+glob.glob('站点/*.md');bad=[(p,m.group(1)) for p in fs for t in [open(p,encoding='utf-8').read()] if t.startswith('---\\n') and t.find('\\n---',4)>0 for ln in t[4:t.find('\\n---',4)].splitlines() if (m:=re.match(r'^([A-Za-z0-9_\\u4e00-\\u9fff-]+):',ln)) and m.group(1) not in ok];sys.stdout.write('bad='+str(bad[:10])+'\\n');sys.exit(1 if bad else 0)"
+        ]
+      }
+    ],
+    "on_zero": "全部受管 Markdown 的 frontmatter 仅含白名单字段且无其他 tag",
+    "on_nonzero": "仍有文件携带非白名单 frontmatter 字段"
+  }
+}
+```
+
 # Q21：禁止 Markdown frontmatter 非白名单字段与非四类气泡
 
-**Status:** resolved
 
-**Settling:** python3 -c "import glob,re,sys;ok={'id','name','type','spec_version','title','last_updated','date','sources','符号排除','符号排除公式','符号强制'};fs=glob.glob('课程总览/**/*.md',recursive=True)+glob.glob('符号总览/**/*.md',recursive=True)+glob.glob('模板/**/*.md',recursive=True)+glob.glob('站点/*.md');bad=[(p,m.group(1)) for p in fs for t in [open(p,encoding='utf-8').read()] if t.startswith('---\n') and t.find('\n---',4)>0 for ln in t[4:t.find('\n---',4)].splitlines() if (m:=re.match(r'^([A-Za-z0-9_\u4e00-\u9fff-]+):',ln)) and m.group(1) not in ok];sys.stdout.write('bad='+str(bad[:10])+'\n');sys.exit(1 if bad else 0)" -- rc=0 => 全部受管 Markdown 的 frontmatter 仅含白名单字段且无其他 tag；rc=1 => 仍有文件携带非白名单 frontmatter 字段
 
 ## 目标
 

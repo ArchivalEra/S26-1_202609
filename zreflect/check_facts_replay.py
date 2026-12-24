@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import sys
 from typing import Any
 
@@ -51,27 +50,40 @@ def _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=()):
     stats["ok"] += 1
 
 
-_PIPE_QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
-_PIPE_GUARD_RE = re.compile(r"(?:pipefail|\btest\s+-[fde]|(?:\[\[|\[)\s+-[fde]\s)")
+def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=()):
+    shape_errs = doc.steps_shape_problems(steps)
+    display = doc.format_steps_display(steps) if not shape_errs else str(steps)[:60]
+    if shape_errs:
+        out.append(M("replay.command_failed", key=k, return_code=2,
+                     command=display, detail=quote("; ".join(shape_errs)[:120])))
+        return
+    stats["attempts"] += 1
+    if runner is not None:
+        rc, stdout = runner(display)
+    else:
+        rc, stdout = gate.run_steps(steps, cached=True)
+    if rc is None:
+        out.append(M("replay.timeout", key=k, seconds=seconds, command=display))
+        return
+    if rc != 0:
+        out.append(M("replay.command_failed", key=k, return_code=rc,
+                     command=display, detail=quote(stdout.strip()[:200])))
+        return
+    stats["ran"] += 1
+    _judge_ok(k, entry, display, stdout, out, stats, rule_keys=rule_keys)
 
 
-def has_unprotected_bare_pipe(cmd):
-    """Return True when `cmd` contains an unquoted shell `|` without `pipefail` or a `test -[fde]` guard."""
-    stripped = _PIPE_QUOTED_RE.sub(" ", str(cmd or "")).replace("||", " ")
-    return "|" in stripped and not _PIPE_GUARD_RE.search(cmd or "")
-
-
-def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=()):
+def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=(), *, raw_runner=None):
     entry = raw_entry if isinstance(raw_entry, dict) else {"value": raw_entry}
-    cmd = str(entry.get("cmd") or "").strip()
     if entry.get("replay") is False:
         out.append(M("replay.skip_is_gone", key=k))
         return
+    if "steps" in entry:
+        _replay_steps(k, entry, entry.get("steps"), raw_runner, seconds, out, stats, rule_keys=rule_keys)
+        return
+    cmd = str(entry.get("cmd") or "").strip()
     if not cmd:
         out.append(M("replay.no_cmd", key=k))
-        return
-    if has_unprotected_bare_pipe(cmd):
-        out.append(M("replay.bare_pipe_unprotected", key=k, command=cmd))
         return
     stats["attempts"] += 1
     rc, stdout = run(cmd)
@@ -86,8 +98,35 @@ def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=()):
     _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=rule_keys)
 
 
-def _probe_one(key, raw_entry, run, seconds, out, stats):
+def _probe_steps(key, entry, raw_runner, seconds, out, stats):
+    steps = entry.get("calibrate_steps")
+    shape_errs = doc.steps_shape_problems(steps)
+    display = doc.format_steps_display(steps) if not shape_errs else str(steps)[:60]
+    if shape_errs:
+        out.append(M("replay.calibrate_command_failed", key=key, return_code=2, command=display))
+        return
+    if entry.get("calibrate_expect") is None:
+        out.append(M("replay.calibrate_missing_expect", key=key))
+        return
+    stats["calibrate_attempts"] += 1
+    rc, stdout = raw_runner(display) if raw_runner is not None else gate.run_steps(steps, cached=True)
+    want = str(entry.get("calibrate_expect"))
+    if rc is None:
+        out.append(M("replay.calibrate_timeout", key=key, seconds=seconds, command=display))
+    elif rc != 0:
+        out.append(M("replay.calibrate_command_failed", key=key, return_code=rc, command=display))
+    elif stdout.strip() != want:
+        out.append(M("replay.calibrate_mismatch", key=key,
+                     actual=quote(stdout.strip()), expected=quote(want)))
+    else:
+        stats["calibrated"] += 1
+
+
+def _probe_one(key, raw_entry, run, seconds, out, stats, *, raw_runner=None):
     entry = raw_entry if isinstance(raw_entry, dict) else {"value": raw_entry}
+    if "calibrate_steps" in entry:
+        _probe_steps(key, entry, raw_runner, seconds, out, stats)
+        return
     if "calibrate" not in entry:
         return
     probe = str(entry.get("calibrate") or "").strip()
@@ -111,19 +150,26 @@ def _probe_one(key, raw_entry, run, seconds, out, stats):
         stats["calibrated"] += 1
 
 
-def _run_probes(f, run, seconds, out, stats):
+def _run_probes(f, run, seconds, out, stats, *, raw_runner=None):
     for key in sorted(f):
-        _probe_one(key, f[key], run, seconds, out, stats)
+        _probe_one(key, f[key], run, seconds, out, stats, raw_runner=raw_runner)
 
 
 def _collect_replay_cmds(f):
-    out = []
+    cmds, steps = [], []
     for k in sorted(f):
         entry = f[k] if isinstance(f[k], dict) else {"value": f[k]}
+        if entry.get("replay") is False:
+            continue
+        if "steps" in entry:
+            raw_steps = entry.get("steps")
+            if isinstance(raw_steps, list) and not doc.steps_shape_problems(raw_steps):
+                steps.extend(raw_steps)
+            continue
         cmd = str(entry.get("cmd") or "").strip()
-        if entry.get("replay") is not False and cmd and not has_unprotected_bare_pipe(cmd):
-            out.append(cmd)
-    return out
+        if cmd:
+            cmds.append(cmd)
+    return cmds, steps
 
 
 def _dedup_runner(fn):
@@ -137,20 +183,22 @@ def _dedup_runner(fn):
     return _run
 
 
-def _replay_body(f, rule_keys, run, prewarm):
+def _replay_body(f, rule_keys, run, prewarm, *, raw_runner=None):
     stats: dict[str, Any] = {
         "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0,
         "problems": [],
     }
     out: list[i18n.Message] = []
     if prewarm:
-        gate.prewarm_cmds(_collect_replay_cmds(f))
+        cmds, steps = _collect_replay_cmds(f)
+        gate.prewarm_cmds(cmds)
+        gate.prewarm_steps(steps)
     seconds = default_timeout()
     for k in sorted(f):
-        _replay_one(k, f[k], run, seconds, out, stats, rule_keys=rule_keys)
+        _replay_one(k, f[k], run, seconds, out, stats, rule_keys=rule_keys, raw_runner=raw_runner)
     if stats["attempts"] and stats["ran"] == 0:
         out.append(M("replay.none_ran", attempts=stats["attempts"]))
-    _run_probes(f, run, seconds, out, stats)
+    _run_probes(f, run, seconds, out, stats, raw_runner=raw_runner)
     stats["problems"] = out
     return stats
 
@@ -168,7 +216,8 @@ def replay_all(ledger, runner=None, *, include_principles=False):
                 "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0}
     if runner is None:
         return gate.with_run_cache(lambda: _replay_body(f, rule_keys, gate.run_cmd_cached, True))
-    return _replay_body(f, rule_keys, _dedup_runner(runner), False)
+    dedup = _dedup_runner(runner)
+    return _replay_body(f, rule_keys, dedup, False, raw_runner=dedup)
 
 
 def run(argv):
@@ -292,12 +341,15 @@ def _cases():
             [p.code for p in replay_all(
                 {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}},
                 runner=lambda _c: (0, "SKIP: nope\n"))["problems"]] == ["replay.principle_is_off"])),
-        ("★ replay.bare_pipe_unprotected", lambda: (
-            [p.code for p in replay_all(
-                {"facts": {"n": {"value": 1, "cmd": "grep foo bar.py | wc -l"}}},
-                runner=lambda _c: (0, "1"))["problems"]] == ["replay.bare_pipe_unprotected"]
-            and not has_unprotected_bare_pipe("set -o pipefail && grep foo bar.py | wc -l")
-            and not has_unprotected_bare_pipe("test -f bar.py && grep foo bar.py | wc -l"))),
+        ("★ replay.steps_and_calibrate_steps_contract", lambda: (
+            replay_all(
+                {"facts": {"lit": {"value": "a|b", "steps": [{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b"]}],
+                                   "calibrate_steps": [{"argv": ["{python}", "-c", "print('k')"]}], "calibrate_expect": "k"}}},
+                runner=lambda c: (0, "k") if "print('k')" in c else (0, "a|b"))["calibrated"] == 1
+            and [p.code for p in replay_all(
+                {"facts": {"lit": {"value": "ok", "steps": [{"argv": ["{python}", "-c", "print('ok')"]}],
+                                   "calibrate_steps": [{"argv": ["{python}", "-c", "print('bad')"]}], "calibrate_expect": "k"}}},
+                runner=lambda c: (0, "ok") if "ok" in c else (0, "bad"))["problems"]] == ["replay.calibrate_mismatch"])),
     ]
 
 

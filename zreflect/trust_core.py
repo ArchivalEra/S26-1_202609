@@ -39,6 +39,7 @@ CONTROLLED_FILES = frozenset({"PRINCIPLES.md", _KNOBS_JSON, "ruff.toml"})
 POLICY_KNOBS = (
     "REFLECT_SECRETS", "REFLECT_INVARIANTS",
     "REFLECT_LOCKS", "REFLECT_PINS", "REFLECT_AB", "REFLECT_WORLD", "REFLECT_DOCTOR",
+    "REFLECT_ARCH_CONFIG", "REFLECT_CONTRACTS",
 )
 
 
@@ -108,9 +109,28 @@ NONE_LIKE = (_NOT_EXISTS, "none", "None", "n/a", "N/A")
 _NONE_RE = re.compile(r"(?i)^(?:%s)(?:\s|$|--|—)" % "|".join(re.escape(w) for w in NONE_LIKE))
 
 
+def canonical_settling(val):
+    """Return canonical string form for structured settling values, preserving legacy strings untouched."""
+    if isinstance(val, str):
+        return val
+    if val is None:
+        return ""
+    return canonical_json(val).decode("utf-8")
+
+
 def is_none_like(val):
-    """True when `Settling:` value is empty or matches `NONE_LIKE` (`none` / `n/a` / `不存在`)."""
-    s = (val or "").strip()
+    """True when `Settling:` value is empty, matches `NONE_LIKE`, or is JSON `kind: 'none'`."""
+    if isinstance(val, dict):
+        return val.get("kind") == "none"
+    if not isinstance(val, str):
+        return val is None
+    s = val.strip()
+    if s.startswith("{"):
+        try:
+            obj = json.loads(s)
+            return isinstance(obj, dict) and obj.get("kind") == "none"
+        except ValueError:
+            return False
     return not s or bool(_NONE_RE.match(s))
 
 
@@ -119,7 +139,7 @@ def question_snapshot(text, status, settling, body):
     return {
         "sha256": sha256_text(text),
         "status": (status or "").lower(),
-        "settling": settling or "",
+        "settling": canonical_settling(settling),
         "body_sha256": sha256_text(body),
     }
 
@@ -131,7 +151,9 @@ def _question_transition_exempt(old_status, old_settling, old_body_sha,
                                 new_status, new_settling, new_body_sha):
     if not old_body_sha or new_body_sha != old_body_sha:
         return False
-    if (new_settling or "").strip() != (old_settling or "").strip():
+    old_s = old_settling.strip() if isinstance(old_settling, str) else canonical_settling(old_settling)
+    new_s = new_settling.strip() if isinstance(new_settling, str) else canonical_settling(new_settling)
+    if new_s != old_s:
         return False
     old_st, new_st = (old_status or "").lower(), (new_status or "").lower()
     if new_st == "resolved":
@@ -1118,6 +1140,9 @@ def _cases():
                                      {"body_sha256": b_sha, "settling": _T_CMD})
          and is_none_like("n/a -- wait")
          and is_none_like(_NOT_EXISTS + " -- wait")
+         and is_none_like({"kind": "none", "first_deliverable": "x"})
+         and is_none_like(canonical_settling({"kind": "none", "first_deliverable": "x"}))
+         and not is_none_like({"kind": "command", "steps": [{"argv": ["python3", "-V"]}]})
          and not is_none_like("nonexistent.py")),
         ("★ trust_core.status_triage_guard",
          lambda: is_legal_status_triage(r_human, _T_CMD, "Body", {"status": r_agent, "body_sha256": b_sha, "settling": _T_CMD})

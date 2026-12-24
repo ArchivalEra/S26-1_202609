@@ -369,6 +369,18 @@ def _emit_run_result(phase, res):
     return 1 if (res["failed"] or res.get("fatal") or res.get("error")) else 0
 
 
+def _phase_runner(argv):
+    if "--all" in argv:
+        return None
+
+    def _run(f):
+        if os.path.basename(f) == "check_questions.py":
+            return gate.run_cmd_cached("python3 zreflect/check_questions.py --affected", bump_depth=True)
+        return gate.default_runner(f)
+
+    return _run
+
+
 def _main_run(argv):
     phase = _arg_after(argv, "--run")
     if phase not in phases():
@@ -390,7 +402,7 @@ def _main_run(argv):
         selected = _select_affected(phase_gs, argv)
         if not selected:
             return 0
-        return _emit_run_result(phase, gate.run_phase(phase, selected))
+        return _emit_run_result(phase, gate.run_phase(phase, selected, runner=_phase_runner(argv)))
 
     return gate.with_run_cache(_run_all)
 

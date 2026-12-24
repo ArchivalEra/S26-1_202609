@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -252,30 +254,280 @@ def _windows_argv(cmd):
             for m in _QUOTED.finditer(cmd)]
 
 
+_PY_TOKENS = frozenset({"python", "python3", "{python}"})
+_STEP_TOOL_REL = re.compile(r"zreflect/[A-Za-z_]\w*\.py")
+
+
+def _single_step_shape_problems(step, index):
+    if not isinstance(step, dict):
+        return [f"step {index}: not_object"]
+    out = []
+    argv = step.get("argv")
+    if not isinstance(argv, list) or not argv or any(not isinstance(a, str) or not a for a in argv):
+        out.append(f"step {index}: argv_bad")
+    rc = step.get("rc", 0)
+    if isinstance(rc, bool) or not isinstance(rc, int) or not 0 <= rc <= 255:
+        out.append(f"step {index}: rc_bad")
+    for field in ("contains", "not_contains"):
+        val = step.get(field, [])
+        items = [val] if isinstance(val, str) else val
+        if not isinstance(items, list) or any(not isinstance(x, str) for x in items):
+            out.append(f"step {index}: {field}_bad")
+    env = step.get("env", {})
+    if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
+        out.append(f"step {index}: env_bad")
+    return out
+
+
+def step_shape_problems(steps):
+    """Validate `steps` against the shared `examples.py` step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
+    if not isinstance(steps, (list, tuple)) or not steps:
+        return ["steps_empty"]
+    out: list[str] = []
+    for idx, step in enumerate(steps, 1):
+        out += _single_step_shape_problems(step, idx)
+    return out
+
+
+def _resolve_step_argv(argv):
+    if argv[0] not in _PY_TOKENS:
+        return list(argv)
+    out = [sys.executable]
+    after_code = False
+    for arg in argv[1:]:
+        if after_code:
+            out.append(arg)
+            continue
+        if arg in ("-c", "-m"):
+            out.append(arg)
+            after_code = True
+            continue
+        norm = arg.replace("\\", "/")
+        out.append(os.path.join(tool_repo(), norm) if _STEP_TOOL_REL.fullmatch(norm) else arg)
+    return out
+
+
+def _replay_env(env_extra=None):
+    env = dict(os.environ)
+    try:
+        raw_d = int(os.environ.get("EINFACHT_REPLAY_DEPTH", "0") or 0)
+    except ValueError:
+        raw_d = 0
+    if env_extra:
+        env.update(env_extra)
+    env["EINFACHT_REPLAY_DEPTH"] = str(max(raw_d, _get_inproc_depth()) + 1)
+    return env
+
+
+def _kill_proc_tree(proc):
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                       capture_output=True, check=False)
+        return
+    killpg = getattr(os, "killpg", None)
+    sigkill = getattr(signal, "SIGKILL", None)
+    if killpg is None or sigkill is None:
+        proc.kill()
+        return
+    try:
+        killpg(proc.pid, sigkill)
+    except OSError:
+        proc.kill()
+
+
+def _popen_capture(argv, timeout, cwd, env, shell_label):
+    kw: dict[str, Any] = {} if os.name == "nt" else {"start_new_session": True}
+    try:
+        proc = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, errors="replace", env=env, encoding="utf-8",
+                                shell=False, **kw)
+    except OSError as e:
+        return 127, i18n.emit("fatal", "%s [%s argv=%r]" % (e, shell_label, argv[:2]))
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_proc_tree(proc)
+        try:
+            proc.communicate(timeout=5)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+        return None, ""
+    if proc.returncode != 0 and stderr:
+        return proc.returncode, (stdout or "") + stderr
+    if stdout is None:
+        return proc.returncode, i18n.emit("fatal", "stdout=None rc=%s" % proc.returncode)
+    return proc.returncode, stdout
+
+
+def _exec_argv_once(argv, timeout, env_extra=None):
+    return _popen_capture(argv, timeout, GATE_REPO, _replay_env(env_extra), "exec")
+
+
+def _step_expect_mismatch(step, out):
+    for field, want_present in (("contains", True), ("not_contains", False)):
+        val = step.get(field)
+        if not val:
+            continue
+        items = [val] if isinstance(val, str) else val
+        for frag in items:
+            if (frag in out) != want_present:
+                return f"{field} mismatch: {frag!r}"
+    return None
+
+
+def _inproc_step_target(step):
+    if (threading.current_thread() is not threading.main_thread()
+            or os.path.abspath(GATE_REPO) != os.path.abspath(tool_repo())):
+        return None
+    if step.get("rc", 0) != 0 or step.get("env") or step.get("contains") or step.get("not_contains"):
+        return None
+    argv = step["argv"]
+    if len(argv) < 2 or not (argv[0] in _PY_TOKENS or argv[0] == sys.executable):
+        return None
+    rel = argv[1].replace("\\", "/")
+    if not (_STEP_TOOL_REL.fullmatch(rel) and _is_ro_suite_call(rel, argv[2:])):
+        return None
+    full = os.path.join(GATE_REPO, rel)
+    return (full, argv[2:]) if os.path.isfile(full) else None
+
+
+def _norm_cache_argv(argv):
+    if not argv:
+        return []
+    head = argv[0]
+    is_py = (head in _PY_TOKENS or head == sys.executable
+             or os.path.basename(head).lower().startswith("python"))
+    if not is_py:
+        return list(argv)
+    out = ["{python}"]
+    after_code = False
+    for arg in argv[1:]:
+        if after_code:
+            out.append(arg)
+            continue
+        if arg in ("-c", "-m"):
+            out.append(arg)
+            after_code = True
+            continue
+        norm = arg.replace("\\", "/")
+        out.append(norm if _STEP_TOOL_REL.fullmatch(norm) else arg)
+    return out
+
+
+def _argv_cache_spec(argv):
+    return "ARGV|" + json.dumps(_norm_cache_argv(argv), separators=(",", ":"))
+
+
+def _cmd_cache_spec(cmd):
+    if not (set(cmd) & _SHELL_META):
+        try:
+            parts = shlex.split(cmd, posix=(os.name != "nt"))
+        except ValueError:
+            parts = []
+        if parts and _norm_cache_argv(parts)[0] == "{python}":
+            return _argv_cache_spec(parts)
+    return "CMD|" + cmd
+
+
+def _bump_cache_stat(name):
+    if _INPROC_DATA is None:
+        return
+    stats = _INPROC_DATA.setdefault("cache_stats", {"hits": 0, "misses": 0})
+    stats[name] = stats.get(name, 0) + 1
+
+
+def cache_stats():
+    """Return `{hits, misses}` for the active `with_run_cache` scope."""
+    with _MEMO_LOCK:
+        if _INPROC_DATA is None:
+            return {"hits": 0, "misses": 0}
+        return dict(_INPROC_DATA.get("cache_stats", {"hits": 0, "misses": 0}))
+
+
+def _effective_subproc_timeout(timeout, heavy):
+    if timeout is not None:
+        return timeout
+    base = default_timeout()
+    return max(base, 30.0) if heavy else base
+
+
+def _run_plain_step_cached(step, timeout, bump_depth):
+    argv = step["argv"]
+    if _INPROC_CACHE is None:
+        return _exec_argv_once(_resolve_step_argv(argv), timeout)
+    key = _cache_key(_argv_cache_spec(argv))
+    hit, ev = _acquire_cache_slot(key)
+    if hit is not None:
+        _bump_cache_stat("hits")
+        return hit
+    _bump_cache_stat("misses")
+    try:
+        target = _inproc_step_target(step) if timeout is None else None
+        eff_t = _effective_subproc_timeout(timeout, any(tok in a for a in argv for tok in _HEAVY_TOKENS))
+        res = (_run_inproc_script(target[0], target[1], bump_depth=bump_depth)
+               if target else _exec_argv_once(_resolve_step_argv(argv), eff_t))
+        with _CACHE_MUTEX:
+            if _INPROC_CACHE is not None:
+                _INPROC_CACHE[key] = res
+        return res
+    finally:
+        with _CACHE_MUTEX:
+            _INFLIGHT.pop(key, None)
+        ev.set()
+
+
+def _run_one_step(step, timeout, resolved_timeout, *, cached=False, bump_depth=True):
+    plain = step.get("rc", 0) == 0 and not step.get("env") and not step.get("contains") and not step.get("not_contains")
+    if cached and plain and _INPROC_CACHE is not None:
+        return _run_plain_step_cached(step, timeout, bump_depth)
+    return _exec_argv_once(_resolve_step_argv(step["argv"]), resolved_timeout, step.get("env"))
+
+
+def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
+    """Execute structured `steps` sequentially with `shell=False`, stopping on first failure."""
+    shape_errs = step_shape_problems(steps)
+    if shape_errs:
+        return 2, i18n.emit("fatal", "; ".join(shape_errs))
+    t = default_timeout() if timeout is None else timeout
+    outputs: list[str] = []
+    for step in steps:
+        rc, out = _run_one_step(step, timeout, t, cached=cached, bump_depth=bump_depth)
+        if out.strip():
+            outputs.append(out.rstrip("\n"))
+        if rc is None:
+            return None, "\n".join(outputs)
+        want_rc = step.get("rc", 0)
+        if rc != want_rc:
+            return (rc if rc != 0 else 1), "\n".join(outputs)
+        mismatch = _step_expect_mismatch(step, out)
+        if mismatch:
+            outputs.append(mismatch)
+            return 1, "\n".join(outputs)
+    return 0, "\n".join(outputs)
+
+
 def run_cmd(cmd, timeout=None):
     """Execute `cmd` verbatim in `GATE_REPO`, returning `(returncode_or_None, output)`."""
     t = default_timeout() if timeout is None else timeout
     argv, shell_kind = _shell_argv(cmd)
     if argv is None:
         argv = _windows_argv(_python_of(cmd))
-    env = dict(os.environ)
+    return _popen_capture(argv, t, GATE_REPO, _replay_env(), f"shell={shell_kind}")
+
+
+def _ps_field(pid, field):
+    cmd = ["ps", "-ww", "-o", f"{field}=", "-p", str(pid)] if field == "args" else ["ps", "-o", f"{field}=", "-p", str(pid)]
     try:
-        raw_d = int(env.get("EINFACHT_REPLAY_DEPTH", "0") or 0)
-    except ValueError:
-        raw_d = 0
-    env["EINFACHT_REPLAY_DEPTH"] = str(max(raw_d, _get_inproc_depth()) + 1)
-    try:
-        p = subprocess.run(argv, cwd=GATE_REPO, capture_output=True, text=True,
-                           errors="replace", timeout=t, env=env, encoding="utf-8")
-    except subprocess.TimeoutExpired:
-        return None, ""
-    except OSError as e:
-        return 127, i18n.emit("fatal", "%s [shell=%s argv=%r]" % (e, shell_kind, argv[:2]))
-    if p.returncode != 0 and p.stderr:
-        return p.returncode, (p.stdout or "") + p.stderr
-    if p.stdout is None:
-        return p.returncode, i18n.emit("fatal", "stdout=None rc=%s" % p.returncode)
-    return p.returncode, p.stdout
+        p = subprocess.run(
+            cmd,
+            capture_output=True, text=True, timeout=2,
+            encoding="utf-8", errors="replace",
+        )
+        return p.stdout.strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def _proc_argv(pid):
@@ -284,7 +536,15 @@ def _proc_argv(pid):
             raw = fh.read()
         return [a.decode("utf-8", "replace") for a in raw.split(b"\x00") if a]
     except OSError:
+        if sys.platform != "darwin":
+            return []
+    raw_ps = _ps_field(pid, "args")
+    if not raw_ps:
         return []
+    try:
+        return shlex.split(raw_ps)
+    except ValueError:
+        return raw_ps.split()
 
 
 def _proc_ppid(pid):
@@ -294,6 +554,12 @@ def _proc_ppid(pid):
         tail = raw[raw.rfind(")") + 2:].split()
         return int(tail[1]) if len(tail) > 1 else 0
     except (OSError, ValueError):
+        if sys.platform != "darwin":
+            return 0
+    raw_ps = _ps_field(pid, "ppid")
+    try:
+        return int(raw_ps) if raw_ps else 0
+    except ValueError:
         return 0
 
 
@@ -414,6 +680,8 @@ def _is_ro_suite_call(rel, extra):
         return base not in ("harness.py", "examples.py", "facts.py")
     if not extra:
         return is_gate_file(full)
+    if base == "check_questions.py" and extra == ["--affected"]:
+        return True
     if base == "facts.py":
         return extra[:1] in (["--check"], ["--count"])
     if base == "trust.py":
@@ -502,15 +770,15 @@ def run_cmd_cached(cmd, timeout=None, bump_depth=True):
     """Run `cmd`, sharing results only within the current process's `with_run_cache` scope."""
     if _INPROC_CACHE is None:
         return run_cmd(cmd, timeout=timeout)
-    key = _cache_key(cmd)
+    key = _cache_key(_cmd_cache_spec(cmd))
     hit, ev = _acquire_cache_slot(key)
     if hit is not None:
+        _bump_cache_stat("hits")
         return hit
+    _bump_cache_stat("misses")
     try:
         target = _inproc_suite_argv(cmd) if timeout is None else None
-        eff_t = timeout
-        if target is None and timeout is None and any(tok in cmd for tok in _HEAVY_TOKENS):
-            eff_t = max(default_timeout(), 30.0)
+        eff_t = _effective_subproc_timeout(timeout, any(tok in cmd for tok in _HEAVY_TOKENS))
         res = (_run_inproc_script(target[0], target[1], bump_depth=bump_depth)
                if target else run_cmd(cmd, timeout=eff_t))
         with _CACHE_MUTEX:
@@ -531,17 +799,43 @@ def prewarm_cmds(cmds, max_workers=4):
     pending, seen = [], set()
     for raw_cmd in cmds:
         cmd = str(raw_cmd or "").strip()
-        if not cmd or cmd in seen or _inproc_suite_argv(cmd) is not None:
+        if not cmd or _inproc_suite_argv(cmd) is not None:
             continue
-        seen.add(cmd)
-        if _cache_key(cmd) not in _INPROC_CACHE:
-            pending.append(cmd)
+        key = _cache_key(_cmd_cache_spec(cmd))
+        if key in seen or key in _INPROC_CACHE:
+            continue
+        seen.add(key)
+        pending.append(cmd)
     if len(pending) <= 1:
         return
     workers = min(max_workers, os.cpu_count() or 4, len(pending))
     t_out = max(default_timeout(), 30.0)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(lambda c: run_cmd_cached(c, timeout=t_out), pending))
+
+
+def prewarm_steps(steps, max_workers=4):
+    """Concurrently prewarm independent plain external steps into the in-process cache."""
+    if _INPROC_CACHE is None:
+        return
+    import concurrent.futures  # noqa: PLC0415
+    pending, seen = [], set()
+    for step in steps:
+        if not isinstance(step, dict) or step_shape_problems([step]):
+            continue
+        if step.get("rc", 0) != 0 or step.get("env") or step.get("contains") or step.get("not_contains"):
+            continue
+        key = _cache_key(_argv_cache_spec(step["argv"]))
+        if key in seen or _inproc_step_target(step) is not None or key in _INPROC_CACHE:
+            continue
+        seen.add(key)
+        pending.append(step)
+    if len(pending) <= 1:
+        return
+    workers = min(max_workers, os.cpu_count() or 4, len(pending))
+    t_out = max(default_timeout(), 30.0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(lambda st: _run_plain_step_cached(st, t_out, True), pending))
 
 
 def meta(name, desc, knobs=(), name_dependent=False, runs_at="commit", off_reason=None, scopes=()):
@@ -645,7 +939,9 @@ def default_runner(f, repo_root=None):
             and os.path.abspath(root) == os.path.abspath(tool_repo())
             and os.path.realpath(full).startswith(os.path.realpath(zdir()) + os.sep)
             and os.path.realpath(full) in _sealed_files(root, zdir())):
-        return run_cmd_cached("python3 zreflect/" + os.path.basename(full), bump_depth=False)
+        base = os.path.basename(full)
+        bump = base == "check_questions.py" and trusted_replay_depth() == 0
+        return run_cmd_cached("python3 zreflect/" + base, bump_depth=bump)
     p = subprocess.run([sys.executable, f], capture_output=True, text=True,
                        cwd=root, encoding="utf-8", errors="replace")
     return p.returncode, (p.stdout or "") + (p.stderr or "")
@@ -773,6 +1069,79 @@ def _case_python_of_quoted():
         globals()["tool_repo"] = orig_tool_repo
 
 
+def _case_darwin_proc_fallback():
+    orig_plat, orig_run = sys.platform, subprocess.run
+    seen: list[list[str]] = []
+
+    def _fake_run(cmd, **_kw):
+        seen.append(cmd)
+        out = "  python3 zreflect/registry.py --run commit\n" if "args=" in cmd else "  42 \n"
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    sys.platform = "darwin"
+    subprocess.run = _fake_run  # type: ignore[assignment]
+    try:
+        return (
+            _proc_argv(-1) == ["python3", "zreflect/registry.py", "--run", "commit"]
+            and _proc_ppid(-1) == 42
+            and ["-ww" in c for c in seen] == [True, False]
+            and ("-o" in seen[0] and "args=" in seen[0] and "ppid=" in seen[1])
+        )
+    finally:
+        sys.platform = orig_plat
+        subprocess.run = orig_run
+
+
+def _case_run_steps_contract():
+    r_py = _resolve_step_argv(["{python}", "zreflect/facts.py", "--check"])
+    r_nonpy = _resolve_step_argv(["echo", "zreflect/facts.py"])
+    r_data = _resolve_step_argv(["{python}", "-c", "print(1)", "zreflect/facts.py"])
+    if (r_py[0] != sys.executable or not os.path.isabs(r_py[1])
+            or r_nonpy != ["echo", "zreflect/facts.py"]
+            or r_data[3] != "zreflect/facts.py"):
+        return False
+    old_d = os.environ.get("EINFACHT_REPLAY_DEPTH")
+    os.environ["EINFACHT_REPLAY_DEPTH"] = "5"
+    try:
+        if _replay_env({"EINFACHT_REPLAY_DEPTH": "0"})["EINFACHT_REPLAY_DEPTH"] != "6":
+            return False
+    finally:
+        if old_d is None:
+            os.environ.pop("EINFACHT_REPLAY_DEPTH", None)
+        else:
+            os.environ["EINFACHT_REPLAY_DEPTH"] = old_d
+    if _cache_key("CMD|ARGV|x") == _cache_key("ARGV|x"):
+        return False
+    rc_lit, out_lit = run_steps([{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b;c"]}])
+    if rc_lit != 0 or out_lit.strip() != "a|b;c":
+        return False
+    rc_multi, out_multi = run_steps([
+        {"argv": ["{python}", "-c", "print('one')"]},
+        {"argv": ["{python}", "-c", "import os; print(os.environ['X_STEP'])"], "env": {"X_STEP": "two"}, "contains": "two"},
+    ])
+    if rc_multi != 0 or out_multi.splitlines() != ["one", "two"]:
+        return False
+    rc_stop, out_stop = run_steps([
+        {"argv": ["{python}", "-c", "print('bad'); raise SystemExit(7)"]},
+        {"argv": ["{python}", "-c", "print('should_not_run')"]},
+    ])
+    return rc_stop == 7 and "should_not_run" not in out_stop and "bad" in out_stop
+
+
+def _case_unified_cache_no_rerun():
+    def _run():
+        r1 = run_cmd_cached("python3 zreflect/check_locks.py --selftest", bump_depth=False)
+        r2 = run_steps([{"argv": ["{python}", "zreflect/check_locks.py", "--selftest"]}],
+                       cached=True, bump_depth=False)
+        r3 = run_steps([{"argv": [sys.executable, "zreflect/check_locks.py", "--selftest"]}],
+                       cached=True, bump_depth=False)
+        st = cache_stats()
+        return (r1[0] == 0 and r2[0] == 0 and r3[0] == 0
+                and r2[1] == r1[1].rstrip("\n") and r3[1] == r2[1]
+                and st["misses"] == 1 and st["hits"] == 2)
+    return with_run_cache(_run)
+
+
 def _cases():
     return [
         ("★ gate.empty_input_fatals", lambda: raises(lambda: require_nonempty("x", []))),
@@ -802,6 +1171,9 @@ def _cases():
         ("★ gate.detached_replay_depth_reset", _case_detached_replay_depth),
         ("★ gate.inproc_selftest_and_hmac_cache", _case_inproc_selftest_and_hmac),
         ("★ gate.python_of_preserves_quoted_strings", _case_python_of_quoted),
+        ("gate.darwin_proc_ps_fallback", _case_darwin_proc_fallback),
+        ("★ gate.run_steps_contract", _case_run_steps_contract),
+        ("★ gate.unified_cache_no_rerun", _case_unified_cache_no_rerun),
     ]
 
 

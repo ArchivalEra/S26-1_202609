@@ -1275,10 +1275,17 @@ def check_off_gates_anchor(off_list, root=None, receipt=None, now=None, *, auto_
 
 
 def _question_snapshot(text):
-    fields, _counts, body = doc.parse_question(text)
-    st = (fields.get("status") or "").strip().lower()
+    fmt, meta, _counts, body, err = doc.parse_question_record(text)
+    if fmt == "json":
+        if err:
+            return trust_core.question_snapshot(text, None, None, body)
+        raw_st = meta.get("status")
+        st = raw_st.strip().lower() if isinstance(raw_st, str) else ""
+        st_word = st.split()[0] if st else ""
+        return trust_core.question_snapshot(text, st_word or None, meta.get("settling"), body=body)
+    st = (meta.get("status") or "").strip().lower()
     st_word = st.split()[0] if st else ""
-    return trust_core.question_snapshot(text, st_word or None, fields.get("settling"), body=body)
+    return trust_core.question_snapshot(text, st_word or None, meta.get("settling"), body=body)
 
 
 def check_questions_against_anchor(files, root=None, receipt=None, qdir=None, *, auto_sync=False):
@@ -2337,7 +2344,9 @@ def _selftest_worktree_and_baseline():
 def _selftest_runtime_ignores_oidc_bundle():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     genv = _clean_git_env()
@@ -2392,7 +2401,9 @@ def _selftest_runtime_ignores_oidc_bundle():
 def _selftest_happy_upgrade():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     genv = _clean_git_env()
@@ -2618,7 +2629,9 @@ def _selftest_keygen_and_atomic_upgrade():
         if not (os.path.isfile(priv_p) and os.path.isfile(pub_p) and len(base64.b64decode(pub_b64)) == 32):
             return False
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
         priv = serialization.load_pem_private_key(open(priv_p, "rb").read(), password=None)
         if not isinstance(priv, Ed25519PrivateKey):
             return False
@@ -2771,7 +2784,12 @@ def _selftest_hybrid_suite_upgrade(rt, pub_pem, pq_pub_pem):
 def _selftest_multi_alg_and_pq():
     try:
         from cryptography.hazmat.primitives import hashes, serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric import (  # noqa: PLC0415
+            ec,
+            ed448,
+            ed25519,
+            rsa,
+        )
     except ImportError:
         return False
     mldsa_mod = _mldsa_mod()
@@ -2806,7 +2824,9 @@ def _selftest_multi_alg_and_pq():
 def _selftest_split_local_and_upstream_anchors():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     local_pub = Ed25519PrivateKey.generate().public_key().public_bytes(
@@ -2852,7 +2872,9 @@ def _selftest_split_local_and_upstream_anchors():
 def _selftest_signed_key_rotation():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     old_priv, new_priv = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
@@ -2959,7 +2981,9 @@ def _selftest_pr_base_verification():
 def _selftest_suite_switch_and_downgrade():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     loc_priv = Ed25519PrivateKey.generate()
@@ -3133,7 +3157,9 @@ def _step_three_distro_switch(dst, src, loc_priv, t_repo, t_wf, t_ref, t_seq, t_
 def _selftest_three_distro_switch_roundtrip():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     loc_k = Ed25519PrivateKey.generate()
@@ -3240,7 +3266,9 @@ def _selftest_receipt_gc():
         from unittest.mock import patch  # noqa: PLC0415
 
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     old_k, new_k = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
@@ -3317,7 +3345,9 @@ def _selftest_receipt_gc():
 def _selftest_split_baseline_convergence():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     priv = Ed25519PrivateKey.generate()
@@ -3512,7 +3542,7 @@ def _auto_sigint_and_timeout_ok(rt):
 
     def _sig_sync(root, *, fetcher=None):
         if threading.current_thread() is threading.main_thread():
-            os.kill(os.getpid(), signal.SIGINT)
+            signal.raise_signal(signal.SIGINT)
         sig_hit["done"] = True
         return 0
 
@@ -3544,7 +3574,9 @@ def _make_auto_mock_flow(rec_ok, poll_n):
 def _selftest_auto_mode():
     try:
         from cryptography.hazmat.primitives import serialization  # noqa: PLC0415
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey,  # noqa: PLC0415
+        )
     except ImportError:
         return True
     priv = Ed25519PrivateKey.generate()
@@ -3779,12 +3811,12 @@ def _parse_auto_wait(argv):
 
 
 def _sync_settled_uninterrupted(root, *, fetcher=None):
-    """Run `_sync_settled` while deferring SIGINT/SIGTERM until writes finish."""
+    """Run `_sync_settled` while deferring SIGINT/SIGTERM/SIGBREAK until writes finish."""
     if threading.current_thread() is not threading.main_thread():
         return _sync_settled(root, fetcher=fetcher)
     caught = []
     prev = {}
-    sigs = [signal.SIGINT] + ([signal.SIGTERM] if hasattr(signal, "SIGTERM") else [])
+    sigs = [signal.SIGINT] + [getattr(signal, n) for n in ("SIGTERM", "SIGBREAK") if hasattr(signal, n)]
 
     def _defer(signum, frame):
         caught.append((signum, frame))

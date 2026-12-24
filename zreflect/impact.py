@@ -17,12 +17,17 @@ _GLOBAL_FALLBACK_FILES = frozenset({
     "knobs.json",
     "SEAL.json",
     "zreflect/SEAL.json",
+    "ruff.toml",
+    ".github/workflows/gates.yml",
+    ".github/workflows/attest-suite.yml",
 })
 _GLOBAL_FALLBACK_PREFIXES = (
     "zreflect/",
-    "reflect-local/",
-    ".github/",
 )
+_LOCAL_SCOPED_GATES: dict[str, tuple[str, ...]] = {
+    "reflect-local/principles.json": ("check_facts_replay.py", "check_facts.py"),
+    ".github/workflows/readme-sync.yml": ("check_readme_sync.py",),
+}
 
 
 def _norm(path):
@@ -92,8 +97,62 @@ def _matches_scope(rel, scopes):
     return any(pat == "*" or fnmatch.fnmatch(rel, pat) for pat in scopes)
 
 
+def _extra_gate_match(rel, gate_file):
+    base = os.path.basename(gate_file)
+    if rel.startswith("reflect-local/settlers/") and rel.endswith(".py"):
+        return base == "check_questions.py"
+    if rel == "sgconfig.yml" or (rel.startswith("contracts/") and rel.endswith((".yml", ".yaml"))):
+        return base == "check_contracts.py"
+    return base in _LOCAL_SCOPED_GATES.get(rel, ())
+
+
 def _is_global_fallback(rel):
-    return rel in _GLOBAL_FALLBACK_FILES or any(rel.startswith(p) for p in _GLOBAL_FALLBACK_PREFIXES)
+    if rel in _GLOBAL_FALLBACK_FILES or any(rel.startswith(p) for p in _GLOBAL_FALLBACK_PREFIXES):
+        return True
+    if rel in _LOCAL_SCOPED_GATES:
+        return False
+    if rel.startswith("reflect-local/settlers/") and rel.endswith(".py"):
+        return False
+    return rel.startswith(("reflect-local/", ".github/"))
+
+
+def _classify_question_path(rel, qprefix, docs_set, readmes_set):
+    if qprefix and rel.startswith(qprefix) and rel.endswith(".md"):
+        return "question"
+    if rel.startswith("reflect-local/settlers/") and rel.endswith(".py"):
+        return "settler"
+    if rel in readmes_set or (rel in docs_set and rel != "PRINCIPLES.md"):
+        return "ignore"
+    return "full"
+
+
+def affected_questions(changed_paths, question_texts, knob_values=None):
+    """Return subset of question paths impacted by `changed_paths`, or `None` for fail-closed full run."""
+    if changed_paths is None:
+        return None
+    normed = [_norm(p) for p in changed_paths if _norm(p)]
+    if not normed:
+        return set()
+    qdir = _norm(_knob_val("REFLECT_QUESTIONS", knob_values)).rstrip("/")
+    qprefix = (qdir + "/") if qdir else ""
+    docs_set = set(_split_list(_knob_val("REFLECT_DOCS", knob_values)))
+    readmes_set = set(_split_list(_knob_val("REFLECT_READMES", knob_values)))
+    settlers: list[str] = []
+    picked: set[str] = set()
+    for rel in normed:
+        kind = _classify_question_path(rel, qprefix, docs_set, readmes_set)
+        if kind == "question":
+            picked.add(rel)
+        elif kind == "settler":
+            settlers.append(rel)
+        elif kind == "full":
+            return None
+    if settlers:
+        picked.update(
+            _norm(qp) for qp, qt in (question_texts or {}).items()
+            if any(s in (qt or "") for s in settlers)
+        )
+    return picked
 
 
 def affected_plan(changed_paths, phase_gates, knob_values=None):
@@ -114,7 +173,9 @@ def affected_plan(changed_paths, phase_gates, knob_values=None):
     kp = _knob_paths(knob_values)
     selected_files = {
         g["file"] for g in gates_list
-        if any(_matches_knob(rel, set(g.get("knobs") or ()), kp) or _matches_scope(rel, g.get("scopes") or ())
+        if any(_matches_knob(rel, set(g.get("knobs") or ()), kp)
+               or _matches_scope(rel, g.get("scopes") or ())
+               or _extra_gate_match(rel, g["file"])
                for rel in normed)
     }
     selected = [g for g in gates_list if g["file"] in selected_files]
@@ -216,6 +277,18 @@ def _cases():
          lambda: affected_plan([".github/workflows/gates.yml"], fake_gates)["full_fallback"]
                  and _parse_porcelain(f"R  dst.md\0questions/01-{chr(0x4F60) + chr(0x597D)}.md\0")
                  == ["dst.md", f"questions/01-{chr(0x4F60) + chr(0x597D)}.md"]),
+        ("★ impact.scoped_local_and_affected_questions",
+         lambda: (not affected_plan(["reflect-local/settlers/q81.py"], fake_gates)["full_fallback"]
+                  and names(affected_plan(["reflect-local/settlers/q81.py"], fake_gates))
+                  == {"check_questions.py", "check_lint.py", "check_secrets.py"}
+                  and affected_questions(["questions/81-a.md"], {"questions/81-a.md": "", "questions/01-b.md": ""}, knob_values={})
+                  == {"questions/81-a.md"}
+                  and affected_questions(["reflect-local/settlers/q81.py"],
+                                         {"questions/81-a.md": "reflect-local/settlers/q81.py", "questions/01-b.md": ""},
+                                         knob_values={})
+                  == {"questions/81-a.md"}
+                  and affected_questions(["README.md"], {"questions/01-b.md": ""}, knob_values={}) == set()
+                  and affected_questions(["FACTS.json"], {"questions/01-b.md": ""}, knob_values={}) is None)),
     ]
 
 
