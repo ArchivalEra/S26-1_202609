@@ -22,7 +22,7 @@ disable-model-invocation: true
 - **固定运行时**：
   - `PPOCR_PYTHON=/mnt/hdd/handwriting_lab/ppocr_env/bin/python`（加 `PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True FLAGS_use_mkldnn=0`，CPU + `enable_mkldnn=False`）。
   - `OCR_VL_BIN=/home/archivalera/.local/bin/ocr`（`-m spotting` 仅作首轮行文本核对）。
-  - `PYMUPDF_PYTHON=/home/archivalera/.local/bin/python3`（`pymupdf` 几何测量、`check_layout.py` 与 A4 PDF 打包）。
+  - `PYMUPDF_PYTHON=/usr/bin/python3`（`pymupdf` 几何测量、`check_layout.py` 与 A4 PDF 打包）。
   - `/usr/bin/python3`（`PIL`、`numpy`、`scipy`、`matplotlib`；运行渲染、绘图、提取与 `glyph_workbench.py`）。
   - `LIBREOFFICE_BIN=/opt/libreoffice26.8/program/soffice`（将无水印 `base_docx` 转为 `200 DPI` `base_pages`）。
 
