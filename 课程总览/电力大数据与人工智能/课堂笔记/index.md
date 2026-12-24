@@ -3,7 +3,7 @@ id: okf.course.power_bigdata_ai.notes.index
 name: 课堂笔记
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-12-18"
+last_updated: "2026-12-24"
 sources:
 ---
 
@@ -26,3 +26,4 @@ sources:
 | 2026-12-01 | Embedded/LightGBM 特征筛选与电网实用动态安全域 | [12-01 LightGBM 与电网安全域](./12-01-LightGBM与电网安全域.md) |
 | 2026-12-08 | 实用动态安全域（PDSR）SVM 拟合与安全裕度、增量学习 15 分钟更新及检修计划迁移 | [12-08 动态安全域更新与迁移](./12-08-动态安全域更新与迁移.md) |
 | 2026-12-15 | 动态安全域迁移（MMD 与 SMO）收尾及深度学习暂态评估导论 | [12-15 动态安全域迁移与深度学习暂态评估导论](./12-15-安全域迁移与评估.md) |
+| 2026-12-22 | 深度学习暂态评估收尾（FNN/CNN/RNN、BP、离线四步、表 7-3 与结构保留 DBN） | [12-22 深度学习与暂态评估](./12-22-深度学习与暂态评估.md) |
