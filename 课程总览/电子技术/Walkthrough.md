@@ -3,7 +3,7 @@ id: okf.course.electronics.walkthrough
 name: Walkthrough
 type: Guide
 spec_version: "0.2"
-last_updated: "2026-12-18"
+last_updated: "2026-12-24"
 ---
 
 # Walkthrough
@@ -455,3 +455,5 @@ last_updated: "2026-12-18"
 - **边沿触发器波形**：先标定上升沿/下降沿采样时刻，再按特性方程 $Q^{n+1}=J\overline{Q}^n+\overline{K}Q^n$ 与 $Q^{n+1}=D$ 逐拍画波形。
 
 → [详细：小测验主观题讲评与数电总复习（12-16）](./课堂笔记/12-16-小测验与数电复习.md)
+
+> **课程状态**：**已结课**（2026-12-24 确认，全部正课与总复习收口，转入备考阶段）。
