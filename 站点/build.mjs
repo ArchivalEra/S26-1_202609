@@ -723,6 +723,7 @@ const NAV_STRUCTURE = [
         path: "课程总览/电机学/index.md",
         children: [
           { label: "Walkthrough", path: "课程总览/电机学/Walkthrough.md" },
+          { label: "备考", path: "课程总览/电机学/备考.md" },
           { label: "作业", path: "课程总览/电机学/作业/index.md",
             children: [
               { label: "09-22-第1章客观题", path: "课程总览/电机学/作业/09-22-第1章客观题.md" },
@@ -789,6 +790,7 @@ const NAV_STRUCTURE = [
               { label: "12-17-晚-同步电机并网", path: "课程总览/电机学/课堂笔记/12-17-晚-同步电机并网.md" },
               { label: "12-18-电枢反应与调相机", path: "课程总览/电机学/课堂笔记/12-18-电枢反应与调相机.md" },
               { label: "12-24-同步电抗与双反应理论", path: "课程总览/电机学/课堂笔记/12-24-同步电抗与双反应理论.md" },
+              { label: "12-25-功角特性与功率调节", path: "课程总览/电机学/课堂笔记/12-25-功角特性与功率调节.md" },
             ]
           },
           { label: "原始资料", path: "课程总览/电机学/原始资料/index.md" }

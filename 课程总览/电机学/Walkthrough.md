@@ -265,3 +265,13 @@ $H$、$B$、$\Phi$、$\Psi$、$R_m$、$\mu_0$、$p_{Fe}$ 这些记号的意思�
 - **凸极机双反应理论与电抗排序**：拆为直/交轴分量得 $X_d = X_{ad}+X_\sigma$、$X_q = X_{aq}+X_\sigma$，必记 **$X_d > X_q > X_\sigma$**；隐极机是凸极机特例（$X_d=X_q$），凸极机功角特性多出一项 $\sin 2\theta$ 的磁阻功率。
 
 → [详细：同步电抗与双反应理论（12-24）](./课堂笔记/12-24-同步电抗与双反应理论.md) ｜ [§5.4 同步发电机电势方程及同步电抗（6 题）](./作业/5.4电势方程与同步电抗.md) ｜ [§4.2.2-3 同步发电机功率特性及功率调节（10 题）](./作业/4.2.2-3功率特性与调节.md) ｜ [期末主观题练习（25 题）](./作业/期末主观题练习25题.md) ｜ [期末客观题练习（132 题）](./作业/期末客观题练习132题.md)
+
+## 12-25：功角特性、静态稳定、无功调节与 V 形曲线
+
+**带走这三条**：
+
+- **习题 `12-1` 与功率/转矩平衡**：隐极机忽略 $r_a$ 先算相值与基值 $Z_B$ 得 $E_0 \approx 17245\ \text{V}$、$\Psi \approx 73.67^\circ$（$\delta \approx 36.80^\circ$）；电机内主电抗 $X_a$ 越大代表电枢反应越强；有功调节靠原动机 $P_1 \uparrow \to \delta \uparrow \to P_{\mathrm{M}} \uparrow$（`AGC`）。
+- **静态稳定判据与整步功率**：小扰动判稳看 $P_{ss} = \dfrac{\mathrm{d}P_{\mathrm{M}}}{\mathrm{d}\delta} > 0$（隐极机 $0 \le \delta < 90^\circ$ 稳定，$\delta = 0$ 最稳，$\delta_N \approx 25^\circ\sim 35^\circ$，理论过载能力 $k_m > 1.7$）。
+- **无功调节与 V 形曲线**：并网后调 $I_f$ 改无功（$P$ 不变必写！）；$I_f \uparrow \implies \delta \downarrow, P_{ss} \uparrow, Q_L \uparrow$（限 $I_a, I_f$），$I_f \downarrow \implies \delta \uparrow, P_{ss} \downarrow, Q_C \uparrow$（限 $I_a, P_{ss}$）；V 形曲线纵轴交流 $I_a$、横轴直流 $I_f$，实验须先定有功再找最低点。
+
+→ [详细：功角特性与功率调节（12-25）](./课堂笔记/12-25-功角特性与功率调节.md)
