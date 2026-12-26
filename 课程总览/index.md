@@ -3,13 +3,13 @@ id: okf.semester.catalog_index
 name: 课程总览
 type: CatalogIndex
 spec_version: "0.2"
-last_updated: "2026-12-25"
+last_updated: "2026-12-26"
 sources:
 ---
 
 # 课程总览
 
-本学期共九门课程。
+本学期共九门课程（各课 `Walkthrough.md` 小标题已统一为完整 `202x-xx-xx` 时间戳或纯非数字序号格式）。
 
 | 课程 | 入口 | 说明 |
 | :--- | :--- | :--- |

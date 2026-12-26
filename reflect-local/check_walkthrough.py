@@ -24,6 +24,8 @@ _ZH_DIGITS = "".join(map(chr, (0x96F6, 0x4E00, 0x4E8C, 0x4E09, 0x56DB, 0x4E94, 0
 _ZH_TEN = chr(0x5341)
 # PINNED: protocol marker / repo-specific station heading markers
 _ZH_STATION = chr(0x7B2C) + "{}" + chr(0x7AD9)
+_FULL_DATE_RE = re.compile(r"^202\d-\d{2}-\d{2}(?:\s|｜|$)")
+_ARABIC_STATION_RE = re.compile(chr(0x7B2C) + r"\s*\d+\s*" + chr(0x7AD9))
 
 
 def _managed_files(repo):
@@ -133,6 +135,29 @@ def problems(repo=REPO, files=None):
     return out
 
 
+def heading_problems(repo=REPO, files=None):
+    """返回 `(course, heading, hint)` 列表；校验小标题时间戳格式一致性。"""
+    rels = sorted(files) if files is not None else _managed_files(repo)
+    wt_by_course = _collect_walkthroughs(repo, rels)
+    out = []
+    for course, wt_text in sorted(wt_by_course.items()):
+        headings = [ln[3:].strip() for ln in wt_text.splitlines() if ln.startswith("## ") and ln[3:].strip()]
+        has_full_date = any(_FULL_DATE_RE.match(h) for h in headings)
+        for h in headings:
+            if has_full_date:
+                if (h[0].isdigit() and not _FULL_DATE_RE.match(h)) or _ARABIC_STATION_RE.match(h):
+                    out.append((
+                        course, h,
+                        "该 Walkthrough 采用完整时间戳格式，小标题须统一为 `## 202x-xx-xx ｜ ...`（禁短日期 `MM-DD` 或混用「第 N 站」）",
+                    ))
+            elif h[0].isdigit():
+                out.append((
+                    course, h,
+                    "该 Walkthrough 未使用 `202x-xx-xx` 时间戳开头，禁止任何数字开头的小标题（请改为中文序号或主题名）",
+                ))
+    return out
+
+
 def run(_argv):
     """PINNED: 本闸门的中文报告面向仓库维护者单人排查使用，不属于面向终端的通用英文核心消息。"""
     root = os.path.join(REPO, COURSES_DIR)
@@ -145,15 +170,21 @@ def run(_argv):
         print("Walkthrough 闸门：未发现任何课程 Walkthrough.md（配置或收集异常）")
         return 1
     probs = problems(REPO, files=rels)
-    if not probs:
-        print(f"Walkthrough 闸门：OK（{len(wt_courses)} 门已建课程的受管笔记与作业全数覆盖）")
+    hprobs = heading_problems(REPO, files=rels)
+    if not probs and not hprobs:
+        print(f"Walkthrough 闸门：OK（{len(wt_courses)} 门已建课程的受管笔记与作业全数覆盖，小标题格式一致）")
         return 0
-    print(f"Walkthrough 闸门：{len(probs)} 篇未在所属课程 Walkthrough.md 规范登记")
-    for course, rel in probs:
-        print(
-            f"  · [{course}] {rel} -> 需在 {COURSES_DIR}/{course}/{WALKTHROUGH} "
-            "新建含对应 MM-DD 或第X站的 ## 小节（带「- 」要点）并挂入该文件链接（禁止只把裸链接拼在旧节末尾）"
-        )
+    if probs:
+        print(f"Walkthrough 闸门：{len(probs)} 篇未在所属课程 Walkthrough.md 规范登记")
+        for course, rel in probs:
+            print(
+                f"  · [{course}] {rel} -> 需在 {COURSES_DIR}/{course}/{WALKTHROUGH} "
+                "新建含对应 MM-DD 或第X站的 ## 小节（带「- 」要点）并挂入该文件链接（禁止只把裸链接拼在旧节末尾）"
+            )
+    if hprobs:
+        print(f"Walkthrough 闸门：{len(hprobs)} 条小标题不符合时间戳格式规范")
+        for course, heading, hint in hprobs:
+            print(f"  · [{course}] ## {heading} -> {hint}")
     return 1
 
 
@@ -226,6 +257,25 @@ def _cases():
             and _with_tree({wt_rel: good_wt, c_rel: "# 20\n"}, lambda d, fs: problems(d, files=fs) == [])
         )
 
+    def heading_date_mode_enforced():
+        wt_ok = "# WT\n\n## 2026-12-17 ｜ A\n\n- p\n\n## 符号卡\n"
+        wt_short = "# WT\n\n## 2026-12-17 ｜ A\n\n## 12-18：B\n"
+        wt_mixed = "# WT\n\n## 2026-12-17 ｜ A\n\n## 第 20 站：B（12-18）\n"
+        return (
+            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
+            and _with_tree({wt_rel: wt_short}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+            and _with_tree({wt_rel: wt_mixed}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+        )
+
+    def heading_nondate_mode_enforced():
+        s1 = _ZH_STATION.format(_zh_int(1))
+        wt_ok = f"# WT\n\n## {s1} · A\n"
+        wt_bad = f"# WT\n\n## {s1} · A\n\n## 12-17：B\n"
+        return (
+            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
+            and _with_tree({wt_rel: wt_bad}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+        )
+
     return [
         ("covered_notes_and_homework_pass", covered_passes),
         ("missing_note_caught", missing_note_caught),
@@ -234,6 +284,8 @@ def _cases():
         ("missing_homework_caught", missing_homework_caught),
         ("course_without_walkthrough_exempt", course_without_walkthrough_exempt),
         ("cross_station_checked", cross_station_checked),
+        ("heading_date_mode_enforced", heading_date_mode_enforced),
+        ("heading_nondate_mode_enforced", heading_nondate_mode_enforced),
     ]
 
 

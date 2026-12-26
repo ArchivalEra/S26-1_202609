@@ -3,7 +3,7 @@ id: okf.course.electronics.walkthrough
 name: Walkthrough
 type: Guide
 spec_version: "0.2"
-last_updated: "2026-12-24"
+last_updated: "2026-12-26"
 ---
 
 # Walkthrough
@@ -446,7 +446,7 @@ last_updated: "2026-12-24"
 
 → [详细：模电总复习与核心电路（12-14）](./课堂笔记/12-14-模电总复习与核心电路.md)
 
-## 12-16：小测验主观题讲评与数电总复习
+## 2026-12-16 ｜ 小测验主观题讲评与数电总复习
 
 **带走这三条**：
 
