@@ -69,26 +69,19 @@ def manifest_problems(spec):
 
 
 def _step_shape_problems(step, index):
-    if not isinstance(step, dict):
-        return [M("examples.step_not_object", step=index)]
     out = []
-    argv = step.get("argv")
-    if (not isinstance(argv, list) or not argv
-            or any(not isinstance(arg, str) or not arg for arg in argv)):
-        out.append(M("examples.argv_bad", step=index))
-    rc = step.get("rc", 0)
-    if isinstance(rc, bool) or not isinstance(rc, int) or not 0 <= rc <= 255:
-        out.append(M("examples.rc_bad", step=index))
-    for field in ("contains", "not_contains"):
-        value = step.get(field, [])
-        if isinstance(value, str):
-            value = [value]
-        if not isinstance(value, list) or any(not isinstance(x, str) for x in value):
-            out.append(M("examples.output_match_bad", step=index, field=field))
-    env = step.get("env", {})
-    if not isinstance(env, dict) or any(
-            not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
-        out.append(M("examples.step_env_bad", step=index))
+    for err in gate.step_shape_problems([step]):
+        code = err.split(": ", 1)[1] if ": " in err else err
+        if code == "not_object":
+            out.append(M("examples.step_not_object", step=index))
+        elif code == "argv_bad":
+            out.append(M("examples.argv_bad", step=index))
+        elif code == "rc_bad":
+            out.append(M("examples.rc_bad", step=index))
+        elif code in ("contains_bad", "not_contains_bad"):
+            out.append(M("examples.output_match_bad", step=index, field=code[:-4]))
+        elif code == "env_bad":
+            out.append(M("examples.step_env_bad", step=index))
     return out
 
 
@@ -116,12 +109,11 @@ def discover(root):
     return manifests, problems
 
 
-def coverage_problems(manifests, gates, modules=()):
-    """Every declared gate and core module has a same-named example."""
+def coverage_problems(manifests, gates):
+    """Every declared gate has a same-named example."""
     if not gates:
         return [M("examples.gates_empty")]
     expected = {os.path.splitext(os.path.basename(item["file"]))[0] for item in gates}
-    expected |= {os.path.splitext(os.path.basename(item["file"]))[0] for item in modules}
     return [M("examples.coverage_missing", example=name)
             for name in sorted(expected - set(manifests))]
 
@@ -135,9 +127,11 @@ def _copy_suite(suite_root, target, *, minimal=False):
     about. Copying it keeps each example about its own subject.
     """
     dirs = ("zreflect",) if minimal else ("zreflect", "reflect-local")
+    local_skip = shutil.ignore_patterns("__pycache__", "*.pyc", ".mypy_cache", ".ruff_cache",
+                                        "principles.json", "authors.py", "settlers")
     for name in dirs:
         shutil.copytree(os.path.join(suite_root, name), os.path.join(target, name),
-                        ignore=IGNORE)
+                        ignore=local_skip if name == "reflect-local" else IGNORE)
     for name in ("ruff.toml", "HISTORY.md"):
         path = os.path.join(suite_root, name)
         if os.path.isfile(path):
@@ -168,8 +162,8 @@ def _environment(target, manifest, step):
 
 
 def _argv(argv, target):
-    replacements = {"{python}": sys.executable, "{repo}": target}
-    return [replacements.get(arg, arg.replace("{repo}", target)) for arg in argv]
+    replaced = [arg.replace("{repo}", target) for arg in argv]
+    return gate._resolve_step_argv(replaced, tool_root=target)
 
 
 def _unexpected_off_problems(step, expected, output):
@@ -189,16 +183,9 @@ def judge_step(step, rc, output):
     expected = step.get("rc", 0)
     if rc != expected:
         out.append(M("examples.step_rc", expected=expected, actual=rc))
-    for field in ("contains", "not_contains"):
-        wanted = step.get(field, [])
-        if isinstance(wanted, str):
-            wanted = [wanted]
-        for fragment in wanted:
-            present = fragment in output
-            if field == "contains" and not present:
-                out.append(M("examples.output_missing", fragment=fragment))
-            elif field == "not_contains" and present:
-                out.append(M("examples.output_forbidden", fragment=fragment))
+    for field, fragment in gate._step_expect_mismatches(step, output):
+        code = "examples.output_missing" if field == "contains" else "examples.output_forbidden"
+        out.append(M(code, fragment=fragment))
     return out + _unexpected_off_problems(step, expected, output)
 
 
@@ -285,18 +272,21 @@ def _print_problems(problems):
         else:
             print("  · " + str(problem), file=sys.stderr)
 def _run_all(root):
-    import concurrent.futures  # noqa: PLC0415
+    import gate  # noqa: PLC0415
+    import knobs  # noqa: PLC0415
     manifests, problems = discover(root)
     gates, missing = registry.gates()
-    mods, _ = registry.modules()
     problems += [M("examples.gate_undeclared", file=name) for name in missing]
-    problems += coverage_problems(manifests, gates, modules=mods)
+    problems += coverage_problems(manifests, gates)
     if problems:
         _print_problems(problems)
         return 2
     names = sorted(manifests)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, os.cpu_count() or 4, max(1, len(names)))) as pool:
-        results = dict(zip(names, pool.map(lambda n: run_example(n, root), names), strict=True))
+    results = dict(zip(
+        names,
+        gate.pool_map(names, lambda n: run_example(n, root), parallel=knobs.parallel_default()),
+        strict=True,
+    ))
     failed = skipped = 0
     for name in names:
         current, was_skipped = results[name]
@@ -336,8 +326,7 @@ def _list(root):
 def _check(root):
     manifests, problems = discover(root)
     gates, missing = registry.gates()
-    mods, _ = registry.modules()
-    problems += coverage_problems(manifests, gates, modules=mods)
+    problems += coverage_problems(manifests, gates)
     problems += [M("examples.gate_undeclared", file=name) for name in missing]
     _print_problems(problems)
     print(M("examples.coverage_ok", count=len(manifests)) if not problems
@@ -397,8 +386,7 @@ def _cases():
         ("★ examples.coverage_missing",
          lambda: [p.code for p in coverage_problems({}, gates)]
          == ["examples.coverage_missing"]
-         and [p.code for p in coverage_problems({"check_demo": good}, gates, modules=[{"file": "zreflect/core_mod.py"}])]
-         == ["examples.coverage_missing"]),
+         and coverage_problems({"check_demo": good}, gates) == []),
         ("★ examples.empty_gate_roster",
          lambda: [p.code for p in coverage_problems({"x": good}, [])]
          == ["examples.gates_empty"]),

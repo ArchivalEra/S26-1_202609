@@ -17,7 +17,7 @@ from i18n import M  # noqa: E402
 
 _DEFAULT_NAKED_MIN = int(knobs.REGISTRY["REFLECT_NAKED_MIN"][1])
 _STATE_DOC = "STATE.md"
-_FENCE = re.compile(r"^(`{3,}|~{3,})")
+_INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _SHAPE_PATTERNS = (
     r"\bv?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9._-]+)?\b",
     r"\b\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?\b",
@@ -34,7 +34,7 @@ def _bare_min():
     try:
         return int(val)
     except ValueError:
-        raise SystemExit(fatal(M("facts.bad_bare_min", value=val, default=_DEFAULT_NAKED_MIN))) from None
+        raise SystemExit(fatal(M("facts.bad_bare_min", value=val))) from None
 
 
 def _number_lines(doc_text):
@@ -44,17 +44,17 @@ def _number_lines(doc_text):
     return out
 
 
+def _strip_inline_code(line):
+    return _INLINE_CODE_RE.sub("", line)
+
+
 def _line_unaccounted(line, lineno, f, bm, known, strip_re, doc_name=_STATE_DOC):
+    del f
     cleaned = strip_re.sub(" ", line)
-    cites = doc.CITE_RE.findall(cleaned)
-    cited_vals = {
-        v for k in cites
-        if k in f and isinstance((v := ledger.value_of(f[k])), int) and not isinstance(v, bool)
-    }
     out = []
     for tok in re.findall(r"(?<![\w.])\d+\b", cleaned):
         val = int(tok)
-        if val < bm or val in known or val in cited_vals:
+        if val < bm or val in known:
             continue
         out.append(M("facts.bare_number_unaccounted", file=doc_name, line=lineno, number=tok))
     return out
@@ -74,7 +74,7 @@ def _cite_problems(doc_or_nlines, f, doc_name=_STATE_DOC):
     nlines = _number_lines(doc_or_nlines) if isinstance(doc_or_nlines, str) else doc_or_nlines
     return [M("facts.missing_key_cite", file=doc_name, line=i, key=k)
             for i, line in nlines
-            for k in doc.CITE_RE.findall(re.sub(r"`[^`]*`", "", line)) if k not in f]
+            for k in doc.CITE_RE.findall(_strip_inline_code(line)) if k not in f]
 
 
 def _copied_fact_problems(f, nlines, bm, doc_name=_STATE_DOC):
@@ -83,8 +83,9 @@ def _copied_fact_problems(f, nlines, bm, doc_name=_STATE_DOC):
         v = ledger.value_of(entry)
         if isinstance(v, bool) or not isinstance(v, int) or v < bm:
             continue
+        pat = re.compile(rf"(?<![\w.]){re.escape(str(v))}(?![\w]|\.\d)")
         for i, line in nlines:
-            if str(v) in line and ("[[%s]]" % k) not in line:
+            if pat.search(line) and ("[[%s]]" % k) not in _strip_inline_code(line):
                 out.append(M("facts.copied_value", file=doc_name, line=i, value=v, key=k))
     return out
 
@@ -137,7 +138,7 @@ def _scan_doc_item(doc_name, argv, f, single_doc, homes=()):
     if not os.path.exists(p):
         if single_doc and argv:
             return None, None, fatal(M("facts.doc_missing", path=p))
-        return [], None, 0
+        return [], None, None
     text = open(p, encoding="utf-8").read()
     probs = []
     if ledger.BLOCK_BEGIN in text and ledger.BLOCK_END in text:
@@ -169,15 +170,14 @@ def run(argv):
     if err:
         return fatal(err)
     f = ledger.facts_of(led)
-    probs, loaded, scanned = [], {}, 0
+    probs, loaded = [], {}
     for doc_name in docs:
         dprobs, text, err_rc = _scan_doc_item(doc_name, argv, f, len(docs) == 1, homes)
         if err_rc is not None:
             return err_rc
         if text is None:
-            probs.append(M("facts.doc_missing", path=gate.repo_path(doc_name)))
+            probs.append(M("facts.doc_missing", path=doc_name))
             continue
-        scanned += 1
         loaded[doc_name] = text
         probs += dprobs
     import trust  # noqa: PLC0415
@@ -185,11 +185,12 @@ def run(argv):
     probs += [M("facts.doc_missing", path=name) for name, _ in homes if name not in seen_names]
     probs += trust.check_principles_repo(repo())
     probs += trust.check_knobs_anchor(repo())
-    return finish(M("facts.title"), probs, M("facts.ok", count=len(f), docs=scanned))
+    return finish(M("facts.title"), probs, M("facts.ok", count=len(f)))
 
 
 def _cases():
     led = {"facts": {"count": {"value": 4752, "cmd": "c"}}}
+    n_led = {"facts": {"n": {"value": 100, "cmd": "c"}}}
     good = "no bare numbers.\n" + ledger.render_block(led)
     fifty = {"facts": {"n": {"value": 50, "cmd": "c"}}}
     unacc_code = "facts.bare_number_unaccounted"
@@ -204,6 +205,21 @@ def _cases():
          == ["facts.block_mismatch"]),
         ("★ facts.copied_value",
          lambda: [p.code for p in problems(led, "speed is 4752\n" + ledger.render_block(led), bare_min=_DEFAULT_NAKED_MIN)]
+         == ["facts.copied_value"]),
+        ("★ facts.copied_value_word_boundary",
+         lambda: _copied_fact_problems({"n": {"value": 100, "cmd": "c"}}, [(1, "1000 2100 100.5 v100")], 10) == []
+         and [p.code for p in _copied_fact_problems({"n": {"value": 100, "cmd": "c"}}, [(1, "count is 100.")], 10)]
+         == ["facts.copied_value"]),
+        ("★ facts.inline_code_cite_consistent",
+         lambda: _cite_problems("doc says `[[nope]]`", led["facts"]) == []
+         and [p.code for p in _unaccounted_numbers(
+             {"n": {"value": 100, "cmd": "c"}, "other": {"value": 200, "cmd": "c"}},
+             10, [(1, "example `[[n]]` vs 999")])] == [unacc_code]
+         and [p.code for p in _line_unaccounted(
+             "example `[[n]]` 100", 1, n_led["facts"], 10, set(), re.compile("(?!)"))]
+         == [unacc_code]
+         and [p.code for p in problems(
+             n_led, "example `[[n]]` 100\n" + ledger.render_block(n_led), bare_min=10)]
          == ["facts.copied_value"]),
         ("★ facts.missing_key_cite",
          lambda: [p.code for p in problems(led, "see [[nope]]\n" + ledger.render_block(led), bare_min=_DEFAULT_NAKED_MIN)]
@@ -243,7 +259,42 @@ def _cases():
          lambda: not i18n.a_pack_lang()
          or "line" in i18n.load_pack(i18n.a_pack_lang()).get("facts.bare_number_unaccounted", "")),
         ("★ facts.bad_naked_min_fatals", lambda: _bad_naked_min_fatals_ok()),
+        ("★ facts.missing_doc_reported", lambda: _missing_doc_reported_ok()),
     ]
+
+
+def _missing_doc_reported_ok():
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    from unittest.mock import patch  # noqa: PLC0415
+
+    import trust  # noqa: PLC0415
+    led = {"facts": {"n": {"value": 1, "cmd": "c"}}}
+    with tempfile.TemporaryDirectory() as td:
+        with open(os.path.join(td, knobs.REGISTRY["REFLECT_FACTS"][1]), "w", encoding="utf-8") as fh:
+            fh.write("{}\n")
+        with open(os.path.join(td, "EXISTS.md"), "w", encoding="utf-8") as fh:
+            fh.write("clean doc\n")
+        seen = []
+        real_scan = _scan_doc_item
+
+        def fake_scan(doc_name, argv, f, single_doc, homes=()):
+            seen.append(doc_name)
+            return real_scan(doc_name, argv, f, single_doc, homes)
+
+        buf = io.StringIO()
+        with (patch.object(gate, "GATE_REPO", td),
+              patch.object(knobs, "docs_names", return_value=["MISSING.md", "EXISTS.md"]),
+              patch.object(doc, "accepts_principles", return_value=False),
+              patch.object(ledger, "load_or_fatal", return_value=led),
+              patch.object(ledger, "block_homes", return_value=([], None)),
+              patch.object(trust, "check_principles_repo", return_value=[]),
+              patch.object(trust, "check_knobs_anchor", return_value=[]),
+              patch.dict(sys.modules[__name__].__dict__, {"_scan_doc_item": fake_scan}),
+              contextlib.redirect_stderr(buf)):
+            rc = run([])
+        return rc == 1 and seen == ["MISSING.md", "EXISTS.md"] and "MISSING.md" in buf.getvalue()
 
 
 def _bad_naked_min_fatals_ok():

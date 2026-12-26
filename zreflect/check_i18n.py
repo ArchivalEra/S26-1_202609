@@ -15,20 +15,11 @@ import knobs  # noqa: E402
 from gate import fatal, finish, main_selftest_or, meta, repo  # noqa: E402
 from i18n import CJK_LO, LINE_BREAKS, M, han  # noqa: E402
 
-DEFAULT_ROOTS = ("zreflect", "reflect-local")
+DEFAULT_ROOTS = ("zreflect",)
 KNOB = "REFLECT_I18N_ROOT"
 PINNED_MARK = "PINNED:"
 PROSE_MARKS = ("\u2605", "\u00b7", "\u2139", "\u26a0", "\ufe0f",
                "\u2192", "\u2190", "\u2194", "\u2026", "\u00a7")
-# PINNED: Criterion vocabulary markers exempted from ASCII-prose check.
-PROSE_EXEMPT = (
-    "历史|退役|留档|曾经的|当年的|当时的|之前那份|此前|当时|收口前",
-    "|已翻案|更正|是错的|误读|推翻|曾写|已作废|不再成立",
-    'heading.startswith("## 附")',
-    "sha|hash|校验|指纹",
-    "for sep in (" + chr(0x3002),
-)
-cjk = han
 
 
 def non_ascii_prose(text):
@@ -37,13 +28,9 @@ def non_ascii_prose(text):
             if ord(c) > 127 and c not in PROSE_MARKS]
 
 
-def prose_exempt(line):
-    """Return True if source `line` is an exempted protocol/regex line for prose checks."""
-    return any(mark in line for mark in PROSE_EXEMPT)
-
 _EXEMPT_CALLS = ("meta", "module_meta", "Rule", "compile",
                  "startswith", "endswith", "match", "search", "fullmatch", "find")
-_SEM_RE = re.compile(r'_Semantic\("([a-z][a-z0-9_.]+)"')
+_SEM_RE = re.compile(r'"(knobs\.sem\.[a-z0-9_.]+)"')
 _SELFTEST_CODE_PREFIXES = ("probe.", "gate.off.body")
 _PH = re.compile(r"%\(([A-Za-z_][A-Za-z0-9_]*)\)"
                  r"(?:[#0\-+ ]*)(?:\d+)?(?:\.\d+)?[hlL]?([diouxXeEfFgGcrsa])")
@@ -138,7 +125,7 @@ def _exempt_ids(tree, name, src):
 
 
 def _bare_text_problems(name, tree, src, doc_nodes=None, fixture_lines=None):
-    if not cjk(src) and not any(e in src for e in ("\\u", "\\U", "\\N")):
+    if not han(src) and not any(e in src for e in ("\\u", "\\U", "\\N")):
         return []
     out = []
     if doc_nodes is None:
@@ -151,7 +138,7 @@ def _bare_text_problems(name, tree, src, doc_nodes=None, fixture_lines=None):
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
             continue
         v = node.value
-        if not cjk(v) or id(node) in doc_nodes or id(node) in msg_consts or id(node) in exempt:
+        if not han(v) or id(node) in doc_nodes or id(node) in msg_consts or id(node) in exempt:
             continue
         if (node.lineno in fixture_lines
                 and re.match(r"^\s*(?:★\s*)?[a-z_][a-z0-9_]*(?:\.[a-z0-9_.]+)+", v)):
@@ -221,7 +208,7 @@ def _plain_english_problems(name, src, tree, doc_lines=None, fixture_lines=None,
     exempt_lines = fl | pl | doc_lines
     out = []
     for lineno, line in enumerate(src.splitlines(), 1):
-        if lineno in exempt_lines or line.isascii() or prose_exempt(line):
+        if lineno in exempt_lines or line.isascii():
             continue
         hits = non_ascii_prose(line)
         if hits:
@@ -232,7 +219,7 @@ def _plain_english_problems(name, src, tree, doc_lines=None, fixture_lines=None,
 
 
 def _fixture_literal_problems(name, tree, src=None):
-    if src is not None and not cjk(src) and not any(e in src for e in ("\\u", "\\U", "\\N")):
+    if src is not None and not han(src) and not any(e in src for e in ("\\u", "\\U", "\\N")):
         return []
     bodies = _cases_scope(tree)
     if not bodies:
@@ -246,7 +233,7 @@ def _fixture_literal_problems(name, tree, src=None):
     return [M("i18n_cover.fixture_literal", file=name, lineno=n.lineno, text=n.value[:40])
             for b in bodies for n in ast.walk(b)
             if isinstance(n, ast.Constant) and isinstance(n.value, str)
-            and cjk(n.value) and id(n) not in exempt]
+            and han(n.value) and id(n) not in exempt]
 
 
 def _extract_codes(tree, src):
@@ -290,14 +277,39 @@ def problems(paths):
     return _audit_paths(paths)[0]
 
 
+def _string_literals(tree, doc_nodes):
+    return {
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        and id(node) not in doc_nodes
+    }
+
+
+def _default_source_paths():
+    paths = list(gate.py_sources(gate.zdir()))
+    tmpl = os.path.join(gate.zdir(), "hook.py.tmpl")
+    if os.path.isfile(tmpl):
+        with open(tmpl, encoding="utf-8", errors="replace") as fh:
+            paths.append(("hook.py.tmpl", fh.read()))
+    return paths
+
+
 def used_codes(paths=None):
-    """Collect literal `M(...)` and `_Semantic(...)` codes emitted by suite sources."""
-    if paths is None:
-        paths = list(gate.py_sources(gate.zdir()))
-        hooks_dir = os.path.join(gate.tool_repo(), "reflect-local")
-        if os.path.isdir(hooks_dir):
-            paths += list(gate.py_sources(hooks_dir))
-    return _audit_paths(paths)[1]
+    """Collect literal `M(...)` and `knobs.sem.*` codes emitted by suite sources."""
+    return _audit_paths(_default_source_paths() if paths is None else paths)[1]
+
+
+def used_literals(paths=None):
+    """Collect all non-docstring string literals referenced in suite sources."""
+    refs: set[str] = set()
+    for _name, src in (_default_source_paths() if paths is None else paths):
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        doc_nodes, _ = _docstring_both(tree)
+        refs |= _string_literals(tree, doc_nodes)
+    return refs
 
 
 def _load_tables(langs, load):
@@ -342,6 +354,33 @@ def pack_coverage_problems(codes=None, loader=None, discovery=None):
         if missing:
             out.append(M("knobs.pack_missing_code", lang=lang,
                          count=len(missing), codes=", ".join(missing[:8])))
+    return out
+
+
+def pack_orphan_problems(refs=None, loader=None, discovery=None):
+    """Ensure every key in every served/installed pack is referenced by a source literal."""
+    load = loader if loader is not None else i18n.load_pack
+    refs = used_literals() if refs is None else set(refs)
+    try:
+        langs = list((discovery or i18n.installed_langs)())
+    except i18n.PacksUnreadable as e:
+        return [M("knobs.pack_unreadable", lang="*", error=e)]
+    served = () if discovery is not None else knobs.served_langs()
+    if served:
+        langs, err = _filter_served(langs, served, 1)
+        if err is not None:
+            return err
+    if not langs:
+        return []
+    tables, load_err = _load_tables(sorted(langs), load)
+    if load_err is not None:
+        return load_err
+    out = []
+    for lang, table in tables.items():
+        orphans = sorted(set(table) - refs)
+        if orphans:
+            out.append(M("knobs.pack_orphan_keys", lang=lang,
+                         count=len(orphans), keys=", ".join(orphans[:8])))
     return out
 
 
@@ -409,20 +448,21 @@ def _diff_packs(lang, ref_lang, ref, other):
 def run(argv=None):
     _ = argv
     configured = (knobs.raw(KNOB) or "").strip()
-    roots = [configured] if configured else list(DEFAULT_ROOTS)
-    paths = []
-    for root in roots:
-        d = repo(root) if configured else os.path.abspath(os.path.join(gate.tool_repo(), root))
-        found = gate.py_sources(d)
-        if not found and configured:
-            return fatal(M("i18n_cover.scan_empty_dir", root=root))
-        paths.extend(found)
-    if not paths:
-        return fatal(M("i18n_cover.scan_empty_dir", root=", ".join(roots)))
+    if configured:
+        roots = [configured]
+        paths = gate.py_sources(repo(configured))
+        if not paths:
+            return fatal(M("i18n_cover.scan_empty_dir", root=configured))
+    else:
+        roots = list(DEFAULT_ROOTS)
+        paths = _default_source_paths()
+        if not paths:
+            return fatal(M("i18n_cover.scan_empty_dir", root=", ".join(roots)))
     probs, codes = _audit_paths(paths)
     if not configured:
         probs += pack_sync_problems()
         probs += pack_coverage_problems(codes)
+        probs += pack_orphan_problems(used_literals(paths))
     return finish(M("i18n_cover.title"), probs, M("i18n_cover.ok", files=len(paths)))
 
 
@@ -439,7 +479,7 @@ def _null_output_has_no_cjk():
     if not table:
         return False
     with i18n.bind(i18n.NULL):
-        return all(not cjk(str(M(c, **_params_for(table[c])))) for c in sorted(table))
+        return all(not han(str(M(c, **_params_for(table[c])))) for c in sorted(table))
 
 
 def _packs_match_their_language():
@@ -454,7 +494,7 @@ def _packs_match_their_language():
         if not table:
             continue
         with i18n.bind(i18n.Catalog.load(lang, {lang: table})):
-            if any(cjk(str(M(c, **_params_for(table[c])))) for c in sorted(table)):
+            if any(han(str(M(c, **_params_for(table[c])))) for c in sorted(table)):
                 return False
         checked += 1
     return checked >= 1
@@ -466,7 +506,7 @@ def _real_packs_in_sync_ok():
     saved = os.environ.get("REFLECT_LANGS")
     os.environ["REFLECT_LANGS"] = ""
     try:
-        return pack_sync_problems() == [] and pack_coverage_problems() == []
+        return pack_sync_problems() == [] and pack_coverage_problems() == [] and pack_orphan_problems() == []
     finally:
         if saved is None:
             os.environ.pop("REFLECT_LANGS", None)
@@ -538,12 +578,17 @@ def _cases():
          lambda: [p.code for p in pack_sync_problems(
              discovery=lambda: ("de", "en"),
              loader=lambda _l: {"a": "english only"})] == ["knobs.pack_untranslated"]),
+        ("★ knobs.pack_orphan_keys_rejected",
+         lambda: [p.code for p in pack_orphan_problems(
+             refs={"a.b"}, discovery=lambda: ("en",),
+             loader=lambda _l: {"a.b": "used", "c.orphan": "unused"})]
+         == ["knobs.pack_orphan_keys"]),
     ]
 
 
 GATE = meta("language coverage gate",
             "zero-language core output via M(code) and optional language pack sync/coverage",
-            knobs=("REFLECT_I18N_ROOT",))
+            knobs=("REFLECT_I18N_ROOT", "REFLECT_I18N", "REFLECT_LANGS"))
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.i18n_cover"), _cases, run))

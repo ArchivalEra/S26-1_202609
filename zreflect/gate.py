@@ -113,31 +113,27 @@ def py_sources(base):
     return out
 
 
-def resolve_spec(argv, knob, default):
-    """Resolve spec path (`--spec` > `knob` > `default`) and return `(path, was_explicit)`."""
+def resolve_spec(argv, default):
+    """Resolve spec path (`--spec` > `default`) and return `(path, was_explicit)`."""
     for i, a in enumerate(argv):
         if a == "--spec":
             return (argv[i + 1] if i + 1 < len(argv) else ""), True
         if a.startswith("--spec="):
             return a[len("--spec="):], True
-    k = (knob or "").strip()
-    if k:
-        return k, True
     return default, False
 
 
 def load_spec(path):
-    """Load JSON spec at `path`; return `(data, error_msg_or_None)`."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh), None
-    except (OSError, ValueError) as e:
-        return None, i18n.M("gate.spec_unreadable", path=path, error=e)
+    """Load JSON spec object at `path`; return `(data, error_msg_or_None)`."""
+    data, err = knobs.load_json_dict(path)
+    if err is not None:
+        return None, i18n.M("gate.spec_unreadable", path=path, error=err)
+    return data, None
 
 
 def _resolve_gate_spec_name(argv, knob_name):
     """Resolve `(spec_name, explicit)` with `--spec` > `knobs.raw` > `REGISTRY` default."""
-    spec_arg, arg_explicit = resolve_spec(argv, "", knobs.REGISTRY[knob_name][1])
+    spec_arg, arg_explicit = resolve_spec(argv, knobs.REGISTRY[knob_name][1])
     if arg_explicit:
         return spec_arg, True
     raw_val = knobs.raw(knob_name)
@@ -170,11 +166,11 @@ def load_gate_spec(argv, knob_name, *, off_msg, missing_msg, broken_msg=None):
     return spec, spec_name, None
 
 
-def run_spec_gate(argv, knob_name, *, off_msg, missing_msg, broken_msg=None,
+def run_spec_gate(argv, knob_name, *, off_msg, missing_msg,
                   title, judge, ok_msg, check_shape=None):
     """Run a standard spec gate end-to-end (load -> shape -> judge -> emit skips -> finish)."""
     spec, spec_name, rc = load_gate_spec(
-        argv, knob_name, off_msg=off_msg, missing_msg=missing_msg, broken_msg=broken_msg,
+        argv, knob_name, off_msg=off_msg, missing_msg=missing_msg,
     )
     if rc is not None:
         return rc
@@ -289,10 +285,13 @@ def step_shape_problems(steps):
     return out
 
 
-def _resolve_step_argv(argv):
-    if argv[0] not in _PY_TOKENS:
-        return list(argv)
-    out = [sys.executable]
+def _is_py_token(head):
+    return (head in _PY_TOKENS or head == sys.executable
+            or os.path.basename(head).lower().startswith("python"))
+
+
+def _walk_py_argv(argv, py_head, map_tool):
+    out = [py_head]
     after_code = False
     for arg in argv[1:]:
         if after_code:
@@ -303,11 +302,18 @@ def _resolve_step_argv(argv):
             after_code = True
             continue
         norm = arg.replace("\\", "/")
-        out.append(os.path.join(tool_repo(), norm) if _STEP_TOOL_REL.fullmatch(norm) else arg)
+        out.append(map_tool(norm) if _STEP_TOOL_REL.fullmatch(norm) else arg)
     return out
 
 
-def _replay_env(env_extra=None):
+def _resolve_step_argv(argv, *, tool_root=None):
+    if argv[0] not in _PY_TOKENS:
+        return list(argv)
+    base = tool_repo() if tool_root is None else tool_root
+    return _walk_py_argv(argv, sys.executable, lambda norm: os.path.join(base, norm))
+
+
+def _replay_env(env_extra=None, *, bump_depth=True):
     env = dict(os.environ)
     try:
         raw_d = int(os.environ.get("EINFACHT_REPLAY_DEPTH", "0") or 0)
@@ -315,7 +321,8 @@ def _replay_env(env_extra=None):
         raw_d = 0
     if env_extra:
         env.update(env_extra)
-    env["EINFACHT_REPLAY_DEPTH"] = str(max(raw_d, _get_inproc_depth()) + 1)
+    base_d = max(raw_d, _get_inproc_depth())
+    env["EINFACHT_REPLAY_DEPTH"] = str(base_d + (1 if bump_depth else 0))
     return env
 
 
@@ -361,11 +368,8 @@ def _popen_capture(argv, timeout, cwd, env, shell_label):
     return proc.returncode, stdout
 
 
-def _exec_argv_once(argv, timeout, env_extra=None):
-    return _popen_capture(argv, timeout, GATE_REPO, _replay_env(env_extra), "exec")
-
-
-def _step_expect_mismatch(step, out):
+def _step_expect_mismatches(step, out):
+    bad: list[tuple[str, str]] = []
     for field, want_present in (("contains", True), ("not_contains", False)):
         val = step.get(field)
         if not val:
@@ -373,18 +377,29 @@ def _step_expect_mismatch(step, out):
         items = [val] if isinstance(val, str) else val
         for frag in items:
             if (frag in out) != want_present:
-                return f"{field} mismatch: {frag!r}"
-    return None
+                bad.append((field, frag))
+    return bad
 
 
-def _inproc_step_target(step):
-    if (threading.current_thread() is not threading.main_thread()
+def _step_expect_mismatch(step, out):
+    bad = _step_expect_mismatches(step, out)
+    if not bad:
+        return None
+    field, frag = bad[0]
+    return f"{field} mismatch: {frag!r}"
+
+
+def _is_plain_step(step):
+    return (step.get("rc", 0) == 0 and not step.get("env")
+            and not step.get("contains") and not step.get("not_contains"))
+
+
+def _inproc_target(argv, *, allow_inproc=True):
+    if (not allow_inproc
+            or threading.current_thread() is not threading.main_thread()
             or os.path.abspath(GATE_REPO) != os.path.abspath(tool_repo())):
         return None
-    if step.get("rc", 0) != 0 or step.get("env") or step.get("contains") or step.get("not_contains"):
-        return None
-    argv = step["argv"]
-    if len(argv) < 2 or not (argv[0] in _PY_TOKENS or argv[0] == sys.executable):
+    if len(argv) < 2 or not _is_py_token(argv[0]):
         return None
     rel = argv[1].replace("\\", "/")
     if not (_STEP_TOOL_REL.fullmatch(rel) and _is_ro_suite_call(rel, argv[2:])):
@@ -394,26 +409,9 @@ def _inproc_step_target(step):
 
 
 def _norm_cache_argv(argv):
-    if not argv:
-        return []
-    head = argv[0]
-    is_py = (head in _PY_TOKENS or head == sys.executable
-             or os.path.basename(head).lower().startswith("python"))
-    if not is_py:
+    if not argv or not _is_py_token(argv[0]):
         return list(argv)
-    out = ["{python}"]
-    after_code = False
-    for arg in argv[1:]:
-        if after_code:
-            out.append(arg)
-            continue
-        if arg in ("-c", "-m"):
-            out.append(arg)
-            after_code = True
-            continue
-        norm = arg.replace("\\", "/")
-        out.append(norm if _STEP_TOOL_REL.fullmatch(norm) else arg)
-    return out
+    return _walk_py_argv(argv, "{python}", lambda norm: norm)
 
 
 def _argv_cache_spec(argv):
@@ -432,10 +430,11 @@ def _cmd_cache_spec(cmd):
 
 
 def _bump_cache_stat(name):
-    if _INPROC_DATA is None:
-        return
-    stats = _INPROC_DATA.setdefault("cache_stats", {"hits": 0, "misses": 0})
-    stats[name] = stats.get(name, 0) + 1
+    with _MEMO_LOCK:
+        if _INPROC_DATA is None:
+            return
+        stats = _INPROC_DATA.setdefault("cache_stats", {"hits": 0, "misses": 0})
+        stats[name] = stats.get(name, 0) + 1
 
 
 def cache_stats():
@@ -446,6 +445,11 @@ def cache_stats():
         return dict(_INPROC_DATA.get("cache_stats", {"hits": 0, "misses": 0}))
 
 
+def _cache_active():
+    with _CACHE_MUTEX:
+        return _INPROC_CACHE is not None
+
+
 def _effective_subproc_timeout(timeout, heavy):
     if timeout is not None:
         return timeout
@@ -453,24 +457,20 @@ def _effective_subproc_timeout(timeout, heavy):
     return max(base, 30.0) if heavy else base
 
 
-def _run_plain_step_cached(step, timeout, bump_depth):
-    argv = step["argv"]
-    if _INPROC_CACHE is None:
-        return _exec_argv_once(_resolve_step_argv(argv), timeout)
-    key = _cache_key(_argv_cache_spec(argv))
-    hit, ev = _acquire_cache_slot(key)
-    if hit is not None:
+def _run_cached_slot(key, exec_fn):
+    hit, val, ev = _acquire_slot(_CACHE_MUTEX, _INPROC_CACHE, _INFLIGHT, key)
+    if hit:
         _bump_cache_stat("hits")
-        return hit
+        return val
+    if ev is None:
+        return exec_fn()
     _bump_cache_stat("misses")
     try:
-        target = _inproc_step_target(step) if timeout is None else None
-        eff_t = _effective_subproc_timeout(timeout, any(tok in a for a in argv for tok in _HEAVY_TOKENS))
-        res = (_run_inproc_script(target[0], target[1], bump_depth=bump_depth)
-               if target else _exec_argv_once(_resolve_step_argv(argv), eff_t))
-        with _CACHE_MUTEX:
-            if _INPROC_CACHE is not None:
-                _INPROC_CACHE[key] = res
+        res = exec_fn()
+        if res[0] is not None:
+            with _CACHE_MUTEX:
+                if _INPROC_CACHE is not None:
+                    _INPROC_CACHE[key] = res
         return res
     finally:
         with _CACHE_MUTEX:
@@ -478,11 +478,28 @@ def _run_plain_step_cached(step, timeout, bump_depth):
         ev.set()
 
 
+def _run_argv_cached(argv, timeout, bump_depth, *, allow_inproc=True, cwd=None):
+    eff_t = _effective_subproc_timeout(timeout, any(tok in a for a in argv for tok in _HEAVY_TOKENS))
+    run_cwd = cwd or GATE_REPO
+
+    def _exec():
+        target = _inproc_target(argv, allow_inproc=allow_inproc) if (timeout is None and run_cwd == GATE_REPO) else None
+        if target is not None:
+            return _run_inproc_script(target[0], target[1], bump_depth=bump_depth)
+        return _popen_capture(_resolve_step_argv(argv), eff_t, run_cwd,
+                              _replay_env(bump_depth=bump_depth), "exec")
+
+    if not _cache_active():
+        return _exec()
+    key = _cache_key(_argv_cache_spec(argv), timeout=timeout, repo_dir=run_cwd)
+    return _run_cached_slot(key, _exec)
+
+
 def _run_one_step(step, timeout, resolved_timeout, *, cached=False, bump_depth=True):
-    plain = step.get("rc", 0) == 0 and not step.get("env") and not step.get("contains") and not step.get("not_contains")
-    if cached and plain and _INPROC_CACHE is not None:
-        return _run_plain_step_cached(step, timeout, bump_depth)
-    return _exec_argv_once(_resolve_step_argv(step["argv"]), resolved_timeout, step.get("env"))
+    if cached and _is_plain_step(step) and _cache_active():
+        return _run_argv_cached(step["argv"], timeout, bump_depth)
+    return _popen_capture(_resolve_step_argv(step["argv"]), resolved_timeout, GATE_REPO,
+                          _replay_env(step.get("env"), bump_depth=bump_depth), "exec")
 
 
 def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
@@ -508,13 +525,13 @@ def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
     return 0, "\n".join(outputs)
 
 
-def run_cmd(cmd, timeout=None):
+def run_cmd(cmd, timeout=None, *, bump_depth=True):
     """Execute `cmd` verbatim in `GATE_REPO`, returning `(returncode_or_None, output)`."""
     t = default_timeout() if timeout is None else timeout
     argv, shell_kind = _shell_argv(cmd)
     if argv is None:
         argv = _windows_argv(_python_of(cmd))
-    return _popen_capture(argv, t, GATE_REPO, _replay_env(), f"shell={shell_kind}")
+    return _popen_capture(argv, t, GATE_REPO, _replay_env(bump_depth=bump_depth), f"shell={shell_kind}")
 
 
 def _ps_field(pid, field):
@@ -590,7 +607,11 @@ def has_suite_ancestor(only_pid=None):
 
 
 def _get_inproc_depth():
-    return _INPROC_DEPTH
+    return getattr(_DEPTH_TLS, "depth", 0)
+
+
+def _set_inproc_depth(depth):
+    _DEPTH_TLS.depth = depth
 
 
 def trusted_replay_depth():
@@ -605,11 +626,15 @@ def trusted_replay_depth():
 
 _INPROC_CACHE: dict[str, tuple[int | None, str]] | None = None
 _INPROC_DATA: dict[str, Any] | None = None
-_INPROC_DEPTH = 0
+_CACHE_REFS = 0
+_DEPTH_TLS = threading.local()
 _INPROC_LOCK = threading.RLock()
 _CACHE_MUTEX = threading.Lock()
 _MEMO_LOCK = threading.RLock()
+_MEMO_INFLIGHT: dict[str, threading.Event] = {}
 _INFLIGHT: dict[str, threading.Event] = {}
+_POOL_BUDGET = max(1, os.cpu_count() or 4)
+_POOL_SEM = threading.BoundedSemaphore(_POOL_BUDGET)
 _RO_REGISTRY_ARGS = (["--run", "commit"], ["--run", "commit", "--all"],
                      ["--gates"], ["--all-runnable"], ["--affected-plan"])
 _SHELL_META = frozenset("&|;><$`\n")
@@ -618,27 +643,55 @@ _GATE_DECL_RE = re.compile(r"^GATE\s*=\s*(?:gate\.)?meta\(", re.M)
 
 
 def with_run_cache(fn):
-    """Run `fn()` with a pure in-process single-invocation command cache (never trusts external env)."""
-    global _INPROC_CACHE, _INPROC_DATA
-    if _INPROC_CACHE is not None:
-        return fn()
-    _INPROC_CACHE = {}
-    _INPROC_DATA = {}
+    """Run `fn()` with a refcounted thread-safe single-invocation in-process cache."""
+    global _INPROC_CACHE, _INPROC_DATA, _CACHE_REFS
+    with _CACHE_MUTEX:
+        if _CACHE_REFS == 0:
+            _INPROC_CACHE = {}
+            _INPROC_DATA = {}
+        _CACHE_REFS += 1
     try:
         return fn()
     finally:
-        _INPROC_CACHE = None
-        _INPROC_DATA = None
+        with _CACHE_MUTEX:
+            _CACHE_REFS -= 1
+            if _CACHE_REFS == 0:
+                _INPROC_CACHE = None
+                _INPROC_DATA = None
+
+
+def _acquire_slot(lock, store, inflight, key):
+    while True:
+        with lock:
+            if store is None:
+                return False, None, None
+            if key in store:
+                return True, store[key], None
+            ev = inflight.get(key)
+            if ev is None:
+                ev = threading.Event()
+                inflight[key] = ev
+                return False, None, ev
+        ev.wait()
 
 
 def inproc_memo(key, fn):
-    """Memoize zero-arg `fn()` in `_INPROC_DATA` when active under `with_run_cache`."""
-    with _MEMO_LOCK:
-        if _INPROC_DATA is None:
-            return fn()
-        if key not in _INPROC_DATA:
-            _INPROC_DATA[key] = fn()
-        return _INPROC_DATA[key]
+    """Memoize zero-arg `fn()` in `_INPROC_DATA` without holding `_MEMO_LOCK` during `fn()`."""
+    hit, val, ev = _acquire_slot(_MEMO_LOCK, _INPROC_DATA, _MEMO_INFLIGHT, key)
+    if hit:
+        return val
+    if ev is None:
+        return fn()
+    try:
+        val = fn()
+        with _MEMO_LOCK:
+            if _INPROC_DATA is not None:
+                _INPROC_DATA[key] = val
+        return val
+    finally:
+        with _MEMO_LOCK:
+            _MEMO_INFLIGHT.pop(key, None)
+        ev.set()
 
 
 def _sealed_files(root, zdir_p=None):
@@ -647,12 +700,10 @@ def _sealed_files(root, zdir_p=None):
     seal_p = os.path.join(zd, "SEAL.json")
 
     def _load():
-        try:
-            with open(seal_p, encoding="utf-8") as fh:
-                data = json.load(fh)
-        except (OSError, ValueError):
+        data, err = knobs.load_json_dict(seal_p)
+        if err is not None or data is None:
             return ()
-        files = data.get("files") if isinstance(data, dict) else None
+        files = data.get("files")
         if not isinstance(files, dict):
             return ()
         return frozenset(os.path.realpath(os.path.join(rt, rel)) for rel in files)
@@ -686,25 +737,7 @@ def _is_ro_suite_call(rel, extra):
         return extra[:1] in (["--check"], ["--count"])
     if base == "trust.py":
         return extra == ["--verify-seal"]
-    return base == "registry.py" and (
-        extra in _RO_REGISTRY_ARGS or (len(extra) == 2 and extra[0] == "--enforce")
-    )
-
-
-def _inproc_suite_argv(cmd):
-    if (threading.current_thread() is not threading.main_thread()
-            or os.path.abspath(GATE_REPO) != os.path.abspath(tool_repo())):
-        return None
-    if set(cmd) & _SHELL_META:
-        return None
-    parts = cmd.strip().split()
-    if len(parts) < 2 or not (os.path.basename(parts[0]).lower().startswith("python") or parts[0] == sys.executable):
-        return None
-    rel = parts[1].replace("\\", "/")
-    if not (rel.startswith("zreflect/") and rel.endswith(".py") and _is_ro_suite_call(rel, parts[2:])):
-        return None
-    full = os.path.join(GATE_REPO, rel)
-    return (full, parts[2:]) if os.path.isfile(full) else None
+    return base == "registry.py" and extra in _RO_REGISTRY_ARGS
 
 
 def _exit_code_value(code):
@@ -729,123 +762,112 @@ def _exec_inproc_target(script_path, extra_args):
 def _run_inproc_script(script_path, extra_args, bump_depth=True):
     import contextlib  # noqa: PLC0415
     import io  # noqa: PLC0415
-    global _INPROC_DEPTH
     with _INPROC_LOCK:
-        prev_depth = _INPROC_DEPTH
+        prev_depth = _get_inproc_depth()
         if bump_depth:
-            _INPROC_DEPTH = prev_depth + 1
+            _set_inproc_depth(prev_depth + 1)
         try:
             buf = io.StringIO()
-            with i18n.bind(i18n._DEFAULT[0]), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            with i18n.bind(i18n.current()), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
                 rc = _exec_inproc_target(script_path, extra_args)
             return rc, buf.getvalue()
         finally:
-            _INPROC_DEPTH = prev_depth
+            _set_inproc_depth(prev_depth)
 
 
-def _cache_key(cmd):
+def _cache_key(cmd, *, timeout=None, repo_dir=None):
     depth_sensitive = any(s in cmd for s in ("check_questions", "registry.py"))
     d = trusted_replay_depth() if depth_sensitive else 0
     r_env = tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("REFLECT_")))
-    return "%s|%s|%r|%s" % (os.path.abspath(GATE_REPO), d, r_env, cmd)
-
-
-def _acquire_cache_slot(key):
-    with _CACHE_MUTEX:
-        if _INPROC_CACHE is not None and key in _INPROC_CACHE:
-            return _INPROC_CACHE[key], None
-        ev = _INFLIGHT.get(key)
-        if ev is None:
-            ev = threading.Event()
-            _INFLIGHT[key] = ev
-            return None, ev
-    ev.wait()
-    with _CACHE_MUTEX:
-        if _INPROC_CACHE is not None and key in _INPROC_CACHE:
-            return _INPROC_CACHE[key], None
-    return _acquire_cache_slot(key)
+    return "%s|%s|%r|t=%r|%s" % (os.path.abspath(repo_dir or GATE_REPO), d, r_env, timeout, cmd)
 
 
 def run_cmd_cached(cmd, timeout=None, bump_depth=True):
     """Run `cmd`, sharing results only within the current process's `with_run_cache` scope."""
-    if _INPROC_CACHE is None:
-        return run_cmd(cmd, timeout=timeout)
-    key = _cache_key(_cmd_cache_spec(cmd))
-    hit, ev = _acquire_cache_slot(key)
-    if hit is not None:
-        _bump_cache_stat("hits")
-        return hit
-    _bump_cache_stat("misses")
-    try:
-        target = _inproc_suite_argv(cmd) if timeout is None else None
+    if not _cache_active():
+        return run_cmd(cmd, timeout=timeout, bump_depth=bump_depth)
+    spec = _cmd_cache_spec(cmd)
+    key = _cache_key(spec, timeout=timeout)
+
+    def _exec():
+        parts = []
+        if not (set(cmd) & _SHELL_META):
+            try:
+                parts = shlex.split(cmd, posix=(os.name != "nt"))
+            except ValueError:
+                parts = []
+        target = _inproc_target(parts) if (timeout is None and parts) else None
+        if target is not None:
+            return _run_inproc_script(target[0], target[1], bump_depth=bump_depth)
         eff_t = _effective_subproc_timeout(timeout, any(tok in cmd for tok in _HEAVY_TOKENS))
-        res = (_run_inproc_script(target[0], target[1], bump_depth=bump_depth)
-               if target else run_cmd(cmd, timeout=eff_t))
-        with _CACHE_MUTEX:
-            if _INPROC_CACHE is not None:
-                _INPROC_CACHE[key] = res
-        return res
-    finally:
-        with _CACHE_MUTEX:
-            _INFLIGHT.pop(key, None)
-        ev.set()
+        return run_cmd(cmd, timeout=eff_t, bump_depth=bump_depth)
+
+    return _run_cached_slot(key, _exec)
 
 
-def prewarm_cmds(cmds, max_workers=4):
-    """Concurrently prewarm independent external commands into `run_cmd_cached`."""
-    if _INPROC_CACHE is None:
-        return
+def resolve_parallel(local_val, default_val=None):
+    """Resolve `Local > Global` parallel preference (`bool` or `None`)."""
+    if isinstance(local_val, bool):
+        return local_val
+    if isinstance(default_val, bool):
+        return default_val
+    return knobs.parallel_default()
+
+
+def _run_with_budget(fn, item):
+    with _POOL_SEM:
+        return fn(item)
+
+
+def pool_map(items, fn, *, parallel=None):
+    """Run `fn(item)` sequentially or via the shared global concurrency budget, preserving order."""
+    seq = list(items)
+    if not seq:
+        return []
+    use_par = resolve_parallel(None, parallel) if parallel is None or isinstance(parallel, bool) else bool(parallel)
+    if not use_par or len(seq) <= 1:
+        return [fn(item) for item in seq]
     import concurrent.futures  # noqa: PLC0415
-    pending, seen = [], set()
-    for raw_cmd in cmds:
-        cmd = str(raw_cmd or "").strip()
-        if not cmd or _inproc_suite_argv(cmd) is not None:
-            continue
-        key = _cache_key(_cmd_cache_spec(cmd))
-        if key in seen or key in _INPROC_CACHE:
-            continue
-        seen.add(key)
-        pending.append(cmd)
-    if len(pending) <= 1:
-        return
-    workers = min(max_workers, os.cpu_count() or 4, len(pending))
-    t_out = max(default_timeout(), 30.0)
+    workers = min(_POOL_BUDGET, len(seq))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(lambda c: run_cmd_cached(c, timeout=t_out), pending))
+        futs = [pool.submit(_run_with_budget, fn, item) for item in seq]
+        return [fut.result() for fut in futs]
 
 
-def prewarm_steps(steps, max_workers=4):
-    """Concurrently prewarm independent plain external steps into the in-process cache."""
-    if _INPROC_CACHE is None:
-        return
-    import concurrent.futures  # noqa: PLC0415
-    pending, seen = [], set()
-    for step in steps:
-        if not isinstance(step, dict) or step_shape_problems([step]):
-            continue
-        if step.get("rc", 0) != 0 or step.get("env") or step.get("contains") or step.get("not_contains"):
-            continue
-        key = _cache_key(_argv_cache_spec(step["argv"]))
-        if key in seen or _inproc_step_target(step) is not None or key in _INPROC_CACHE:
-            continue
-        seen.add(key)
-        pending.append(step)
-    if len(pending) <= 1:
-        return
-    workers = min(max_workers, os.cpu_count() or 4, len(pending))
-    t_out = max(default_timeout(), 30.0)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(lambda st: _run_plain_step_cached(st, t_out, True), pending))
+def run_owners(items, fn, *, parallel_of=None, default_parallel=None):
+    """Execute same-type owners: `serial_group` first one-by-one, then `parallel_group`, preserving order."""
+    seq = list(items)
+    if not seq:
+        return []
+    base = default_parallel if isinstance(default_parallel, bool) else knobs.parallel_default()
+    serial_idx, par_idx = [], []
+    for idx, item in enumerate(seq):
+        local = parallel_of(item) if parallel_of is not None else None
+        if resolve_parallel(local, base):
+            par_idx.append(idx)
+        else:
+            serial_idx.append(idx)
+    out: list[Any] = [None] * len(seq)
+    for idx in serial_idx:
+        out[idx] = fn(seq[idx])
+    if par_idx:
+        par_res = pool_map([seq[i] for i in par_idx], fn, parallel=True)
+        for idx, res in zip(par_idx, par_res, strict=True):
+            out[idx] = res
+    return out
 
 
-def meta(name, desc, knobs=(), name_dependent=False, runs_at="commit", off_reason=None, scopes=()):
+def meta(name, desc, knobs=(), name_dependent=False, runs_at="commit", off_reason=None, scopes=(), parallel=None):
     """Gate declaration dict parsed by `registry.gates()`."""
+    if parallel is not None and not isinstance(parallel, bool):
+        raise ValueError(f"parallel must be bool or None, got {parallel!r}")
     return {
         "name": name, "desc": desc, "knobs": tuple(knobs),
         "name_dependent": bool(name_dependent),
         "runs_at": str(runs_at),
         "off_reason": (None if off_reason is None else str(off_reason)),
         "scopes": tuple(scopes),
+        "parallel": parallel,
     }
 
 
@@ -905,11 +927,11 @@ def _force_utf8_streams():
                 continue
 
 
-def activate_or_fatal(lang=None):
+def activate_or_fatal():
     """Configure UTF-8 stdio and activate language pack (rc=0 ok, rc=2 FATAL)."""
     _force_utf8_streams()
     try:
-        i18n.activate(lang)
+        i18n.activate()
     except Exception as e:                               # noqa: BLE001
         print(i18n.emit("fatal", i18n.M("gate.pack_assembly_failed", error=e)), file=sys.stderr)
         return 2
@@ -932,16 +954,20 @@ def main_selftest_or(args, name, cases, run):
 
 
 def default_runner(f, repo_root=None):
-    """Execute gate file `f` in `repo_root or GATE_REPO`; return `(rc, merged_output)`."""
+    """Execute gate file `f` in `repo_root or GATE_REPO`; cache sealed & local gates in-run."""
     root = repo_root or GATE_REPO
     full = f if os.path.isabs(f) else os.path.join(root, f)
-    if (_INPROC_CACHE is not None
-            and os.path.abspath(root) == os.path.abspath(tool_repo())
+    rel = os.path.relpath(full, root).replace("\\", "/")
+    if _cache_active() and rel.endswith(".py") and os.path.isfile(full):
+        in_sealed = (
+            os.path.abspath(root) == os.path.abspath(tool_repo())
             and os.path.realpath(full).startswith(os.path.realpath(zdir()) + os.sep)
-            and os.path.realpath(full) in _sealed_files(root, zdir())):
-        base = os.path.basename(full)
-        bump = base == "check_questions.py" and trusted_replay_depth() == 0
-        return run_cmd_cached("python3 zreflect/" + base, bump_depth=bump)
+            and os.path.realpath(full) in _sealed_files(root, zdir())
+        )
+        local_dir = knobs.local_dir_name(root) + "/"
+        if in_sealed or rel.startswith(local_dir):
+            bump = os.path.basename(full) == "check_questions.py" and trusted_replay_depth() == 0
+            return _run_argv_cached([sys.executable, rel], None, bump, allow_inproc=in_sealed, cwd=root)
     p = subprocess.run([sys.executable, f], capture_output=True, text=True,
                        cwd=root, encoding="utf-8", errors="replace")
     return p.returncode, (p.stdout or "") + (p.stderr or "")
@@ -964,6 +990,11 @@ def _record_ok_gate(res, f, out):
 
 
 def _record_gate_result(res, f, rc, out):
+    if rc is None:
+        res["error"] += 1
+        res["error_list"].append(f)
+        res["fail_out"][f] = out or i18n.emit("fatal", f"timeout: {f}")
+        return
     if rc == 0:
         _record_ok_gate(res, f, out)
         return
@@ -978,20 +1009,30 @@ def _record_gate_result(res, f, rc, out):
     res["fail_out"][f] = out or ""
 
 
-def run_phase(phase, gates, runner=None, repo_root=None):
-    """Run phase gates and aggregate `{ran, off, skipped, failed, fatal, error, *_list, fail_out}`."""
+def run_phase(phase, gates, runner=None, repo_root=None, *, default_parallel=None):
+    """Run phase gates via unified owner pool (`Local > Global`, `serial_group` then `parallel_group`)."""
     run = runner or (lambda f: default_runner(f, repo_root))
     res: dict[str, Any] = {
         "ran": 0, "off": 0, "skipped": 0, "failed": 0, "fatal": 0, "error": 0,
         "off_list": [], "skip_list": [], "fail_list": [], "fatal_list": [],
         "error_list": [], "fail_out": {},
     }
+    selected = []
     for item in gates:
-        f = item["file"] if isinstance(item, dict) else item
         if isinstance(item, dict) and item.get("runs_at") not in (None, phase):
             continue
-        rc, out = run(f)
-        _record_gate_result(res, f, rc, out)
+        selected.append(item)
+    base = default_parallel if isinstance(default_parallel, bool) else knobs.parallel_default(repo_root)
+
+    def _file_of(item):
+        return item["file"] if isinstance(item, dict) else item
+
+    def _par_of(item):
+        return item.get("parallel") if isinstance(item, dict) else None
+
+    outputs = run_owners(selected, lambda it: run(_file_of(it)), parallel_of=_par_of, default_parallel=base)
+    for item, (rc, out) in zip(selected, outputs, strict=True):
+        _record_gate_result(res, _file_of(item), rc, out)
     return res
 
 
@@ -1028,7 +1069,7 @@ def _case_detached_replay_depth():
 
 def _case_inproc_selftest_and_hmac():
     import tempfile  # noqa: PLC0415
-    rc_ok, out_ok = _run_inproc_script(os.path.join(zdir(), "check_locks.py"), ["--selftest"], bump_depth=False)
+    rc_ok, out_ok = _run_inproc_script(os.path.join(zdir(), "check_secrets.py"), ["--selftest"], bump_depth=False)
     if rc_ok != 0 or "PASS |" not in out_ok:
         return False
     with tempfile.TemporaryDirectory() as tmp:
@@ -1103,7 +1144,8 @@ def _case_run_steps_contract():
     old_d = os.environ.get("EINFACHT_REPLAY_DEPTH")
     os.environ["EINFACHT_REPLAY_DEPTH"] = "5"
     try:
-        if _replay_env({"EINFACHT_REPLAY_DEPTH": "0"})["EINFACHT_REPLAY_DEPTH"] != "6":
+        if (_replay_env({"EINFACHT_REPLAY_DEPTH": "0"})["EINFACHT_REPLAY_DEPTH"] != "6"
+                or _replay_env({"EINFACHT_REPLAY_DEPTH": "0"}, bump_depth=False)["EINFACHT_REPLAY_DEPTH"] != "5"):
             return False
     finally:
         if old_d is None:
@@ -1130,10 +1172,10 @@ def _case_run_steps_contract():
 
 def _case_unified_cache_no_rerun():
     def _run():
-        r1 = run_cmd_cached("python3 zreflect/check_locks.py --selftest", bump_depth=False)
-        r2 = run_steps([{"argv": ["{python}", "zreflect/check_locks.py", "--selftest"]}],
+        r1 = run_cmd_cached("python3 zreflect/check_secrets.py --selftest", bump_depth=False)
+        r2 = run_steps([{"argv": ["{python}", "zreflect/check_secrets.py", "--selftest"]}],
                        cached=True, bump_depth=False)
-        r3 = run_steps([{"argv": [sys.executable, "zreflect/check_locks.py", "--selftest"]}],
+        r3 = run_steps([{"argv": [sys.executable, "zreflect/check_secrets.py", "--selftest"]}],
                        cached=True, bump_depth=False)
         st = cache_stats()
         return (r1[0] == 0 and r2[0] == 0 and r3[0] == 0
@@ -1142,21 +1184,198 @@ def _case_unified_cache_no_rerun():
     return with_run_cache(_run)
 
 
+def _case_local_gates_follow_local_over_global():
+    lock = threading.Lock()
+    active = 0
+    serial_overlap = False
+    log: list[str] = []
+    bar = threading.Barrier(2, timeout=5)
+    gates = [
+        {"file": "reflect-local/check_s.py", "runs_at": "commit", "parallel": False},
+        {"file": "reflect-local/check_a.py", "runs_at": "commit"},
+        {"file": "zreflect/check_c.py", "runs_at": "commit"},
+    ]
+
+    def _run(f):
+        nonlocal active, serial_overlap
+        with lock:
+            if f.endswith("check_s.py") and active > 0:
+                serial_overlap = True
+            active += 1
+            log.append(f"start:{f}")
+        try:
+            if not f.endswith("check_s.py"):
+                bar.wait()
+            return 0, ""
+        finally:
+            with lock:
+                active -= 1
+                log.append(f"end:{f}")
+
+    ph = run_phase("commit", gates, runner=_run, default_parallel=True)
+    return (
+        ph["ran"] == 3
+        and not serial_overlap
+        and log.index("end:reflect-local/check_s.py") < log.index("start:reflect-local/check_a.py")
+        and log.index("end:reflect-local/check_s.py") < log.index("start:zreflect/check_c.py")
+    )
+
+
+def _case_run_owners_and_concurrency():
+    # Verify Local > Global 6-row truth table
+    rows = [
+        (True, None, True), (True, True, True), (True, False, False),
+        (False, None, False), (False, False, False), (False, True, True),
+    ]
+    if any(resolve_parallel(loc, glob) is not want for glob, loc, want in rows):
+        return False
+    # Verify serial_group finishes before parallel_group begins, and order is preserved
+    log: list[str] = []
+    lock = threading.Lock()
+    barrier = threading.Barrier(2, timeout=5)
+    active = 0
+    overlap_with_serial = False
+    items = [
+        {"id": "p1", "parallel": True},
+        {"id": "s1", "parallel": False},
+        {"id": "p2", "parallel": True},
+        {"id": "s2", "parallel": False},
+    ]
+
+    def _run_it(it):
+        nonlocal active, overlap_with_serial
+        with lock:
+            if not it["parallel"] and active > 0:
+                overlap_with_serial = True
+            active += 1
+            log.append(f"start:{it['id']}")
+        try:
+            if it["parallel"]:
+                barrier.wait()
+            return it["id"]
+        finally:
+            with lock:
+                active -= 1
+                log.append(f"end:{it['id']}")
+
+    res = run_owners(items, _run_it, parallel_of=lambda x: x["parallel"], default_parallel=False)
+    return (
+        not overlap_with_serial
+        and res == ["p1", "s1", "p2", "s2"]
+        and log.index("end:s1") < log.index("start:p1")
+        and log.index("end:s2") < log.index("start:p2")
+    )
+
+
+def _memo_nonblocking_ok():
+    entered = threading.Event()
+    release = threading.Event()
+
+    def _memo_check():
+        def _slow():
+            entered.set()
+            release.wait(timeout=5)
+            return "slow"
+
+        t = threading.Thread(target=lambda: inproc_memo("slow_k", _slow))
+        t.start()
+        if not entered.wait(timeout=5):
+            return False
+        val = inproc_memo("fast_k", lambda: "fast")
+        release.set()
+        t.join(timeout=5)
+        return val == "fast"
+
+    return with_run_cache(_memo_check)
+
+
+def _thread_isolation_ok():
+    depth_seen: list[int] = []
+    lang_seen: list[str] = []
+    barrier = threading.Barrier(2, timeout=5)
+
+    def _worker(tag, depth_val):
+        cat = i18n.Catalog.load(tag, {tag: {"k": tag}})
+        _set_inproc_depth(depth_val)
+        with i18n.bind(cat):
+            barrier.wait()
+            lang_seen.append(str(i18n.current().msg("k")))
+            depth_seen.append(_get_inproc_depth())
+        _set_inproc_depth(0)
+
+    t1 = threading.Thread(target=_worker, args=("aa", 1))
+    t2 = threading.Thread(target=_worker, args=("bb", 2))
+    t1.start()
+    t2.start()
+    t1.join(timeout=5)
+    t2.join(timeout=5)
+    return sorted(lang_seen) == ["aa", "bb"] and sorted(depth_seen) == [1, 2]
+
+
+def _case_memo_timeout_and_thread_isolation():
+    calls = {"n": 0}
+
+    def _flaky():
+        calls["n"] += 1
+        return (None, "") if calls["n"] == 1 else (0, "ok\n")
+
+    def _cache_check():
+        k1 = _cache_key("CMD|x", timeout=None)
+        k2 = _cache_key("CMD|x", timeout=0.1)
+        if k1 == k2:
+            return False
+        r1 = _run_cached_slot(k1, _flaky)
+        r2 = _run_cached_slot(k1, _flaky)
+        return r1 == (None, "") and r2 == (0, "ok\n") and calls["n"] == 2
+
+    return with_run_cache(_cache_check) and _memo_nonblocking_ok() and _thread_isolation_ok()
+
+
+def _case_local_gate_cached_not_inproc():
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as d:
+        rl = os.path.join(d, "reflect-local")
+        os.makedirs(rl, exist_ok=True)
+        marker = os.path.join(d, "runs.txt")
+        gp = os.path.join(rl, "check_cnt.py")
+        with open(gp, "w", encoding="utf-8") as fh:
+            fh.write(
+                f"open({marker!r}, 'a', encoding='utf-8').write('1\\n')\n"
+                "print('ok')\n"
+            )
+        old_repo = GATE_REPO
+        globals()["GATE_REPO"] = d
+        try:
+            def _run():
+                r1 = default_runner("reflect-local/check_cnt.py", repo_root=d)
+                r2 = default_runner("reflect-local/check_cnt.py", repo_root=d)
+                return r1[0] == 0 and r2 == r1
+
+            ok = with_run_cache(_run)
+            cnt = len(open(marker, encoding="utf-8").read().splitlines()) if os.path.isfile(marker) else 0
+            return ok and cnt == 1 and _inproc_target([sys.executable, "reflect-local/check_cnt.py"]) is None
+        finally:
+            globals()["GATE_REPO"] = old_repo
+
+
 def _cases():
     return [
         ("★ gate.empty_input_fatals", lambda: raises(lambda: require_nonempty("x", []))),
         ("★ gate.phase_tracks_four_tiers",
          lambda: (lambda ph: ph["fatal_list"] == ["d.py"] and ph["skip_list"] == ["e.py"]
+                  and ph["error_list"] == ["t.py"] and "timeout" in ph["fail_out"].get("t.py", "")
                   and ph["ran"] == 1
                   and "FATAL: cfg" in ph["fail_out"].get("d.py", ""))(
-             run_phase("commit", ["a.py", "b.py", "c.py", "d.py", "e.py"],
+             run_phase("commit", ["a.py", "b.py", "c.py", "d.py", "e.py", "t.py"],
                        runner=lambda f: {"a.py": (0, ""), "b.py": (0, "OFF: x"),
                                          "c.py": (1, "bad"), "d.py": (2, "FATAL: cfg"),
-                                         "e.py": (0, "SKIP: opt")}[f]))),
+                                         "e.py": (0, "SKIP: opt"), "t.py": (None, "")}[f],
+                       default_parallel=False))),
         ("★ gate.phase_catches_stderr_skip_after_ok",
          lambda: (lambda ph: ph["skipped"] == 1 and ph["ran"] == 0 and ph["skip_list"] == ["s.py"])(
              run_phase("commit", ["s.py"],
-                       runner=lambda _f: (0, "ok line\nSKIP: hidden on stderr\n")))),
+                       runner=lambda _f: (0, "ok line\nSKIP: hidden on stderr\n"),
+                       default_parallel=False))),
         ("gate.runner_echo_and_pipefail",
          lambda: run_cmd("echo hello") == (0, "hello\n") and run_cmd("false | cat")[0] != 0),
         ("★ gate.runner_timeout_is_none", lambda: run_cmd("sleep 2", timeout=0.2)[0] is None),
@@ -1164,16 +1383,19 @@ def _cases():
         ("gate.windows_argv_splits",
          lambda: _windows_argv('"C:\\Py\\python.exe" a\\b') == ["C:\\Py\\python.exe", "a\\b"]),
         ("gate.resolve_spec_precedence",
-         lambda: resolve_spec(["--spec", "x.json"], "K.json", "d.json") == ("x.json", True)
-         and resolve_spec(["--spec=foo.json"], "K.json", "d.json") == ("foo.json", True)
-         and resolve_spec([], "K.json", "d.json") == ("K.json", True)
-         and resolve_spec([], "  ", "d.json") == ("d.json", False)),
+         lambda: resolve_spec(["--spec", "x.json"], "d.json") == ("x.json", True)
+         and resolve_spec(["--spec=foo.json"], "d.json") == ("foo.json", True)
+         and resolve_spec([], "d.json") == ("d.json", False)),
         ("★ gate.detached_replay_depth_reset", _case_detached_replay_depth),
         ("★ gate.inproc_selftest_and_hmac_cache", _case_inproc_selftest_and_hmac),
         ("★ gate.python_of_preserves_quoted_strings", _case_python_of_quoted),
         ("gate.darwin_proc_ps_fallback", _case_darwin_proc_fallback),
         ("★ gate.run_steps_contract", _case_run_steps_contract),
         ("★ gate.unified_cache_no_rerun", _case_unified_cache_no_rerun),
+        ("★ gate.run_owners_local_over_global_and_barrier", _case_run_owners_and_concurrency),
+        ("★ gate.local_gates_follow_local_over_global", _case_local_gates_follow_local_over_global),
+        ("★ gate.memo_timeout_and_thread_isolation", _case_memo_timeout_and_thread_isolation),
+        ("★ gate.local_gate_cached_not_inproc", _case_local_gate_cached_not_inproc),
     ]
 
 

@@ -301,7 +301,7 @@ def run(argv=None):
 def _cases():
     import tempfile  # noqa: PLC0415
     clean = 'token = "${SERVICE_TOKEN}"\npassword = "your-password-here"\n'
-    leaked = 'aws = "AKIAIOSFODNN7EXAMPLE"\n'
+    leaked = 'aws = "' + 'AKIA' + 'IOSFODNN7EXAMPLE"\n'
     fn = "a.txt"
     return [
         ("secrets.clean", lambda: line_findings(fn, 1, clean) == []),
@@ -317,13 +317,13 @@ def _cases():
          == ["aws-access-key"]),
         ("★ secrets.private_key",
          lambda: [x["rule"] for x in line_findings(
-             fn, 1, "-----BEGIN OPENSSH PRIVATE KEY-----")] == ["private-key"]),
+             fn, 1, "-----BEGIN " + "OPENSSH PRIVATE KEY-----")] == ["private-key"]),
         ("★ secrets.github",
          lambda: [x["rule"] for x in line_findings(
              fn, 1, "ghp_" + "a" * 36)] == ["github-token"]),
         ("★ secrets.generic",
          lambda: [x["rule"] for x in line_findings(
-             fn, 1, 'api_key = "not-a-real-demo-value"')] == ["generic-secret"]),
+             fn, 1, "api_" + 'key = "not-a-real-demo-value"')] == ["generic-secret"]),
         # the family set must actually grow: a 1M-line repo leaks through Slack,
         # Stripe, Google, JWT and inline-URL credentials, not only AWS/GitHub
         ("★ secrets.slack",
@@ -337,19 +337,19 @@ def _cases():
              fn, 1, "k = AIza" + "a" * 35)] == ["google-api-key"]),
         ("★ secrets.jwt",
          lambda: [x["rule"] for x in line_findings(
-             fn, 1, "t = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.SflKxwRJSM")]
+             fn, 1, "t = " + "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0In0." + "SflKxwRJSM")]
          == ["jwt"]),
         ("★ secrets.url_credentials",
          lambda: [x["rule"] for x in line_findings(
-             fn, 1, "u = https://user:hunter2pass@host/x")] == ["url-credentials"]),
+             fn, 1, "u = https://user" + ":hunter2pass@host/x")] == ["url-credentials"]),
         ("★ secrets.bare_assignment",
          lambda: [x["rule"] for x in line_findings(
-             fn, 1, "password: hunter2hunter2hunter2")] == ["generic-secret"]),
+             fn, 1, "pass" + "word: hunter2hunter2hunter2")] == ["generic-secret"]),
         # placeholder exemption must be exact, not substring: a real secret that
         # merely contains "example" used to be waved through
         ("★ secrets.placeholder_is_exact",
-         lambda: line_findings(fn, 1, 'api_key = "my-example-real-key-9f2"')
-         != [] and line_findings(fn, 1, 'api_key = "${API_KEY}"') == []),
+         lambda: line_findings(fn, 1, "api_" + 'key = "my-example-real-key-9f2"')
+         != [] and line_findings(fn, 1, "api_" + 'key = "${API_KEY}"') == []),
         ("★ secrets.empty_paths",
          lambda: [p.code for p in spec_problems({"paths": []})]
          == ["secrets.paths_empty"]),

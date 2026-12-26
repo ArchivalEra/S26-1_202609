@@ -47,21 +47,20 @@ def _knob_val(name, knob_values):
     return str(knobs.get(name) or "") if name in knobs.REGISTRY else ""
 
 
-def _history_knob_path(knob_values, hmode):
-    raw_h = knob_values.get("REFLECT_HISTORY") if knob_values is not None else knobs.raw("REFLECT_HISTORY")
-    if (raw_h or "").strip():
-        return _norm(raw_h).rstrip("/")
-    default_h = "HISTORY" if hmode == "folder" else knobs.REGISTRY["REFLECT_HISTORY"][1]
-    return _norm(default_h).rstrip("/")
+def _history_knob_path(knob_values):
+    if knob_values is not None:
+        raw_h = knob_values.get("REFLECT_HISTORY")
+        val = (knobs.REGISTRY["REFLECT_HISTORY"][1] if raw_h is None else str(raw_h)).strip()
+    else:
+        val = knobs.history_name()
+    return _norm(val).rstrip("/")
 
 
 def _knob_paths(knob_values=None):
-    raw_mode = _knob_val("REFLECT_HISTORY_MODE", knob_values).strip().lower()
-    hmode = "folder" if raw_mode in knobs.HISTORY_FOLDER_MODES else "file"
-    hpath = _history_knob_path(knob_values, hmode)
+    hpath = _history_knob_path(knob_values)
     mapping: dict[str, tuple[str, Any]] = {}
     for k, (kind, _dflt, _sem) in knobs.REGISTRY.items():
-        if k in ("REFLECT_HISTORY", "REFLECT_HISTORY_MODE"):
+        if k == "REFLECT_HISTORY":
             continue
         if kind == "list":
             raw_v = (knob_values.get(k) if knob_values is not None else knobs.raw(k)) if k == "REFLECT_READMES" else None
@@ -72,9 +71,10 @@ def _knob_paths(knob_values=None):
             mapping[k] = ("prefix", (p + "/") if p else "")
         elif kind == "file":
             mapping[k] = ("exact", _norm(_knob_val(k, knob_values)))
-    mapping["REFLECT_HISTORY"] = ("prefix" if hmode == "folder" else "exact",
-                                  (hpath + "/" if hmode == "folder" and hpath else hpath))
-    mapping["REFLECT_HISTORY_MODE"] = mapping["REFLECT_HISTORY"]
+    if hpath and os.path.isdir(os.path.join(knobs.repo_root(), hpath)):
+        mapping["REFLECT_HISTORY"] = ("prefix", hpath + "/")
+    else:
+        mapping["REFLECT_HISTORY"] = ("exact", hpath)
     return mapping
 
 
@@ -101,8 +101,6 @@ def _extra_gate_match(rel, gate_file):
     base = os.path.basename(gate_file)
     if rel.startswith("reflect-local/settlers/") and rel.endswith(".py"):
         return base == "check_questions.py"
-    if rel == "sgconfig.yml" or (rel.startswith("contracts/") and rel.endswith((".yml", ".yaml"))):
-        return base == "check_contracts.py"
     return base in _LOCAL_SCOPED_GATES.get(rel, ())
 
 
@@ -243,7 +241,7 @@ def _cases():
     fake_gates = [
         {"file": "zreflect/check_questions.py", "knobs": ("REFLECT_QUESTIONS",), "scopes": ()},
         {"file": "zreflect/check_facts.py", "knobs": ("REFLECT_FACTS", "REFLECT_DOCS"), "scopes": ()},
-        {"file": "zreflect/check_lint.py", "knobs": ("REFLECT_LINT_CONFIG",), "scopes": ("*.py",)},
+        {"file": "zreflect/check_demo.py", "knobs": (), "scopes": ("*.py",)},
         {"file": "zreflect/check_secrets.py", "knobs": ("REFLECT_SECRETS",), "scopes": ("*",)},
     ]
     def names(plan):
@@ -269,7 +267,7 @@ def _cases():
          lambda: not affected_plan(["src/app.ts"], fake_gates)["full_fallback"]
                  and names(affected_plan(["src/app.ts"], fake_gates)) == {"check_secrets.py"}
                  and not affected_plan(["src/app.py"], fake_gates)["full_fallback"]
-                 and names(affected_plan(["src/app.py"], fake_gates)) == {"check_lint.py", "check_secrets.py"}),
+                 and names(affected_plan(["src/app.py"], fake_gates)) == {"check_demo.py", "check_secrets.py"}),
         ("impact.clean_empty_list",
          lambda: not affected_plan([], fake_gates)["full_fallback"]
                  and affected_plan([], fake_gates)["selected"] == []),
@@ -280,7 +278,7 @@ def _cases():
         ("★ impact.scoped_local_and_affected_questions",
          lambda: (not affected_plan(["reflect-local/settlers/q81.py"], fake_gates)["full_fallback"]
                   and names(affected_plan(["reflect-local/settlers/q81.py"], fake_gates))
-                  == {"check_questions.py", "check_lint.py", "check_secrets.py"}
+                  == {"check_questions.py", "check_demo.py", "check_secrets.py"}
                   and affected_questions(["questions/81-a.md"], {"questions/81-a.md": "", "questions/01-b.md": ""}, knob_values={})
                   == {"questions/81-a.md"}
                   and affected_questions(["reflect-local/settlers/q81.py"],

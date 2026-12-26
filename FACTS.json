@@ -1,12 +1,12 @@
 {
  "schema": 2,
- "generated": "2026-12-24T22:11:17+0800",
+ "generated": "2026-12-26T21:51:08+0800",
  "_why": "事实台账：每条 = 一个测出来的值 + 结构化复跑步骤 + 出处。别手改，跑 zreflect/facts.py。",
  "facts": {
   "courses": {
    "value": 9,
    "source": "课程总览/",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-11-11",
    "steps": [
     {
@@ -20,10 +20,10 @@
    "note": "course count"
   },
   "notes": {
-   "value": 106,
+   "value": 107,
    "source": "课程总览/",
-   "measured_at": "2026-12-24T22:11:02+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:50:38+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -36,10 +36,10 @@
    "note": "note: classroom notes (index excluded)"
   },
   "homework": {
-   "value": 70,
+   "value": 74,
    "source": "课程总览/",
-   "measured_at": "2026-12-24T22:11:02+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:50:38+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -54,7 +54,7 @@
   "textbook": {
    "value": 27,
    "source": "课程总览/",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-11-27",
    "steps": [
     {
@@ -70,7 +70,7 @@
   "problems": {
    "value": 278,
    "source": "课程总览/电路原理/作业/",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-10-10",
    "steps": [
     {
@@ -86,7 +86,7 @@
   "figures": {
    "value": 174,
    "source": "课程总览/电路原理/作业/figures/",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-10-14",
    "steps": [
     {
@@ -102,7 +102,7 @@
   "glossary_entries": {
    "value": 284,
    "source": "站点/符号包/通用.md + 课程总览/*/教材解析/符号入门.md",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-11-27",
    "steps": [
     {
@@ -118,7 +118,7 @@
   "symbol_packs": {
    "value": 6,
    "source": "站点/符号环境.mjs",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-11-27",
    "steps": [
     {
@@ -134,7 +134,7 @@
   "lab_tests": {
    "value": 0,
    "source": ".kimi-code/学习通API/",
-   "measured_at": "2026-12-24T22:11:02+0800",
+   "measured_at": "2026-12-26T21:50:38+0800",
    "first_seen": "2026-11-27",
    "steps": [
     {
@@ -148,10 +148,10 @@
    "note": "lab 回归测试项数（canonical 三件；与 lab 闸同一套文件，改名单两边一起红）"
   },
   "sitepages": {
-   "value": 290,
+   "value": 296,
    "source": "站点/build.mjs",
-   "measured_at": "2026-12-24T22:11:02+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:50:38+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -164,10 +164,10 @@
    "note": "note: site pages (TARGET_FILES length)"
   },
   "md_files": {
-   "value": 321,
+   "value": 327,
    "source": "repo",
-   "measured_at": "2026-12-24T22:11:02+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:50:38+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -182,7 +182,7 @@
   "hooktests": {
    "value": 26,
    "source": ".githooks/test-update-readme.py",
-   "measured_at": "2026-12-24T22:11:13+0800",
+   "measured_at": "2026-12-26T21:50:49+0800",
    "first_seen": "2026-12-07",
    "steps": [
     {
@@ -206,10 +206,10 @@
    "calibrate_expect": "26"
   },
   "plugin_tests": {
-   "value": 896,
+   "value": 912,
    "source": "站点/plugins/",
-   "measured_at": "2026-12-24T22:11:17+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:51:08+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -224,7 +224,7 @@
   "history_state_claims": {
    "value": 0,
    "source": "HISTORY.md",
-   "measured_at": "2026-12-24T22:11:17+0800",
+   "measured_at": "2026-12-26T21:51:08+0800",
    "first_seen": "2026-11-10",
    "steps": [
     {
@@ -238,10 +238,10 @@
    "note": "HISTORY.md 里的「当前/目前/如今」式状态断言条数（应为 0）"
   },
   "symbols_bubbled": {
-   "value": 38951,
+   "value": 41927,
    "source": "站点/dist/symbol-coverage.json",
-   "measured_at": "2026-12-24T22:11:17+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:51:08+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [
@@ -256,7 +256,7 @@
   "symbols_uncovered": {
    "value": 0,
    "source": "站点/dist/symbol-coverage.json",
-   "measured_at": "2026-12-24T22:11:17+0800",
+   "measured_at": "2026-12-26T21:51:08+0800",
    "first_seen": "2026-11-05",
    "steps": [
     {
@@ -270,10 +270,10 @@
    "note": "该冒泡却没冒的符号数（未解析令牌/裸 span/链接目标缺失；>0 构建即红）"
   },
   "core_seal": {
-   "value": "cce2b927310ffd7daf0a3571de840d1b0d7bead96696ca7867a1efde4c58efd9",
+   "value": "117cac104b1d8de4e9f0f2f4e8d82aae2cf68a848b90027daa9ef4945f45df58",
    "source": "seal",
-   "measured_at": "2026-12-24T22:11:17+0800",
-   "first_seen": "2026-12-24",
+   "measured_at": "2026-12-26T21:51:08+0800",
+   "first_seen": "2026-12-26",
    "steps": [
     {
      "argv": [

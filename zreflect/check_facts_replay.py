@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay gate: run ledger fact and principle commands verbatim with command deduplication."""
+"""Replay gate: run ledger fact and principle steps/commands verbatim with deduplication."""
 from __future__ import annotations
 
 import os
@@ -28,14 +28,34 @@ from i18n import Catalog, M, bind, load_pack  # noqa: E402
 _MAX_DEPTH = 3
 
 
+def _is_fail_hit(kind, ln):
+    return kind in ("fatal", "fail", "down") or (
+        kind == "machine_summary" and int(ln.split()[4]) > 0
+    )
+
+
+def _first_hit(hits, predicate):
+    for _i, kind, ln in hits:
+        if predicate(kind, ln):
+            return ln
+    return None
+
+
 def _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=()):
     if entry.get("kind") == "principle" and k in rule_keys:
         got = stdout.strip()
         if not got:
             out.append(M("replay.principle_said_nothing", key=k, command=cmd))
             return
-        if any(kind in ("off", "skip") for _i, kind, _ln in i18n.scan(got)):
-            out.append(M("replay.principle_is_off", key=k, command=cmd, detail=quote(got[:120])))
+        hits = i18n.scan(got)
+        bad_line = _first_hit(hits, _is_fail_hit)
+        if bad_line is not None:
+            out.append(M("replay.command_failed", key=k, return_code=0,
+                         command=cmd, detail=quote(bad_line[:200], 200)))
+            return
+        off_line = _first_hit(hits, lambda kind, _ln: kind in ("off", "skip"))
+        if off_line is not None:
+            out.append(M("replay.principle_is_off", key=k, command=cmd, detail=quote(off_line[:120], 120)))
             return
         stats["ok"] += 1
         return
@@ -67,7 +87,7 @@ def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=()):
         return
     if rc != 0:
         out.append(M("replay.command_failed", key=k, return_code=rc,
-                     command=display, detail=quote(stdout.strip()[:200])))
+                     command=display, detail=quote(stdout.strip()[-200:], 200)))
         return
     stats["ran"] += 1
     _judge_ok(k, entry, display, stdout, out, stats, rule_keys=rule_keys)
@@ -92,7 +112,7 @@ def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=(), *, raw_run
         return
     if rc != 0:
         out.append(M("replay.command_failed", key=k, return_code=rc,
-                     command=cmd, detail=quote(stdout.strip()[:200])))
+                     command=cmd, detail=quote(stdout.strip()[-200:], 200)))
         return
     stats["ran"] += 1
     _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=rule_keys)
@@ -150,26 +170,45 @@ def _probe_one(key, raw_entry, run, seconds, out, stats, *, raw_runner=None):
         stats["calibrated"] += 1
 
 
-def _run_probes(f, run, seconds, out, stats, *, raw_runner=None):
-    for key in sorted(f):
-        _probe_one(key, f[key], run, seconds, out, stats, raw_runner=raw_runner)
+def _run_entry_replay(k, raw_entry, run, seconds, rule_keys, runner_is_mock):
+    entry = raw_entry if isinstance(raw_entry, dict) else {"value": raw_entry}
+    probs: list[i18n.Message] = []
+    st = {"ok": 0, "attempts": 0, "ran": 0}
+    if "parallel" in entry and not isinstance(entry.get("parallel"), bool):
+        probs.append(M("replay.command_failed", key=k, return_code=2,
+                       command="parallel", detail=quote(repr(entry.get("parallel"))[:60])))
+        return probs, st
+    _replay_one(k, entry, run, seconds, probs, st, rule_keys=rule_keys,
+                raw_runner=(run if runner_is_mock else None))
+    return probs, st
 
 
-def _collect_replay_cmds(f):
-    cmds, steps = [], []
-    for k in sorted(f):
-        entry = f[k] if isinstance(f[k], dict) else {"value": f[k]}
-        if entry.get("replay") is False:
-            continue
-        if "steps" in entry:
-            raw_steps = entry.get("steps")
-            if isinstance(raw_steps, list) and not doc.steps_shape_problems(raw_steps):
-                steps.extend(raw_steps)
-            continue
-        cmd = str(entry.get("cmd") or "").strip()
-        if cmd:
-            cmds.append(cmd)
-    return cmds, steps
+def _run_entry_probe(key, raw_entry, run, seconds, runner_is_mock):
+    probs: list[i18n.Message] = []
+    st = {"calibrate_attempts": 0, "calibrated": 0}
+    _probe_one(key, raw_entry, run, seconds, probs, st, raw_runner=(run if runner_is_mock else None))
+    return probs, st
+
+
+def _entry_par_of(item):
+    entry = item[1]
+    if isinstance(entry, dict) and isinstance(entry.get("parallel"), bool):
+        return entry["parallel"]
+    return None
+
+
+def _run_probes(f, run, seconds, out, stats, *, runner_is_mock=False, default_parallel=None):
+    items = [(k, f[k]) for k in sorted(f)]
+    results = gate.run_owners(
+        items,
+        lambda it: _run_entry_probe(it[0], it[1], run, seconds, runner_is_mock),
+        parallel_of=_entry_par_of,
+        default_parallel=default_parallel,
+    )
+    for probs, st in results:
+        out.extend(probs)
+        stats["calibrate_attempts"] += st["calibrate_attempts"]
+        stats["calibrated"] += st["calibrated"]
 
 
 def _dedup_runner(fn):
@@ -183,28 +222,35 @@ def _dedup_runner(fn):
     return _run
 
 
-def _replay_body(f, rule_keys, run, prewarm, *, raw_runner=None):
+def _replay_body(f, rule_keys, run, *, runner_is_mock=False, default_parallel=None):
     stats: dict[str, Any] = {
         "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0,
         "problems": [],
     }
     out: list[i18n.Message] = []
-    if prewarm:
-        cmds, steps = _collect_replay_cmds(f)
-        gate.prewarm_cmds(cmds)
-        gate.prewarm_steps(steps)
     seconds = default_timeout()
-    for k in sorted(f):
-        _replay_one(k, f[k], run, seconds, out, stats, rule_keys=rule_keys, raw_runner=raw_runner)
+    base_par = (False if runner_is_mock else knobs.parallel_default()) if default_parallel is None else default_parallel
+    items = [(k, f[k]) for k in sorted(f)]
+    results = gate.run_owners(
+        items,
+        lambda it: _run_entry_replay(it[0], it[1], run, seconds, rule_keys, runner_is_mock),
+        parallel_of=_entry_par_of,
+        default_parallel=base_par,
+    )
+    for probs, st in results:
+        out.extend(probs)
+        stats["ok"] += st["ok"]
+        stats["attempts"] += st["attempts"]
+        stats["ran"] += st["ran"]
     if stats["attempts"] and stats["ran"] == 0:
         out.append(M("replay.none_ran", attempts=stats["attempts"]))
-    _run_probes(f, run, seconds, out, stats, raw_runner=raw_runner)
+    _run_probes(f, run, seconds, out, stats, runner_is_mock=runner_is_mock, default_parallel=base_par)
     stats["problems"] = out
     return stats
 
 
 def replay_all(ledger, runner=None, *, include_principles=False):
-    """Replay ledger entries and optionally active rules, deduplicating commands."""
+    """Replay ledger entries and optionally active rules via unified owner pool."""
     f, rule_keys = ledger_mod.facts_with_principles(ledger, include_principles=include_principles)
     if runner is None:
         depth = gate.trusted_replay_depth()
@@ -215,18 +261,17 @@ def replay_all(ledger, runner=None, *, include_principles=False):
         return {"problems": [M("replay.empty_ledger")],
                 "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0}
     if runner is None:
-        return gate.with_run_cache(lambda: _replay_body(f, rule_keys, gate.run_cmd_cached, True))
-    dedup = _dedup_runner(runner)
-    return _replay_body(f, rule_keys, dedup, False, raw_runner=dedup)
+        return gate.with_run_cache(lambda: _replay_body(f, rule_keys, gate.run_cmd_cached))
+    return _replay_body(f, rule_keys, _dedup_runner(runner), runner_is_mock=True)
 
 
 def run(argv):
     _ = argv
     if knobs.flag("REFLECT_REPLAY") is False:
         return off(M("replay.off"))
-    seconds, bad_timeout = timeout_with_status()
+    _seconds, bad_timeout = timeout_with_status()
     if bad_timeout is not None:
-        return fatal(M("replay.bad_timeout", value=bad_timeout, default=seconds))
+        return fatal(M("replay.bad_timeout", value=bad_timeout))
     name = knobs.get("REFLECT_FACTS")
     p = repo(name)
     if not os.path.exists(p):
@@ -341,6 +386,7 @@ def _cases():
             [p.code for p in replay_all(
                 {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}},
                 runner=lambda _c: (0, "SKIP: nope\n"))["problems"]] == ["replay.principle_is_off"])),
+        ("★ replay.principle_failure_rows_rejected", lambda: _principle_failure_rows_rejected_ok()),
         ("★ replay.steps_and_calibrate_steps_contract", lambda: (
             replay_all(
                 {"facts": {"lit": {"value": "a|b", "steps": [{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b"]}],
@@ -351,6 +397,16 @@ def _cases():
                                    "calibrate_steps": [{"argv": ["{python}", "-c", "print('bad')"]}], "calibrate_expect": "k"}}},
                 runner=lambda c: (0, "ok") if "ok" in c else (0, "bad"))["problems"]] == ["replay.calibrate_mismatch"])),
     ]
+
+
+def _principle_failure_rows_rejected_ok():
+    led = {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}}
+    for bad in ("FATAL: boom\n", "fail | broken\n", "DOWN: svc\n", "=== 2 PASS / 1 FAIL ===\n"):
+        res = replay_all(led, runner=lambda _c, out=bad: (0, out))
+        if res["ok"] != 0 or [p.code for p in res["problems"]] != ["replay.command_failed"]:
+            return False
+    ok_res = replay_all(led, runner=lambda _c: (0, "=== 2 PASS / 0 FAIL ===\n"))
+    return ok_res["ok"] == 1 and ok_res["problems"] == []
 
 
 def _bad_timeout_fatals_ok():
@@ -368,11 +424,12 @@ def _bad_timeout_fatals_ok():
             os.environ["REFLECT_REPLAY_TIMEOUT"] = saved
 
 
-GATE = meta("Replay gate", "ledger cmds re-run verbatim (bare-value contract: stdout must equal the value)",
+GATE = meta("Replay gate", "ledger fact and principle steps re-run verbatim (bare-value contract: stdout must equal the value)",
             knobs=("REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_REPLAY", "REFLECT_REPLAY_TIMEOUT"),
-            scopes=("PRINCIPLES.md",),
+            scopes=("FACTS.json", "PRINCIPLES.md", "reflect-local/principles.json"),
             name_dependent=True,
-            off_reason="closes only when REFLECT_REPLAY=off is explicitly set")
+            off_reason="closes only when REFLECT_REPLAY=off is explicitly set",
+            parallel=False)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.facts_replay"), _cases, run))

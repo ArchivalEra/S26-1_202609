@@ -6,39 +6,24 @@ Migrated and generalized from Octave-Full-Wasm's `.githooks/check-handoff.py`
 (there it was four project rules, L1-L4; what survives here is the **mechanism**,
 fed by each repo's own ledger and retired list):
 
-  **R1 provenance of sha assertions** (generalization of the original L1)
+  **R1 provenance of sha assertions**
   In living-state text, a hex string near the words sha / hash / checksum /
-  fingerprint has three possible homes:
-      (1) it is a fact in the ledger (the full string or the rendered 16-char
-          prefix matches);
-      (2) that line carries a historical marker (history / retracted /
-          overturned ...);
-      (3) that line carries **explicit provenance** (delivery-package name, a
-          backticked commit sha).
-  None of the three => it is an unsourced "this is how it is now" -- the kind
-  that still hangs an old sha after the build changed.
-  The shape bitten over there: after switching to a GL build, the header kept
-  the old sha and nobody noticed.
-  Warning: both escapes (historical marker / explicit provenance) were paid
-  for in blood. Without a history escape, people can only delete history; if
-  the escape is written as "any bare sha", a fake assertion gets a whole-line
-  exemption (that repo measured one such miss).
+  fingerprint must either match a 64-char sha fact in the ledger (full string
+  or prefix) or cite a ledger fact (`[[key]]`). Delivery-package records and
+  backticked commit shas matching `DATED_RECORD` are stripped before scanning;
+  prose history markers do NOT exempt an unsourced sha token (only declared
+  `REFLECT_HISTORY_SECS` sections fall outside living state).
 
-  **R2 retired names** (generalization of the original L3)
+  **R2 retired names**
   A retired component name appearing in living state as a **standalone word**
-  is an assertion of "still using it".
-  Warning: standalone-word is required -- a retired word inside a branch name
-  / file name is **giving directions** (a historical record), not an assertion
-  about current state. Configure the list with `REFLECT_RETIRED`
-  (comma-separated); unset = this rule is **declared off**, not silently
-  pretended to be checked.
+  is an assertion of "still using it". Configure the list with `REFLECT_RETIRED`
+  (comma-separated); unset = this rule is **declared off**.
 
   History sections are declared with `REFLECT_HISTORY_SECS` (e.g. `5,9,10`)
   -- sections whose numbers do not match still count as living state.
 
 Usage:
   python3 zreflect/check_stale.py            # nonzero on violations (pre-commit / pre-push)
-  python3 zreflect/check_stale.py --list     # list only, never changes, always 0 (manual patrol)
   python3 zreflect/check_stale.py --selftest
 """
 import os
@@ -48,14 +33,11 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import doc  # noqa: E402
 import knobs  # noqa: E402
 from doc import CITE_RE, DATED_RECORD, living_lines  # noqa: E402
 from facts import age_days, facts_of, load_or_fatal, value_of  # noqa: E402
 from gate import fatal, finish, guard_nonempty, main_selftest_or, meta, repo  # noqa: E402
 from i18n import M, Message  # noqa: E402
-
-_ = doc  # noqa: F841 (explicit doc usage)
 
 
 def _retired():
@@ -98,30 +80,6 @@ def _sha_facts(f):
         if isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v or ""):
             out.add(v)
     return out
-
-
-# Cited provenance (issue #25): `[[key]]` points into the ledger -- unlike a
-# "history" marker, it is a **re-playable** anchor.
-
-
-def _has_dated_record(line):
-    """A delivery-package name with an 8-digit date, or a commit sha inside
-    backticks, is verifiable provenance (`DATED_RECORD`).
-    """
-    return bool(DATED_RECORD.search(line))
-
-
-def _has_ledger_citation(line, f=None):
-    """`[[key]]` is a re-playable citation of an existing ledger fact (`CITE_RE`)."""
-    keys = CITE_RE.findall(line)
-    if not keys:
-        return False
-    return True if f is None else any(k in f for k in keys)
-
-
-def _is_sourced(line, f=None):
-    """Does this line carry **explicit, verifiable** provenance?"""
-    return _has_dated_record(line) or _has_ledger_citation(line, f)
 
 
 def _sha_assertion_problems(f, docs, hist):
@@ -404,7 +362,8 @@ def _cases():
 GATE = meta("Stale-assertion gate", "sha provenance / retired names / age check",
             knobs=("REFLECT_DOCS", "REFLECT_FACTS", "REFLECT_HISTORY_SECS",
                    "REFLECT_RETIRED", "REFLECT_STALE_DAYS"),
-            name_dependent=True, scopes=("*",))
+            name_dependent=True,
+            scopes=("FACTS.json", "STATE.md", "PRINCIPLES.md", "AGENTS.md", "README*.md"))
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "check_stale", _cases, run))

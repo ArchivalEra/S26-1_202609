@@ -711,7 +711,6 @@
 !/.github/workflows/deploy.yml
 !/.gitignore
 !/gitroll-dispositions.json
-!/invariants.json
 # KaTeX（2026-10-30 展示引擎换回来）：ESM 构建版给 build、min.css、20 个 woff2、LICENSE。
 !/knowledge/algebra/index.md
 !/knowledge/analysis/index.md

@@ -1,63 +1,20 @@
 #!/usr/bin/env python3
-"""Module-level snapshot gate (**pluggable module**, deepening round 5).
+"""Module-level snapshot & direct-env bypass gate.
 
-It guards a pit that was stepped on **three times**:
+Guards two silent failure modes in ``zreflect/*.py``:
 
-    from gate import GATE_REPO        # <- value copy, frozen at this moment
-    ...
-    gate.GATE_REPO = other_repo       # <- changed later; the copy above never knows
-    subprocess.run(..., cwd=GATE_REPO)  # <- still using the old repo
+  1. **Mutable global snapshots**: ``from gate import GATE_REPO`` freezes a
+     value copy at import time, and top-level derived assignments such as
+     ``OUT = repo("L.json")`` freeze its derived value. Import the module and
+     read the attribute on demand instead.
+  2. **Direct ``REFLECT_*`` env reads**: production code outside ``knobs.py``
+     must resolve knobs via ``knobs`` (so ``os.environ > knobs.json > REGISTRY``
+     holds uniformly) rather than reading ``os.environ["REFLECT_*"]`` directly.
 
-`from X import CONST` in Python is a **value copy**, not a reference. If `CONST`
-gets reassigned afterwards (`gate.GATE_REPO` is exactly that; any fixture may
-reassign it), every copy becomes a **stale snapshot** -- and it fails silently:
-no error, no exception, just quietly reading the wrong repo.
-
-This repo actually hit it three times:
-
-  1. `i18n.pack_dir()` resolved relative to GATE_REPO => in cross-repo fixtures
-     the loader could not find the language packs (0/15 all red)
-  2. `knobs.installed_langs()`, same class of bug
-  3. `check_envfile`'s self-proof tried to change `os.environ["GATE_REPO"]` and
-     found it had no effect (`repo()` reads a module-level variable, not an
-     environment variable)
-
-The third is the most typical: **the author assumed changing the environment
-variable would suffice**, because "this value was fixed at import time" is
-invisible. This gate turns that hidden coupling into something decidable.
-
-## Criterion (AST, zero execution)
-
-For every `from <local module> import <UPPER_NAME>` in `zreflect/*.py`:
-
-  - if `<UPPER_NAME>` is a **module-level assignable name in the source module**
-    (and not a function / constant data), and the importer **uses it on a live
-    path** => report.
-
-"Module-level assignable" means: the source module has a top-level
-`NAME = ...` assignment, and the name is **not** frozen data (something like
-`REGISTRY`, constructed once at import and never touched again).
-
-Honest boundaries (**three, all explicitly written gaps**):
-
-  1. A static criterion only sees "who imports a mutable global"; it **cannot
-     tell** whether the reassignment ever actually happens at runtime. So what
-     it reports is a **risk shape**, not an incident that occurred.
-  2. **Class attributes are not reported**: `class C: OUT = repo(...)` freezes
-     at import just the same, but the criterion only collects **module-level**
-     `ast.Assign` / `ast.AnnAssign`. Trade-off rationale: a class attribute is
-     "part of the class definition", read as `C.OUT`, and semantically less
-     likely than a module-level constant to be treated as global config and
-     spread around; moreover the real repo currently has no such pattern
-     (verified: 0 occurrences in a scan). If one appears, add a criterion here
-     rather than loosen it -- for now we **do not pretend to cover it**.
-  3. Assignments made by modules **outside** the scan set (e.g. a script in
-     `tools/` changing `gate.GATE_REPO`) are invisible. The scan surface is
-     defined by `REFLECT_SNAPSHOT_ROOT`; that is the design boundary of a
-     pluggable gate.
-
-The fix is always the same: switch to `import gate` + `gate.GATE_REPO`
-(read the attribute every time; do not copy).
+Boundaries:
+  - Static AST analysis flags risk shapes without proving runtime reassignment.
+  - Assignments outside the scan surface (``REFLECT_SNAPSHOT_ROOT``, defaulting
+    to ``gate.zdir()``) are invisible.
 """
 from __future__ import annotations
 
@@ -71,26 +28,7 @@ import knobs  # noqa: E402
 from gate import fatal, finish, main_selftest_or, meta  # noqa: E402
 from i18n import M  # noqa: E402
 
-# ⚠️ The default value is **not empty**: this gate guards the repo's own code
-# (`zreflect/*.py`), so it should be on by default for every repo where
-# Einfacht lands. Previously the default was empty => nobody configured the
-# knob => in a live `registry --run commit` it was forever `off` (verified:
-# configured in none of CI / hook / self-proof). "The gate exists, its
-# self-proof is green, but it never runs" is exactly the fake green this repo
-# exists to eliminate.
 KNOB = "REFLECT_SNAPSHOT_ROOT"
-# The default scan surface is no longer stored here: knob unset => anchor at
-# `gate.zdir()` (the tool repo's own zreflect/, independent of cwd). There used
-# to be a bare relative `DEFAULT_ROOT = "zreflect"`; once the criterion
-# re-anchored to the tool repo it became a dead default (caught by
-# knobs.dead_default) -- deleted. # ⚠️ **No more hand-written roster**. This used to be a hardcoded tuple of
-# module names (`("gate", "knobs", ...)`), violating the AGENTS rule "a
-# hand-written roster always drifts": of the 28 `zreflect/*.py` files in the
-# repo only 12 were listed, and the other 16 (all `check_*.py`) were completely
-# invisible to the criterion **as imported sources**. It is now **discovery
-# based**: every `.py` in the scan surface is a candidate source module --
-# the roster is the scan surface itself. (Third-party libraries are not
-# mis-collected: only `from X import ...` with X inside the scan surface.)
 
 
 def _module_level_assigns(tree):
@@ -430,9 +368,8 @@ def _tree_environ_problems(rel, tree):
         for node in ast.walk(stmt):
             key = _environ_read_key(node, env_names, getenv_names)
             if key:
-                out.append(M("knobs.inline_default_literal", file=rel,
-                             lineno=getattr(node, "lineno", 0),
-                             literal="os.environ", knob=key))
+                out.append(M("snapshot.direct_environ", file=rel,
+                             lineno=getattr(node, "lineno", 0), knob=key))
     return out
 
 
@@ -597,7 +534,7 @@ def run(argv=None):
         return fatal(M("snapshot.scan_empty_dir", root=root))
     probs = problems(paths)
     if not configured:
-        local_dir = os.path.join(gate.tool_repo(), knobs.get("REFLECT_LOCAL_DIR"))
+        local_dir = os.path.join(gate.tool_repo(), knobs.local_dir_name())
         if os.path.isdir(local_dir):
             probs += direct_environ_problems(gate.py_sources(local_dir))
     return finish(M("snapshot.title"), probs,
@@ -724,10 +661,10 @@ def _cases():
             + [("\u2605 snapshot.direct_environ_bypass_caught",
                 lambda: [p.code for p in direct_environ_problems(
                     [("zreflect/bad.py", 'import os\nX = os.environ.get("REFLECT_FACTS")\n')])]
-                == ["knobs.inline_default_literal"]
+                == ["snapshot.direct_environ"]
                 and [p.code for p in direct_environ_problems(
                     [("zreflect/bad2.py", 'from os import environ, getenv\ndef sneaky_ok():\n    return environ.pop("REFLECT_FACTS", None) or getenv("REFLECT_DOC")\n')])]
-                == ["knobs.inline_default_literal", "knobs.inline_default_literal"]),
+                == ["snapshot.direct_environ", "snapshot.direct_environ"]),
                ("\u2605 snapshot.empty_scan",
                 lambda: problems(sources={}) != []),
                ("★ snapshot.default_root_is_cwd_free",

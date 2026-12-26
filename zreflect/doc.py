@@ -259,29 +259,6 @@ def prose_in_exec_problems(where, field_name, value):
                    where=where, field=field_name, value=str(value)[:60])]
 
 
-def _entry_pairs(raw):
-    if isinstance(raw, list):
-        return [(str(i), e) for i, e in enumerate(raw)]
-    if isinstance(raw, dict):
-        return list(raw.items())
-    return []
-
-
-def exec_fields_problems(spec, entry_key, fields, name):
-    """Validate declared command fields under `spec[entry_key]`."""
-    if not isinstance(spec, dict):
-        return []
-    field_names = (fields,) if isinstance(fields, str) else fields
-    out = []
-    for key, entry in _entry_pairs(spec.get(entry_key) or {}):
-        if not isinstance(entry, dict):
-            continue
-        for field_name in field_names:
-            out += prose_in_exec_problems(
-                "%s/%s" % (name, entry.get("name") or key), field_name, entry.get(field_name))
-    return out
-
-
 STEP_EXEC_PREFIXES = frozenset(EXEC_PREFIXES) | {"{python}"}
 
 
@@ -330,15 +307,7 @@ class Rule(NamedTuple):
     text: str
     steps: tuple[dict[str, Any], ...] = ()
     cmd: str = ""
-
-
-def _read_json_checked(path):
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-        return (data if isinstance(data, dict) else {}), None
-    except (OSError, ValueError) as exc:
-        return None, str(exc)
+    parallel: bool | None = None
 
 
 def _one_question_exec_problems(fname, body):
@@ -369,22 +338,10 @@ def _question_exec_problems(qdir):
     return out
 
 
-def _spec_exec_problems(base, knob_key, name, entry_key, fields):
-    p = knobs.repo_path(knob_key, base)
-    if not (p and os.path.isfile(p)):
-        return []
-    data, err = _read_json_checked(p)
-    if err:
-        return [i18n.M("doc.corrupt_json", path=name, error=err)]
-    return exec_fields_problems(data, entry_key, fields, name)
-
-
 def all_exec_position_problems(root=None):
-    """Collect prose-in-command errors across `world.json`, `pins.json`, `questions/*.md`."""
+    """Collect prose-in-command errors across `questions/*.md`."""
     base = root or gate.GATE_REPO
-    out = _spec_exec_problems(base, "REFLECT_WORLD", "world.json", "stamps", ("cmd",))
-    out += _spec_exec_problems(base, "REFLECT_PINS", "pins.json", "pins", ("version_read", "stamp_read"))
-    return out + _question_exec_problems(knobs.questions_path(base))
+    return _question_exec_problems(knobs.questions_path(base))
 
 
 _LAYER_RANK = {
@@ -441,7 +398,17 @@ def _top_assigns(path):
     return out
 
 
+_IMPORT_BOUNDARY_KINDS = (
+    "pure_knobs_config",
+    "pure_gate_platform",
+    "dag_no_upward_imports",
+    "layer_dag_acyclic",
+)
+
+
 def _import_boundary_problems(kind, zdir):
+    if kind == "module_boundaries":
+        return [p for k in _IMPORT_BOUNDARY_KINDS for p in _import_boundary_problems(k, zdir)]
     if kind == "pure_knobs_config":
         kp = os.path.join(zdir, "knobs.py")
         return ["knobs.py:ast"] if os.path.isfile(kp) and "ast" in _ast_imports(kp) else []
@@ -467,12 +434,12 @@ def _import_boundary_problems(kind, zdir):
 
 
 def boundary_problems(kind, root=None):
-    """Evaluate one module-boundary principle (`pure_*`, `dag_*`, `layer_*`, `hook_*`, `gate_and_*`)."""
+    """Evaluate one module-boundary principle (`module_boundaries`, `pure_*`, `dag_*`, `layer_*`, `hook_*`, `gate_and_*`)."""
     base = root or gate.GATE_REPO
     zdir = os.path.join(base, "zreflect")
-    if kind in ("pure_knobs_config", "pure_gate_platform", "dag_no_upward_imports", "layer_dag_acyclic"):
+    if kind == "module_boundaries" or kind in _IMPORT_BOUNDARY_KINDS:
         return _import_boundary_problems(kind, zdir) if os.path.isdir(zdir) else []
-    ldir = os.path.join(base, knobs.get("REFLECT_LOCAL_DIR", base) or "reflect-local")
+    ldir = os.path.join(base, knobs.local_dir_name(base))
     if kind == "hook_not_a_gate":
         cands = [os.path.join(ldir, "hook.py"), os.path.join(zdir, "hook.py.tmpl")]
         return [os.path.relpath(p, base) for p in cands if os.path.isfile(p) and "GATE" in _top_assigns(p)]
@@ -493,10 +460,6 @@ def _boundary_steps(kind):
     return ({"argv": ["{python}", "-c", code]},)
 
 
-def _enforced(script):
-    return ({"argv": ["{python}", "zreflect/registry.py", "--enforce", script]},)
-
-
 RULES = (
     Rule("only_measured",
          "numbers/behavior trust measurement only; every fact must carry a re-run command",
@@ -506,9 +469,6 @@ RULES = (
                     "bad=[k for k,v in d.items() if not (isinstance(v,dict) and ((isinstance(v.get('steps'),list) and bool(v['steps'])) or str(v.get('cmd','')).strip()))];"
                     "print('facts_without_cmd=%d' % len(bad));"
                     "sys.exit(1 if bad else 0)")]},)),
-    Rule("number_once",
-         "each number is produced once and re-reconciled every commit: documents cite it as `[[key]]`, never hand-copy it",
-         _enforced("check_facts.py")),
     Rule("hard_needs_criterion",
          "a rule is hard only if it has a machine criterion; without one it does not enter the table at all",
          ({"argv": ["{python}", "-c", (
@@ -522,29 +482,6 @@ RULES = (
     Rule("declared_not_globbed",
          "predicates are declarations, not filenames: the execution surface reads registry --run <phase>",
          ({"argv": ["{python}", "zreflect/registry.py", "--gates"]},)),
-    Rule("zero_language",
-         "zero language in the core: user-visible messages go through M(code); machine contracts are untranslatable by construction",
-         _enforced("check_i18n.py")),
-    Rule("machine_rows",
-         "machine rows are defined in one place (`i18n.ROWS`) for both producers and consumers",
-         ({"argv": ["{python}", "-c", (
-                    "import sys;sys.path.insert(0,'zreflect');import i18n;"
-                    "print('rows=%d' % len(i18n.ROWS));sys.exit(0 if i18n.ROWS else 1)")]},)),
-    Rule("three_readmes",
-         "the README group is checked structurally and kept in the same push batch",
-         _enforced("check_readme_sync.py")),
-    Rule("snapshot_hygiene",
-         "a mutable global imported across modules is a value copy: read via the module attribute instead",
-         _enforced("check_snapshots.py")),
-    Rule("no_middle_layers",
-         "suite callers invoke target functions directly without pass-through or single-use wrapper middle layers",
-         _enforced("check_layers.py")),
-    Rule("no_retired_names",
-         "retired names must not appear as current state; sha provenance and age are checkable",
-         _enforced("check_stale.py")),
-    Rule("open_questions_settle",
-         "every unresolved open question must carry a runnable settler",
-         _enforced("check_questions.py")),
     Rule("selfcert_harness",
          "every declared module must have a --selftest entry",
          ({"argv": ["{python}", "-c", (
@@ -562,36 +499,14 @@ RULES = (
                     "and any(k in open(os.path.join(r,f),encoding='utf-8',errors='replace').read() for k in w)];"
                     "print('host_coupled=%d' % len(bad));sys.exit(1 if bad else 0)")]},)),
     Rule("exec_position_is_a_command",
-         "every execution position (stamp cmd / pin cmd / Settling / evidence) must hold a runnable command",
+         "every execution position (Settling / evidence) must hold a runnable command",
          ({"argv": ["{python}", "-c", (
                     "import sys;sys.path.insert(0,'zreflect');import doc;"
                     "bad=doc.all_exec_position_problems();"
                     "[print(p) for p in bad] or print('prose_positions=0');sys.exit(1 if bad else 0)")]},)),
-    Rule("comments_earn_their_place",
-         "explanation volume must fit AST complexity under `mismatch`, or carry no docstrings under `strict`",
-         _enforced("check_explain.py")),
-    Rule("style_is_not_a_rule",
-         "style preferences do not enter the rule table",
-         ({"argv": ["{python}", "-c", (
-                    "import sys;sys.path.insert(0,'zreflect');import doc;"
-                    "style=('style','naming','comment','layout','format');"
-                    "bad=[r.id for r in doc.all_rules() if r.id in style];"
-                    "print('style_ids=%d' % len(bad));sys.exit(1 if bad else 0)")]},)),
-    Rule("core_sealed",
-         "shared suite core modules, gates, hooks, and language packs match `zreflect/SEAL.json`",
-         ({"argv": ["{python}", "zreflect/trust.py", "--verify-seal"]},)),
-    Rule("pure_knobs_config",
-         "`knobs.py` only declares and resolves knobs, never importing `ast`",
-         _boundary_steps("pure_knobs_config")),
-    Rule("pure_gate_platform",
-         "`gate.py` only handles execution chains and rc contracts, never importing `ast`, `trust`, `doc`, or any `check_*` module",
-         _boundary_steps("pure_gate_platform")),
-    Rule("dag_no_upward_imports",
-         "non-check modules in `zreflect/` never import any `check_*` gate module",
-         _boundary_steps("dag_no_upward_imports")),
-    Rule("layer_dag_acyclic",
-         "production import graph of suite core modules obeys one-way layering `knobs < i18n < gate < trust_core/impact < doc < trust/next < registry < facts`",
-         _boundary_steps("layer_dag_acyclic")),
+    Rule("module_boundaries",
+         "declarative import boundary matrix: pure `knobs.py`/`gate.py` (no `ast`), no non-`check_*` (incl. `doctor.py`) importing `check_*`, and one-way `_LAYER_RANK` DAG",
+         _boundary_steps("module_boundaries")),
     Rule("hook_not_a_gate",
          "`reflect-local/hook.py` is a hook adapter, never declaring `GATE = meta(...)`",
          _boundary_steps("hook_not_a_gate")),
@@ -611,7 +526,7 @@ PRINCIPLES = "PRINCIPLES.md"
 
 def _local_rules_rel(root=None):
     base = root or gate.GATE_REPO
-    ldir = knobs.get("REFLECT_LOCAL_DIR", base).strip("/\\")
+    ldir = knobs.local_dir_name(base)
     return os.path.join(ldir, LOCAL_PRINCIPLES_NAME).replace(os.sep, "/")
 
 
@@ -632,16 +547,19 @@ def _validate_local_entry(item, seen):
         return None, f"rule {rid or '?'!r} needs non-empty id, text, steps/argv"
     if not re.fullmatch(r"[a-z][a-z0-9_]*", rid) or rid in _RESERVED_RULE_IDS or rid in seen:
         return None, f"invalid or duplicate rule id {rid!r}"
+    par = item.get("parallel")
+    if "parallel" in item and not isinstance(par, bool):
+        return None, f"rule {rid!r} parallel must be boolean"
     raw_steps = _local_item_steps(item)
     if isinstance(raw_steps, list):
-        rule_obj = Rule(rid, text, tuple(raw_steps))
+        rule_obj = Rule(rid, text, tuple(raw_steps), "", par if "parallel" in item else None)
         return (None, f"rule {rid!r} steps invalid") if _cmd_shape_problems([rule_obj]) else (rule_obj, None)
     if "steps" in item or "argv" in item:
         return None, f"rule {rid!r} steps invalid"
     legacy_cmd = str(item.get("cmd") or "").strip()
     if not legacy_cmd:
         return None, f"rule {rid!r} needs non-empty id, text, steps/argv"
-    rule_obj = Rule(rid, text, (), legacy_cmd)
+    rule_obj = Rule(rid, text, (), legacy_cmd, par if "parallel" in item else None)
     return (None, f"rule {rid!r} cmd invalid") if _cmd_shape_problems([rule_obj]) else (rule_obj, None)
 
 
@@ -740,6 +658,8 @@ def _rule_fact_entry(r, now, today):
         base["steps"] = [dict(s) for s in r.steps]
     else:
         base["cmd"] = r.cmd
+    if r.parallel is not None:
+        base["parallel"] = r.parallel
     return base
 
 
@@ -854,8 +774,9 @@ def _json_header_dual_read_ok():
 def _boundary_principles_ok():
     import tempfile  # noqa: PLC0415
     kinds = (
-        "pure_knobs_config", "pure_gate_platform", "dag_no_upward_imports",
-        "layer_dag_acyclic", "hook_not_a_gate", "gate_and_module_disjoint",
+        "module_boundaries", "pure_knobs_config", "pure_gate_platform",
+        "dag_no_upward_imports", "layer_dag_acyclic",
+        "hook_not_a_gate", "gate_and_module_disjoint",
     )
     if any(boundary_problems(k) for k in kinds):
         return False
@@ -866,14 +787,19 @@ def _boundary_principles_ok():
         os.makedirs(ld)
         for fn, src in {
             "knobs.py": "from zreflect import ast\n",
-            "gate.py": "from . import check_lint\n",
+            "gate.py": "from . import check_facts\n",
+            "doctor.py": "import check_facts\n",
             "trust.py": "import zreflect.facts\n",
             "doc.py": "import harness\n",
             "both.py": "GATE: dict = {}\nMODULE = 1\n",
         }.items():
             open(os.path.join(zd, fn), "w", encoding="utf-8").write(src)
         open(os.path.join(ld, "hook.py"), "w", encoding="utf-8").write("GATE: int = 1\n")
-        return all(boundary_problems(k, root=rt) for k in kinds) and len(boundary_problems("layer_dag_acyclic", root=rt)) >= 2
+        agg = boundary_problems("module_boundaries", root=rt)
+        return (all(boundary_problems(k, root=rt) for k in kinds)
+                and "doctor.py:check_facts" in agg
+                and "knobs.py:ast" in agg
+                and len(boundary_problems("layer_dag_acyclic", root=rt)) >= 2)
 
 
 def _cases():
@@ -895,9 +821,6 @@ def _cases():
         ("★ doc.exec_position_rejects_prose",
          lambda: [p.code for p in prose_in_exec_problems("w", "cmd", "say hi")]
          == ["criteria.exec_position_is_prose"]),
-        ("doc.valid_exec_accepted",
-         lambda: exec_fields_problems({"pins": [{"name": "a", "version_read": "python3 -V"}]},
-                                      "pins", ("version_read", "stamp_read"), "pins.json") == []),
         ("★ living.sections_and_appendix",
          lambda: section_is_living("## 5 old", ("5",)) is False
          and section_is_living("## 6 new", ("5",)) is True

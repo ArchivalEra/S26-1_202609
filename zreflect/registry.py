@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discovered gate/module/plugin rosters, phase runner CLI, and rule-enforcer dispatch."""
+"""Discovered gate/module/plugin rosters and phase runner CLI."""
 from __future__ import annotations
 
 import ast
@@ -69,12 +69,16 @@ def _eval_call_decl(call, func, rel):
         return None
     if func == "module_meta":
         return {"file": rel, "name": name, "desc": desc, "selftest": bool(kw.get("selftest", True))}
+    par = kw.get("parallel")
+    if par is not None and not isinstance(par, bool):
+        return None
     return {"file": rel, "name": name, "desc": desc,
             "knobs": tuple(kw.get("knobs", ())),
             "name_dependent": bool(kw.get("name_dependent", False)),
             "runs_at": str(kw.get("runs_at", "commit")),
             "off_reason": kw.get("off_reason"),
-            "scopes": tuple(kw.get("scopes", ()))}
+            "scopes": tuple(kw.get("scopes", ())),
+            "parallel": par}
 
 
 def _inspect_py(path, rel):
@@ -137,7 +141,7 @@ def _discover_all(zdir=None):
     d = zdir if zdir is not None else gate.zdir()
     res = _discover_dir(d, "zreflect", check_modules=True)
     if zdir is None:
-        ldir_name = knobs.get("REFLECT_LOCAL_DIR") or "reflect-local"
+        ldir_name = knobs.local_dir_name()
         ldir = repo(ldir_name)
         if os.path.isdir(ldir):
             local_res = _discover_dir(ldir, ldir_name, check_modules=False)
@@ -215,30 +219,9 @@ def _has_selftest_code(text):
         return False
 
 
-def enforced_by(script):
-    """Run enforcing gate `script` and verify it is active (not OFF) and passes."""
-    gs, _m = gates()
-    hits = [g["file"] for g in gs if os.path.basename(g["file"]) == script]
-    if not hits:
-        print("missing_gate=%s" % script)
-        return 1
-    res = gate.run_phase("commit", [{"file": hits[0], "runs_at": None}], repo_root=gate.GATE_REPO)
-    if res["off"]:
-        print("off_gate=%s" % script)
-        return 1
-    if res["skipped"]:
-        print("skipped_gate=%s" % script)
-        return 1
-    if res["failed"] or res["fatal"] or res["error"]:
-        print("failed_gate=%s" % script)
-        return 1
-    print("enforced_by=%s" % hits[0])
-    return 0
-
-
 def plugins(hooks_dir=None):
     """Discover hook scripts under `reflect-local/` exposing `--selftest`."""
-    ldir_name = knobs.get("REFLECT_LOCAL_DIR") or "reflect-local"
+    ldir_name = knobs.local_dir_name()
     d = hooks_dir if hooks_dir is not None else repo(ldir_name)
     out: list[str] = []
     if not os.path.isdir(d):
@@ -458,7 +441,7 @@ def _main_selftest_mods():
 
 
 _KNOWN_FLAGS = frozenset({
-    "--runnable", "--all-runnable", "--plugins", "--enforce", "--affected-plan",
+    "--runnable", "--all-runnable", "--plugins", "--affected-plan",
     "--run", "--affected", "--all", "--selftest-modules", "--gates", "--selftest",
 })
 
@@ -477,8 +460,6 @@ def main(argv):
     rc = _main_lists(argv)
     if rc is not None:
         return rc
-    if "--enforce" in argv:
-        return enforced_by(_arg_after(argv, "--enforce") or "")
     if "--affected-plan" in argv:
         return _main_affected_plan()
     if "--run" in argv:
@@ -491,36 +472,10 @@ def main(argv):
     return 2
 
 
-def _enforced_by_off_ok():
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_COMMENTS")
-    os.environ["REFLECT_COMMENTS"] = "off"
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            return enforced_by("check_explain.py") == 1
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_COMMENTS", None)
-        else:
-            os.environ["REFLECT_COMMENTS"] = saved
-
-
-def _enforced_by_skipped_ok():
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    from unittest.mock import patch  # noqa: PLC0415
-    buf = io.StringIO()
-    skipped = {"ran": 0, "off": 0, "skipped": 1, "failed": 0, "fatal": 0, "error": 0,
-               "off_list": [], "skip_list": ["check_facts.py"], "fail_list": [], "fatal_list": [], "error_list": [], "fail_out": {}}
-    with patch.object(gate, "run_phase", return_value=skipped), contextlib.redirect_stdout(buf):
-        return enforced_by("check_facts.py") == 1 and "skipped_gate=" in buf.getvalue()
-
-
 def _cases():
     gs, missing = gates()
     fake_g = [{"file": "zreflect/check_x.py", "name": "x", "desc": "d",
-               "knobs": ("REFLECT_AB",), "name_dependent": True,
+               "knobs": ("REFLECT_DOCTOR",), "name_dependent": True,
                "runs_at": "commit", "off_reason": None}]
     return [
         ("registry.real_gates_clean", lambda: len(gs) > 0 and problems(gs, missing) == []),
@@ -553,22 +508,12 @@ def _cases():
         ("★ registry.off_policy_rejects_core_and_undeclared", lambda: _off_policy_ok()),
         ("★ registry.bad_flags_and_missing_run_phase_fail",
          lambda: main(["--run"]) == 2 and main(["--runnable", "--badflag"]) == 2),
-        ("★ registry.enforced_by_missing_fails", lambda: _quiet_call(lambda: enforced_by("check_nope_xyz.py") == 1)),
-        ("★ registry.enforced_by_off_fails", lambda: _enforced_by_off_ok()),
-        ("★ registry.enforced_by_skipped_fails", lambda: _enforced_by_skipped_ok()),
     ]
-
-
-def _quiet_call(fn):
-    import contextlib  # noqa: PLC0415
-    import io  # noqa: PLC0415
-    with contextlib.redirect_stdout(io.StringIO()):
-        return fn()
 
 
 def _off_policy_ok():
     core = _off_policy_error(["zreflect/check_facts.py"])
-    undecl = _off_policy_error(["zreflect/check_ab.py"]) if not knobs.off_gates() else None
+    undecl = _off_policy_error(["zreflect/doctor.py"]) if not knobs.off_gates() else None
     return (core is not None and core.code == "registry.core_gate_off"
             and (undecl is None or undecl.code == "registry.pluggable_off_undeclared"))
 
@@ -579,7 +524,7 @@ def _emit_bullets_ok():
     return "  \u00b7 p1" in joined and "  \u00b7 p5" in joined and "  \u00b7 p6" not in joined and "2" in joined
 
 
-MODULE = module_meta("Roster registry", "discovered rosters, phase runner, and rule enforcer",
+MODULE = module_meta("Roster registry", "discovered rosters and phase runner",
                      selftest=True)
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "dcec7c77ec0a884c8778e8cef118ce43f671043df92e03602dace22b24e2b064",
+  "knobs_sha256": "145b2cc347da127bb5da811ccccc370d286ab1b67f8df50b91e7d34595d76853",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "d7b7eb8be0bcffc4663da88c95aabf3c8e278399ec4a4c9e12c2fb69faa9d21e",
     "reflect-local/check_exam_prep.py": "d2994f97d7570fee89b822a66dc30cd9a33d8548f225542936e6d21b9b28bdd9",
@@ -21,23 +21,14 @@
   },
   "lock_core": true,
   "off_gates": [
-    "check_ab.py",
-    "check_arch.py",
-    "check_contracts.py",
-    "check_deadcode.py",
-    "check_locks.py",
-    "check_pins.py",
     "check_readme_sync.py",
     "check_secrets.py",
-    "check_world.py",
     "doctor.py"
   ],
-  "policy_files": {
-    "invariants.json": "2b94705de401740599f85e0d85aea58876efd75bc4439666cd3491b18d64f15d"
-  },
+  "policy_files": {},
   "principles": {
     "no_principles": false,
-    "principles_md_sha256": "ad8584c7ea4658554a4c31c8e6763457a02c189a30b2da1c7bbfc96aa466932a"
+    "principles_md_sha256": "164599c1b46bf795110bab11db61aabbfbfbab8587ecec85b8ed021bd8455f04"
   },
   "questions": {
     "questions/07-通用电气重写-模块一数学矩阵.md": {
@@ -105,8 +96,8 @@
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 42,
-  "suite_tree_sha256": "cce2b927310ffd7daf0a3571de840d1b0d7bead96696ca7867a1efde4c58efd9",
+  "suite_seq": 46,
+  "suite_tree_sha256": "117cac104b1d8de4e9f0f2f4e8d82aae2cf68a848b90027daa9ef4945f45df58",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

@@ -19,7 +19,7 @@ engine + contract:
       { "kind": "http", "url": "http://127.0.0.1:8761/",
         "expect_status": 200,
         "expect_headers": {"Cross-Origin-Opener-Policy": "same-origin"} },
-      { "kind": "docker", "container": "o113", "state": "running" },
+      { "kind": "docker", "container": "o113" },
       { "kind": "port-free", "port": 8868 } ] }
 
 Both kinds of assertion are needed: "must be alive" (http / docker) and
@@ -145,6 +145,9 @@ def _docker_probe(check, timeout):
                            encoding="utf-8", errors="replace")
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, M("doctor.docker_inspect_failed", error=e)
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout or "").strip() or f"rc={r.returncode}"
+        return False, M("doctor.docker_inspect_failed", error=detail)
     return _docker_verdict(r.stdout)
 
 
@@ -211,12 +214,11 @@ def _http_shape_problems(c):
 
 
 def _docker_shape_problems(c):
-    """Field criteria for a docker check (missing container / state only supports running)."""
+    """Field criteria for a docker check (non-empty container name; optional state must be 'running')."""
     if not str(c.get("container") or "").strip():
         return [M("doctor.docker_missing_container", check=label(c))]
-    if str(c.get("state") or "").strip() != "running":
-        return [M("doctor.docker_bad_state",
-                  check=label(c), actual=c.get("state"))]
+    if "state" in c and c.get("state") != "running":
+        return [M("doctor.docker_invalid_state", state=c.get("state"))]
     return []
 
 
@@ -243,7 +245,7 @@ def spec_problems(checks):
     issue #22 remediation: split along "one layer of criteria = one function" --
     each kind's field criteria became its own function (one `_KIND_SHAPE` table),
     the main function does only the generic parts (non-object / missing kind /
-    unknown kind / missing why) + dispatch. Message wording and order preserved.
+    unknown kind) + dispatch. Message wording and order preserved.
     """
     if not isinstance(checks, list) or not checks:
         return [M("doctor.empty_spec")]
@@ -273,33 +275,6 @@ def _timeout():
     if not raw:
         return DEFAULT_TIMEOUT
     return float(raw)
-
-
-PROBE_STATES = ("ok", "unknown", "inferred", "pending", "failed")
-_UNKNOWN_HINTS = ("timed out", "timeout", "connection refused", "econnrefused", "urlerror", "name or service not known", "unknown:")
-
-
-def classify_probe_result(ok, detail):
-    """Classify a probe `(ok, detail)` into `ok | unknown | inferred | pending | failed`."""
-    low = str(detail or "").strip().lower()
-    if ok:
-        return "inferred" if low.startswith("inferred:") else "ok"
-    if any(h in low for h in _UNKNOWN_HINTS):
-        return "unknown"
-    if low.startswith(("pending:", "starting")):
-        return "pending"
-    return "failed"
-
-
-def probe_report(checks, probe=None, timeout=None):
-    """Return `[(label, state, detail)]` across all checks without collapsing unreachable to failed."""
-    probe = probe or _dispatch
-    t = _timeout() if timeout is None else timeout
-    rows = []
-    for c in checks:
-        ok, detail = probe(c, t)
-        rows.append((label(c), classify_probe_result(ok, detail), detail))
-    return rows
 
 
 def down_labels(checks, probe=None, timeout=None):
@@ -346,15 +321,6 @@ def _load_checks(argv):
     return (spec.get("checks") if isinstance(spec, dict) else None), None
 
 
-def _run_probe_mode(checks):
-    rows = probe_report(checks)
-    for lbl, st, det in rows:
-        print(f"doctor.probe(label={lbl!r}, state={st!r}, detail={det!r})")
-    if any(st in ("failed", "pending") for _l, st, _d in rows):
-        return 1
-    return 2 if any(st == "unknown" for _l, st, _d in rows) else 0
-
-
 def run(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     bad = _timeout_problem()
@@ -369,8 +335,6 @@ def run(argv=None):
         for x in probs:
             print("  · " + x, file=sys.stderr)
         return 2
-    if "--probe" in argv:
-        return _run_probe_mode(checks)
     downs = down_labels(checks)
     if downs:
         print(i18n.emit("down", ", ".join(downs)))
@@ -394,7 +358,7 @@ def _cases_fixture():
                             "same-origin"},
          "why": "acceptance baseline"},
         {"kind": "docker", "container": "o113",
-         "state": "running", "why": "build lane"},
+         "why": "build lane"},
         {"kind": "port-free", "port": 8868,
          "why": "experiment-only port"},
     ]
@@ -415,7 +379,7 @@ def _cases_fixture():
 
 
 def _cases_spec(fx):
-    """See `_cases()`: this group has 6 cases."""
+    """See `_cases()`: this group has 5 cases."""
     ok_probe = fx["ok_probe"]
     good = fx["good"]
     return [
@@ -474,8 +438,17 @@ def _cases_http(fx):
     ]
 
 
+def _docker_probe_rc_nonzero_ok():
+    from unittest.mock import patch  # noqa: PLC0415
+    fake = subprocess.CompletedProcess(
+        args=["docker", "inspect"], returncode=1, stdout="", stderr="permission denied\n")
+    with patch.object(subprocess, "run", return_value=fake):
+        ok, msg = _docker_probe({"container": "c"}, 1.0)
+    return ok is False and msg.code == "doctor.docker_inspect_failed" and "permission denied" in str(msg.params.get("error", ""))
+
+
 def _cases_docker():
-    """See `_cases()`: this group has 4 cases."""
+    """See `_cases()`: this group has 5 cases."""
     return [
     ("doctor.docker_verdict_ok",
      lambda: _docker_verdict("true\n") == (True, "")),
@@ -483,14 +456,14 @@ def _cases_docker():
      lambda: _docker_verdict("false")[0] is False
      and _docker_verdict("false")[1].code
      == "doctor.container_not_running"),
-    ("★ doctor.docker_bad_state",
-     lambda: [p.code for p in spec_problems(
-         [{"kind": "docker", "container": "c",
-           "state": "paused"}])] == ["doctor.docker_bad_state"]),
+    ("★ doctor.docker_inspect_nonzero_reported", _docker_probe_rc_nonzero_ok),
     ("★ doctor.docker_missing_container",
      lambda: [p.code for p in spec_problems(
-         [{"kind": "docker", "state": "running"}])
-         ] == ["doctor.docker_missing_container"]),
+         [{"kind": "docker"}])] == ["doctor.docker_missing_container"]),
+    ("★ doctor.docker_invalid_state",
+     lambda: spec_problems([{"kind": "docker", "container": "c", "state": "running"}]) == []
+     and [p.code for p in spec_problems(
+         [{"kind": "docker", "container": "c", "state": "paused"}])] == ["doctor.docker_invalid_state"]),
     ]
 
 
@@ -525,16 +498,6 @@ def _cases_misc(fx):
      == "docker:o113"),
     ("★ doctor.timeout_passed_to_every_probe",
      lambda: timeout_threaded()),
-    ("★ doctor.probe_states_distinguished",
-     lambda: [s for _l, s, _d in probe_report(
-         [good[0], good[1], good[0], good[1]],
-         probe=lambda c, _t: (
-             (True, "inferred: cached") if c is good[0]
-             else (False, "timed out after 2s")
-         ),
-     )] == ["inferred", "unknown", "inferred", "unknown"]
-     and classify_probe_result(False, "pending: warming up") == "pending"
-     and classify_probe_result(False, "HTTP 500") == "failed"),
     ]
 
 
