@@ -90,17 +90,15 @@ def run(argv=None):
 
 def _empty_history_ok():
     import tempfile  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_HISTORY")
-    os.environ["REFLECT_HISTORY"] = ""
-    try:
-        with tempfile.TemporaryDirectory() as td:
+    old_repo = gate.GATE_REPO
+    with tempfile.TemporaryDirectory() as td:
+        open(os.path.join(td, "knobs.json"), "w", encoding="utf-8").write('{"REFLECT_HISTORY": ""}\n')
+        gate.GATE_REPO = td
+        try:
             return (location() == "" and location(td) == ""
                     and is_disabled() and problems() == [])
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_HISTORY", None)
-        else:
-            os.environ["REFLECT_HISTORY"] = saved
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 def _cases():

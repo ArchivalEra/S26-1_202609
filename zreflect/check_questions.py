@@ -352,7 +352,7 @@ def problems(files, exists=None, runner=None, verify_resolved=False):
     return _problems_inner(files, chk, runner, targets)
 
 
-_REENTRANT_SUB = ("check_questions", "registry.py", "harness.py", "examples.py --")
+_REENTRANT_SUB = ("check_questions", "registry.py", "harness.py")
 
 
 def _resolved_targets_to_verify(files, depth=0):

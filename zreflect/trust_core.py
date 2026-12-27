@@ -29,7 +29,6 @@ ACTIVE_RECEIPT_ACTIONS = frozenset({
     KEY_ROTATE_ACTION,
     SUITE_SWITCH_ACTION,
     "principles.edit",
-    "principles.disable",
     "question.create",
     "question.modify",
     "question.delete",
@@ -510,14 +509,11 @@ def migrate_anchors(raw, *, local_scripts=None, suite_seq=None, suite_tree_sha=N
         "schema": ANCHOR_SCHEMA,
         "repo": raw["repo"],
         "approver_pub": raw.get("approver_pub"),
-        "lock_core": bool(raw.get("lock_core", True)),
         "revoked_ids": list(raw.get("revoked_ids") or []),
         "suite_seq": new_seq,
         "suite_tree_sha256": suite_tree_sha if suite_tree_sha is not None else raw.get("suite_tree_sha256", ""),
         "knobs_sha256": raw.get("knobs_sha256", "NONE"),
-        "questions_dir": raw.get("questions_dir", "questions"),
         "local_scripts": _merged_local_scripts(raw, local_scripts),
-        "off_gates": sorted(set(raw.get("off_gates") or ())),
         "principles": clean_principles(raw.get("principles")),
         "questions": {k: dict(v) for k, v in sorted((raw.get("questions") or {}).items())},
     }
@@ -558,11 +554,10 @@ def eval_seal_files(expected_files, actual_hashes, expected_tree_sha=None):
     return probs
 
 
-def eval_local_scripts(expected_map, actual_map, *, lock_core, receipt, repo_name,
+def eval_local_scripts(expected_map, actual_map, *, lock_core=True, receipt, repo_name,
                        pub_b64, pq_pub=None, revoked_ids=(), now=None, verify_sig_fn=None):
     """Verify `reflect-local/*.py` (including `hook.py`, `measure_*.py`, custom `check_*.py`)."""
-    if not lock_core:
-        return []
+    _ = lock_core
     exp = expected_map or {}
     act = actual_map or {}
     out = []
@@ -588,21 +583,14 @@ def _eval_principles_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revok
     c_pr = cur_anc.get("principles") or {}
     if not h_pr:
         return []
-    probs = []
-    if c_pr.get("no_principles") and not h_pr.get("no_principles"):
-        probs += verify_receipt(
-            receipt, repo_name=repo_name, action="principles.disable", target="REFLECT_NO_PRINCIPLES",
-            prev_sha256="false", target_sha256="true", pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked,
-            verify_sig_fn=verify_sig_fn)
-    if c_pr.get("no_principles") and not c_pr.get("principles_md_sha256"):
-        return probs
-    if c_pr.get("principles_md_sha256") != h_pr.get("principles_md_sha256"):
-        probs += verify_receipt(
+    h_sha = h_pr.get("principles_md_sha256") or ""
+    c_sha = c_pr.get("principles_md_sha256") or ""
+    if c_sha != h_sha:
+        return verify_receipt(
             receipt, repo_name=repo_name, action="principles.edit", target="PRINCIPLES.md",
-            prev_sha256=h_pr.get("principles_md_sha256") or "",
-            target_sha256=c_pr.get("principles_md_sha256") or "DELETED",
+            prev_sha256=h_sha, target_sha256=c_sha or "DELETED",
             pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
-    return probs
+    return []
 
 
 def is_suite_upgraded(head_anchors, cur_anchors):
@@ -698,15 +686,11 @@ def _eval_questions_anchor(head_anc, cur_anc, *, receipt, repo_name, pub, revoke
 
 
 def anchor_keys_digest(anc):
-    """Canonical sha256 binding local keys (`approver_pub`, `pq_pub`) and upstream static contract `(repo, workflow, ref)`."""
+    """Canonical sha256 binding local signing keys (`approver_pub`, `pq_pub`)."""
     a = anc if isinstance(anc, dict) else {}
-    up_repo, up_wf, up_ref = upstream_static_contract(a)
     return sha256_bytes(canonical_json({
         "approver_pub": a.get("approver_pub"),
         "pq_pub": a.get("pq_pub") or None,
-        "upstream_repo": up_repo,
-        "upstream_workflow": up_wf,
-        "upstream_ref": up_ref,
     }))
 
 
@@ -716,14 +700,10 @@ def _anchors_header_probs(head_anchors, cur_anchors):
     same_repo = (cur_anchors.get("repo") or "") == (head_anchors.get("repo") or "")
     ap = cur_anchors.get("approver_pub")
     has_pub = isinstance(ap, str) and bool(ap.strip())
-    lock_ok = not (head_anchors.get("lock_core") and not cur_anchors.get("lock_core"))
     rev_ok = not (set(head_anchors.get("revoked_ids") or ()) - set(cur_anchors.get("revoked_ids") or ()))
-    qdir_changed = (cur_anchors.get("questions_dir") or "questions") != (head_anchors.get("questions_dir") or "questions")
-    knobs_changed = cur_anchors.get("knobs_sha256", "NONE") != head_anchors.get("knobs_sha256", "NONE")
-    qdir_ok = (not qdir_changed) or knobs_changed
     old_seq = safe_int(head_anchors.get("suite_seq"), 0)
     new_seq = safe_int(cur_anchors.get("suite_seq"), 0)
-    if not (same_repo and has_pub and lock_ok and rev_ok and qdir_ok) or old_seq is None or new_seq is None:
+    if not (same_repo and has_pub and rev_ok) or old_seq is None or new_seq is None:
         return [M("approval.anchors_broken")]
     return []
 
@@ -800,10 +780,6 @@ def eval_anchors_integrity(head_anchors, cur_anchors, *, receipt, repo_name, ver
         head_anchors, cur_anchors, receipt=receipt, repo_name=repo_name,
         pub=pub, pq_pub=pq_pub, revoked=revoked, verify_sig_fn=verify_sig_fn,
     )
-    for g in sorted(set(cur_anchors.get("off_gates") or ()) - set(head_anchors.get("off_gates") or ())):
-        out += verify_receipt(receipt, repo_name=repo_name, action=_GATE_OFF, target=g,
-                              prev_sha256="on", target_sha256="off",
-                              pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_sig_fn)
     if cur_anchors.get("knobs_sha256", "NONE") != head_anchors.get("knobs_sha256", "NONE"):
         out += verify_receipt(receipt, repo_name=repo_name, action=_GATE_OFF, target=_KNOBS_JSON,
                               prev_sha256=head_anchors.get("knobs_sha256", "NONE"),
@@ -844,7 +820,7 @@ def _selftest_migration():
         "custom_scripts": {"reflect-local/measure_app.py": "bbb"},
         "off_gates": ["doctor.py"],
         "policy_files": {"secrets.json": "sss"},
-        "principles": {"doc_py_sha256": "ccc", "principles_md_sha256": "ddd", "no_principles": False},
+        "principles": {"doc_py_sha256": "ccc", "principles_md_sha256": "ddd"},
         "questions": {_T_Q: {"sha256": "eee", "status": "resolved", "settling": _T_CMD, "body_sha256": "fff"}},
     }
     m1, p1 = migrate_anchors(v1, local_scripts={"reflect-local/hook.py": "hhh"}, suite_seq=2, suite_tree_sha="ttt")
@@ -992,14 +968,14 @@ def _selftest_anchors_integrity():
         "schema": 2, "repo": _T_ORG, "approver_pub": "PUB", "lock_core": True,
         "revoked_ids": ["r1"], "suite_seq": 1, "knobs_sha256": "k1", "questions_dir": "questions",
         "local_scripts": {}, "off_gates": [],
-        "principles": {"principles_md_sha256": "p1", "no_principles": False},
+        "principles": {"principles_md_sha256": "p1"},
         "questions": {_T_Q: {"sha256": "q1", "status": "ready-for-agent", "settling": _T_CMD, "body_sha256": "b1"}},
     }
     rec: dict[str, list[dict[str, object]]] = {"receipts": []}
     req_code = "approval.receipt_required"
     if eval_anchors_integrity(base, dict(base), receipt=rec, repo_name=_T_ORG) != []:
         return False
-    co_pr = dict(base, principles={"principles_md_sha256": "tampered", "no_principles": False})
+    co_pr = dict(base, principles={"principles_md_sha256": "tampered"})
     if [p.code for p in eval_anchors_integrity(base, co_pr, receipt=rec, repo_name=_T_ORG)] != [req_code]:
         return False
     co_q = dict(base, questions={_T_Q: {"sha256": "tampered", "status": "resolved", "settling": _T_CMD, "body_sha256": "b2"}})
@@ -1050,26 +1026,22 @@ def _selftest_anchors_integrity():
     sw_cur = dict(sw_head, suite_seq=2, suite_tree_sha256="t2", upstream_repo="distro/a",
                   upstream_workflow="distro/a/.github/workflows/attest-suite.yml", upstream_ref="refs/tags/v2.0")
     sw_rec = [
-        {"payload": {"id": "rec-rk", "repo": _T_ORG, "action": KEY_ROTATE_ACTION, "target_path": ANCHORS_FILE,
-                     "prev_sha256": anchor_keys_digest(sw_head), "target_sha256": anchor_keys_digest(sw_cur),
-                     "expires_at": "2099-01-01T00:00:00+00:00"}, "sig": "s1"},
         {"payload": {"id": "rec-sw", "repo": _T_ORG, "action": SUITE_SWITCH_ACTION, "target_path": _SEAL_TARGET,
                      "prev_sha256": suite_switch_digest(TRUSTED_UPSTREAM_REPO, 19, "t19"),
                      "target_sha256": suite_switch_digest("distro/a", 2, "t2", "distro/a/.github/workflows/attest-suite.yml", "refs/tags/v2.0"),
                      "expires_at": "2099-01-01T00:00:00+00:00"}, "sig": "s1"},
     ]
     sw_ok = eval_anchors_integrity(sw_head, sw_cur, receipt={"receipts": sw_rec}, repo_name=_T_ORG, verify_sig_fn=dual_rot) == []
-    return (_selftest_qdir_change(base, rec, req_code)
-            and _selftest_v1_v2_local_anchor(base, rec, req_code)
+    return (_selftest_v1_v2_local_anchor(base, rec, req_code)
             and rot_ok
             and rot_deleg
             and sw_ok
             and [p.code for p in eval_anchors_integrity(base, shrunk_rev, receipt=rec, repo_name=_T_ORG)] == [_T_BROKEN]
             and [p.code for p in eval_anchors_integrity(pq_base, pq_tamper, receipt=rec, repo_name=_T_ORG)] == [req_code]
             and [p.code for p in eval_anchors_integrity(pq_base, pq_drop, receipt=rec, repo_name=_T_ORG)] == [req_code]
-            and [p.code for p in eval_anchors_integrity(up_base, up_bad_wf, receipt=rec, repo_name=_T_ORG)] == [req_code, req_code]
-            and [p.code for p in eval_anchors_integrity(up_base, up_bad_ref, receipt=rec, repo_name=_T_ORG)] == [req_code, req_code]
-            and [p.code for p in eval_anchors_integrity(up_base, up_bad_repo, receipt=rec, repo_name=_T_ORG)] == [req_code, req_code]
+            and [p.code for p in eval_anchors_integrity(up_base, up_bad_wf, receipt=rec, repo_name=_T_ORG)] == [req_code]
+            and [p.code for p in eval_anchors_integrity(up_base, up_bad_ref, receipt=rec, repo_name=_T_ORG)] == [req_code]
+            and [p.code for p in eval_anchors_integrity(up_base, up_bad_repo, receipt=rec, repo_name=_T_ORG)] == [req_code]
             and [p.code for p in eval_anchors_integrity(sw_head, dict(sw_head, suite_seq=2), receipt=rec, repo_name=_T_ORG)] == [req_code]
             and [p.code for p in eval_anchors_integrity(base, dict(base, approver_pub=""), receipt=rec, repo_name=_T_ORG)] == [_T_BROKEN])
 

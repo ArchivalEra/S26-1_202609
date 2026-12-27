@@ -130,6 +130,7 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
   const katexFontsOut = path.join(katexDistOut, 'fonts');
   fs.mkdirSync(katexFontsOut, { recursive: true });
   copyFileAtomic(path.join(katexPkgDir, 'dist', 'katex.min.css'), path.join(katexDistOut, 'katex.min.css'));
+  copyFileAtomic(path.join(katexPkgDir, 'dist', 'katex.min.js'), path.join(katexDistOut, 'katex.min.js'));
   copyFileAtomic(path.join(katexPkgDir, 'LICENSE'), path.join(katexDistOut, 'LICENSE'));
   for (const entry of fs.readdirSync(path.join(katexPkgDir, 'dist', 'fonts'), { withFileTypes: true })) {
     if (entry.isFile() && entry.name.endsWith('.woff2')) {
@@ -885,7 +886,6 @@ const NAV_STRUCTURE = [
     label: "工具包",
     path: "工具包/index.md",
     children: [
-      { label: "劳动教育题库", path: "工具包/劳动教育题库/" },
       { label: "自定义题库", path: "工具包/自定义题库/" }
     ]
   }
@@ -1342,11 +1342,12 @@ function renderSiteShell(opts) {
 </html>`;
 }
 
-function copyToolAssets(srcDir, destDir) {
+function copyToolAssets(srcDir, destDir, skipDirs = new Set()) {
   const SKIP = new Set(['tool.json', 'fragment.html']);
   fs.mkdirSync(destDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (SKIP.has(entry.name)) continue;
+    if (entry.isDirectory() && skipDirs.has(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) copyDir(srcPath, destPath);
@@ -1411,19 +1412,120 @@ function copyToolSharedRefs(srcDir, destDir, manifest) {
   }
 }
 
-function buildToolShellOpts(toolId, srcDir, manifest) {
+function validateToolBankLines(file, raw) {
+  const lines = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim());
+  for (const [idx, line] of lines.entries()) {
+    let obj;
+    try {
+      obj = JSON.parse(line);
+    } catch (err) {
+      throw new Error(`[build] 内置题库 ${file} 第 ${idx + 1} 行 JSON 无效：${err.message}`, { cause: err });
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || typeof obj.id !== 'string') {
+      throw new Error(`[build] 内置题库 ${file} 第 ${idx + 1} 行缺少有效对象或 id`);
+    }
+  }
+  return lines.length;
+}
+
+function assertValidBankSpec(spec, seenIds) {
+  if (!spec || !spec.id || !spec.label || !spec.file) {
+    throw new Error(`[build] tool.json banks 条目缺少 id / label / file：${JSON.stringify(spec)}`);
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(spec.id)) {
+    throw new Error(`[build] tool.json banks id 非法：${spec.id}`);
+  }
+  if (seenIds.has(spec.id)) {
+    throw new Error(`[build] tool.json banks id 重复：${spec.id}`);
+  }
+  seenIds.add(spec.id);
+}
+
+function resolveToolBankSource(srcDir, spec, seenIds) {
+  assertValidBankSpec(spec, seenIds);
+  const srcPath = path.resolve(srcDir, spec.file);
+  if (!srcPath.startsWith(path.resolve(srcDir) + path.sep)) {
+    throw new Error(`[build] tool.json banks 文件越界：${spec.file}`);
+  }
+  return srcPath;
+}
+
+// 内置题库统一输出到 dist/machine/banks/，由工具页（../../machine/banks/...）与 Pottage.tar.zst 共用一份。
+const MACHINE_BANKS = [];
+
+function processOneToolBank(srcDir, spec, seenIds, rootRel) {
+  const srcPath = resolveToolBankSource(srcDir, spec, seenIds);
+  const raw = fs.readFileSync(srcPath, 'utf-8');
+  const count = validateToolBankLines(spec.file, raw);
+  // 以 .jsonl.txt 输出：各 CDN（含 EdgeOne）默认按 text/plain; charset=utf-8 自动启用 br/gzip。
+  const outName = `${spec.id}.jsonl.txt`;
+  const buf = Buffer.from(raw, 'utf-8');
+  const sha256 = createHash('sha256').update(buf).digest('hex');
+  const ver = sha256.slice(0, 10);
+  MACHINE_BANKS.push({
+    id: spec.id,
+    label: spec.label,
+    file: outName,
+    url: `banks/${outName}`,
+    downloadName: `${spec.id}.jsonl`,
+    srcPath,
+    count,
+    bytes: buf.byteLength,
+    sha256,
+    note: spec.note ?? '',
+  });
+  return {
+    ver,
+    entry: {
+      id: spec.id,
+      label: spec.label,
+      url: `${rootRel}machine/banks/${outName}?v=${ver}`,
+      downloadName: `${spec.id}.jsonl`,
+      count,
+      bytes: buf.byteLength,
+      note: spec.note ?? '',
+    },
+  };
+}
+
+function renderToolBanks(srcDir, banks, rootRel) {
+  if (!Array.isArray(banks) || banks.length === 0) return { tags: [], rawChunks: [] };
+  const manifest = [];
+  const rawChunks = [];
+  const seenIds = new Set();
+  for (const spec of banks) {
+    const { ver, entry } = processOneToolBank(srcDir, spec, seenIds, rootRel);
+    manifest.push(entry);
+    rawChunks.push(ver);
+  }
+  const escaped = JSON.stringify(manifest).replace(/</g, '\\u003c');
+  return {
+    tags: [`<script id="builtin-banks" type="application/json">${escaped}</script>`],
+    rawChunks,
+  };
+}
+
+function buildToolShellOpts(toolId, srcDir, destDir, manifest) {
   const sitePath = toolSitePathOf(toolId, manifest);
   const rootRel = toolRootRelOf(sitePath);
   const fragment = fs.readFileSync(path.join(srcDir, manifest.fragment), 'utf-8');
+  const hasMath = Boolean(manifest.hasMath);
   const styleLinks = (manifest.styles ?? []).map(
     (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}">`,
   );
-  const scriptTags = (manifest.scripts ?? []).map(
-    (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}" defer></script>`,
-  );
+  const katexScriptTag = hasMath
+    ? `<script src="${rootRel}${assetUrl('assets/katex/katex.min.js')}" defer></script>`
+    : '';
+  const scriptTags = [
+    ...(katexScriptTag ? [katexScriptTag] : []),
+    ...(manifest.scripts ?? []).map(
+      (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}" defer></script>`,
+    ),
+  ];
   const { tags: dataTags, rawChunks } = renderToolDataTags(srcDir, manifest.data);
+  const { tags: bankTags, rawChunks: bankChunks } = renderToolBanks(srcDir, manifest.banks, rootRel);
   const breadcrumbs = buildToolBreadcrumbs(manifest, rootRel);
-  const verParts = [fragment, ...styleLinks, ...scriptTags, ...rawChunks, JSON.stringify(breadcrumbs)];
+  const verParts = [fragment, ...styleLinks, ...scriptTags, ...rawChunks, ...bankChunks, JSON.stringify(breadcrumbs)];
   const pageVer = createHash('sha1').update(verParts.join('|')).digest('hex').slice(0, 10);
   const navPath = toolNavPathOf(manifest);
   return {
@@ -1435,9 +1537,10 @@ function buildToolShellOpts(toolId, srcDir, manifest) {
     drawerHtml: buildSidebarHtml(navPath, rootRel),
     htmlContent: fragment,
     description: manifest.description ?? '',
+    hasMath,
     bodyAttrs: manifest.slashOwner === 'tool' ? 'data-slash-owner="tool"' : '',
     extraHeadHtml: styleLinks.join('\n  '),
-    extraBodyHtml: [...dataTags, ...scriptTags].join('\n  '),
+    extraBodyHtml: [...dataTags, ...bankTags, ...scriptTags].join('\n  '),
   };
 }
 
@@ -1453,9 +1556,10 @@ function buildOneToolPage(toolId, srcDir) {
   }
   const sitePath = manifest.route || `tool/${toolId}/`;
   const destDir = path.join(DIST_DIR, sitePath);
-  copyToolAssets(srcDir, destDir);
+  const skipDirs = Array.isArray(manifest.banks) && manifest.banks.length > 0 ? new Set(['banks']) : new Set();
+  copyToolAssets(srcDir, destDir, skipDirs);
   copyToolSharedRefs(srcDir, destDir, manifest);
-  const opts = buildToolShellOpts(toolId, srcDir, manifest);
+  const opts = buildToolShellOpts(toolId, srcDir, destDir, manifest);
   fs.writeFileSync(path.join(destDir, 'index.html'), renderSiteShell(opts), 'utf-8');
   console.log(`[build] Assembled tool page with shirone-reader shell: ${opts.sitePath}index.html`);
 }
@@ -2327,6 +2431,35 @@ if (symbolUncovered.length > 0) {
   fs.rmSync(machineDir, { recursive: true, force: true });
   fs.mkdirSync(machineDir, { recursive: true });
 
+  if (MACHINE_BANKS.length > 0) {
+    const machBanksDir = path.join(machineDir, 'banks');
+    fs.mkdirSync(machBanksDir, { recursive: true });
+    let totalItems = 0;
+    let totalBytes = 0;
+    const bankIndexEntries = MACHINE_BANKS.map((b) => {
+      copyFileAtomic(b.srcPath, path.join(machBanksDir, b.file));
+      totalItems += b.count;
+      totalBytes += b.bytes;
+      return {
+        id: b.id,
+        label: b.label,
+        file: b.file,
+        url: `${machineBase}banks/${b.file}`,
+        downloadName: b.downloadName,
+        count: b.count,
+        bytes: b.bytes,
+        sha256: b.sha256,
+        note: b.note,
+      };
+    });
+    fs.writeFileSync(
+      path.join(machBanksDir, 'index.json'),
+      JSON.stringify({ schema: 1, totalBanks: bankIndexEntries.length, totalItems, totalBytes, banks: bankIndexEntries }, null, 2),
+      'utf-8',
+    );
+    console.log(`[banks] ${bankIndexEntries.length} 套内置题库（${totalItems} 题，${(totalBytes / 1024 / 1024).toFixed(2)} MB raw）→ dist/machine/banks/`);
+  }
+
   const index = [];
   const MAX_BODY = 5000;
   const writeBodyPieces = (firstPath, text, heading, url, title, symbols) => {
@@ -2468,8 +2601,8 @@ if (symbolUncovered.length > 0) {
   }
   copyFileAtomic(pottageSrc, path.join(DIST_DIR, 'machine', 'Pottage.py'));
 
-  // Pottage.tar.zst：固实 zstd 极限压缩 dist/machine/ 下非 Birthright/Pottage 的全部页面、小节与符号包，
-  // 供 Pottage.py 一次性拉取解压（体积压到 < 1.5 MB），无需砍掉图片链接。
+  // Pottage.tar.zst：固实 zstd 极限压缩 dist/machine/ 下非 Birthright/Pottage 的全部页面、小节、符号包与题库包，
+  // 供 Pottage.py 一次性拉取解压（体积压到 ~3.2 MB），无需砍掉图片链接。
   const machDir = path.join(DIST_DIR, 'machine');
   const machRelFiles = [];
   (function walkMach(d) {
@@ -2571,6 +2704,7 @@ a:hover{text-decoration:underline}
 <p>每条都是完整网址，直接可取。整页 JSON 里是渲染前的源文（正文 + TeX 原文 + 图片完整 URL）。</p>
 <p>页面太大取不全时，改取同名的目录下的 <code>_index.json</code>：它按小节列出每片（heading / 字数 / 文件名），挑中哪片就取 <code>&lt;页面&gt;/&lt;file&gt;</code>。</p>
 <p>符号词典与课程包链规则见 <a href="${machineBase}symbols/index.json">${machineBase}symbols/index.json</a>（每页 JSON 亦附带本页生效 <code>symbols</code> 上下文）。</p>
+<p>内置题库（<code>.jsonl.txt</code>）索引见 <a href="${machineBase}banks/index.json">${machineBase}banks/index.json</a>（已一并打入 <code>Pottage.tar.zst</code>，工具页与 <code>Pottage.py</code> 共用一份）。</p>
 <p>无 <code>webfetch</code> 仅本地 <code>read</code> 时，可用并列路径 <a href="${machineBase}Pottage.py">${machineBase}Pottage.py</a>（<code>python3 Pottage.py</code>）检查同级 <code>Birthright.html</code> 识别码（<code>${machineHash}</code>），有更新时自动下载 <a href="${machineBase}Pottage.tar.zst">${machineBase}Pottage.tar.zst</a> 并重建 <code>S26-1课程知识库Pottage载体</code> 文件夹。</p>
 <pre>${treeText.replace(/&lt;/, '&lt;')}</pre>
 </body>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Knob registry and resolution (`os.environ > knobs.json > REGISTRY`)."""
+"""Knob registry and resolution (`knobs.json > REGISTRY`; control-plane keys forbidden from `os.environ`)."""
 from __future__ import annotations
 
 import json
@@ -33,7 +33,6 @@ REGISTRY = {
     "REFLECT_RETIRED": ("value", "", "knobs.sem.reflect_retired"),
     "REFLECT_NAKED_MIN": ("number", "100", "knobs.sem.reflect_naked_min"),
     "REFLECT_STALE_DAYS": ("number", "", "knobs.sem.reflect_stale_days"),
-    "REFLECT_REPLAY": ("flag", "", "knobs.sem.reflect_replay"),
     "REFLECT_REPLAY_TIMEOUT": ("number", "10", "knobs.sem.reflect_replay_timeout"),
     "REFLECT_READMES": ("list", "README.md", "knobs.sem.reflect_readmes"),
     "REFLECT_QUESTIONS": ("dir", "questions", "knobs.sem.reflect_questions"),
@@ -44,20 +43,19 @@ REGISTRY = {
     "REFLECT_LOCAL_DIR": ("dir", "reflect-local", "knobs.sem.reflect_local_dir"),
     "REFLECT_MEASURE_MODULE": ("value", "", "knobs.sem.reflect_measure_module"),
     "REFLECT_PHASES": ("value", "", "knobs.sem.reflect_phases"),
-    "REFLECT_NO_PRINCIPLES": ("flag", "", "knobs.sem.reflect_no_principles"),
     "REFLECT_LANG": ("value", "", "knobs.sem.reflect_lang"),
     "REFLECT_LANGS": ("list", "", "knobs.sem.reflect_langs"),
     "REFLECT_I18N": ("dir", "", "knobs.sem.reflect_i18n"),
     "REFLECT_I18N_ROOT": ("dir", "", "knobs.sem.reflect_i18n_root"),
     "REFLECT_SNAPSHOT_ROOT": ("dir", "", "knobs.sem.reflect_snapshot_root"),
     "REFLECT_SECRETS": ("file", "secrets.json", "knobs.sem.reflect_secrets"),
-    "REFLECT_REQUIRED_GATES": ("list", "", "knobs.sem.reflect_required_gates"),
     "REFLECT_OFF_GATES": ("list", "", "knobs.sem.reflect_off_gates"),
 }
 
 KINDS = ("file", "list", "dir", "path", "number", "flag", "bool", "value")
 CONFIG_NAME = "knobs.json"
 PARALLEL_KNOB = "REFLECT_PARALLEL"
+RUNTIME_ENV_KNOBS = frozenset({"REFLECT_LANG"})
 FLAG_TRUTHY = ("1", "true", "yes", "on")
 FLAG_FALSY = ("0", "false", "no", "off")
 
@@ -86,14 +84,6 @@ def knobs_table(rows=None):
         desc = sem if msg is _RawMsg else str(msg(sem))
         lines.append("| `%s` | %s | %s | %s |" % (name, kind, default or "--", desc))
     return "\n".join(lines)
-
-
-def required_gates(root=None):
-    """Gate names declared forbidden from going `OFF` via `REFLECT_REQUIRED_GATES`."""
-    raw_val = raw("REFLECT_REQUIRED_GATES", root)
-    if not raw_val or not raw_val.strip():
-        return []
-    return [s.strip() for s in raw_val.split(",") if s.strip()]
 
 
 def off_gates(root=None):
@@ -156,8 +146,8 @@ def parallel_default(root=None):
 
 
 def raw(name, root=None):
-    """Resolve raw knob string (`os.environ > repo_config > None`), distinguishing unset from empty."""
-    if name in os.environ:
+    """Resolve raw knob string (`knobs.json > None`; `RUNTIME_ENV_KNOBS` may come from `os.environ`)."""
+    if name in RUNTIME_ENV_KNOBS and name in os.environ:
         return os.environ[name]
     return repo_config(root).get(name)
 
@@ -275,9 +265,10 @@ def _config_entry_problems(base, k, v, msg):
 
 
 def config_problems(root=None):
-    """Validate `<repo>/knobs.json` structure, keys, strict-bool `REFLECT_PARALLEL`, and targets."""
+    """Validate `<repo>/knobs.json` structure, keys, strict-bool `REFLECT_PARALLEL`, targets, and env bans."""
     msg = _msg_fn()
-    probs = [msg("knobs.env_forbidden", knob=PARALLEL_KNOB)] if PARALLEL_KNOB in os.environ else []
+    probs = [msg("knobs.env_forbidden", knob=k) for k in sorted(REGISTRY)
+             if k not in RUNTIME_ENV_KNOBS and k in os.environ]
     base = repo_root(root)
     path = os.path.join(base, CONFIG_NAME)
     if not os.path.exists(path):
@@ -302,7 +293,9 @@ def _docs_follow_case():
             if docs_names(d) != ["cfg.md"]:
                 return False
             os.environ["REFLECT_DOCS"] = "env.md"
-            return docs_names(d) == ["env.md"]
+            return (docs_names(d) == ["cfg.md"]
+                    and any(x.code == "knobs.env_forbidden" and x.params.get("knob") == "REFLECT_DOCS"
+                            for x in config_problems(d)))
     finally:
         os.environ.pop("REFLECT_DOCS", None)
         if prev is not None:
@@ -367,20 +360,16 @@ def _parallel_strict_case():
 
 
 def _flag_case():
+    import tempfile  # noqa: PLC0415
     name = "REFLECT_" + "FLAG_PROBE"
-    prev = os.environ.get(name)
-    try:
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, CONFIG_NAME)
         for v, want in (("TRUE", True), ("false", False), ("", None)):
-            os.environ[name] = v
-            if flag(name) is not want:
+            open(p, "w", encoding="utf-8").write(json.dumps({name: v}))
+            if flag(name, d) is not want:
                 return False
-        os.environ.pop(name, None)
-        return flag(name) is None
-    finally:
-        if prev is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = prev
+        os.unlink(p)
+        return flag(name, d) is None
 
 
 def _semantic_case():
@@ -456,7 +445,7 @@ def _cases():
 
 MODULE = {
     "name": "Knob registry",
-    "desc": "single roster of REFLECT_* and os.environ > knobs.json > REGISTRY resolution",
+    "desc": "single roster of REFLECT_* and knobs.json > REGISTRY resolution (control plane forbidden from os.environ)",
     "selftest": True,
 }
 

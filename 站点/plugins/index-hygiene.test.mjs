@@ -30,6 +30,7 @@ const INDEX_BANNED = new RegExp([
 
 const FM_KEY = /^(?:id|spec_version):/;
 const TABLE_SEP = /^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$/;
+const EXAM_PREP_LECTURE_COUNT = /(?:^|[^第每本\s])\s*(?:[一二两三四五六七八九十百0-9]+\s*(?:次课|讲课|篇笔记)|(?:共|总共|一共|合计|累计)\s*[一二两三四五六七八九十百0-9]+\s*讲)/;
 
 function walkMd(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -101,4 +102,18 @@ test('课程与索引页卫生：无定案套话、施工脏东西、游离 fron
     if (rel.endsWith('/index.md')) scanIndexExtras(rel, body, bad);
   }
   assert.deepEqual(bad, [], '发现索引/内容卫生问题：\n' + bad.join('\n'));
+});
+
+test('备考页禁止硬编码「共几次课 / 几篇笔记」总计数（按模块 + 日期括号组织）', () => {
+  const bad = [];
+  for (const f of walkMd(COURSES)) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!rel.endsWith('/备考.md')) continue;
+    const body = readFileSync(f, 'utf8').replace(/```[\s\S]*?```/g, '');
+    const m = EXAM_PREP_LECTURE_COUNT.exec(body);
+    if (m) {
+      bad.push(`${rel}: 禁止硬编码课程总数「${m[0].trim()}」（请删掉总计数并改用模块 + 日期括号标注）`);
+    }
+  }
+  assert.deepEqual(bad, [], '备考页发现硬编码课程总数：\n' + bad.join('\n'));
 });

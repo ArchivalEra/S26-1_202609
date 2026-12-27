@@ -300,16 +300,16 @@ def _missing_doc_reported_ok():
 def _bad_naked_min_fatals_ok():
     import contextlib  # noqa: PLC0415
     import io  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_NAKED_MIN")
-    os.environ["REFLECT_NAKED_MIN"] = "abc"
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            return gate.exit_code_of(_bare_min) == 2
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_NAKED_MIN", None)
-        else:
-            os.environ["REFLECT_NAKED_MIN"] = saved
+    import tempfile  # noqa: PLC0415
+    old_repo = gate.GATE_REPO
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, "knobs.json"), "w", encoding="utf-8").write('{"REFLECT_NAKED_MIN": "abc"}\n')
+        gate.GATE_REPO = d
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return gate.exit_code_of(_bare_min) == 2
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 GATE = meta("Facts gate", "block agreement / bare numbers / bad citations",

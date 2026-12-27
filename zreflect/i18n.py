@@ -378,15 +378,23 @@ def _broken_pack_case():
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "xx.json"), "w", encoding="utf-8") as fh:
             fh.write("{ not json")
-        prev = os.environ.get("REFLECT_I18N")
-        os.environ["REFLECT_I18N"] = d
+        with open(os.path.join(d, "knobs.json"), "w", encoding="utf-8") as fh:
+            json.dump({"REFLECT_I18N": d}, fh)
+        g = sys.modules.get("gate") or sys.modules.get("zreflect.gate")
+        prev_g = getattr(g, "GATE_REPO", None) if g is not None else None
+        prev_env = os.environ.get("GATE_REPO")
+        if g is not None:
+            setattr(g, "GATE_REPO", d)  # noqa: B010
+        os.environ["GATE_REPO"] = d
         try:
             return _raises(lambda: load_pack("xx"))
         finally:
-            if prev is None:
-                os.environ.pop("REFLECT_I18N", None)
+            if g is not None:
+                setattr(g, "GATE_REPO", prev_g)  # noqa: B010
+            if prev_env is None:
+                os.environ.pop("GATE_REPO", None)
             else:
-                os.environ["REFLECT_I18N"] = prev
+                os.environ["GATE_REPO"] = prev_env
 
 
 def _cases():

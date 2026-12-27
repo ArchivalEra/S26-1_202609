@@ -276,7 +276,7 @@ def _single_step_shape_problems(step, index):
 
 
 def step_shape_problems(steps):
-    """Validate `steps` against the shared `examples.py` step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
+    """Validate `steps` against the shared step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
     if not isinstance(steps, (list, tuple)) or not steps:
         return ["steps_empty"]
     out: list[str] = []
@@ -638,7 +638,7 @@ _POOL_SEM = threading.BoundedSemaphore(_POOL_BUDGET)
 _RO_REGISTRY_ARGS = (["--run", "commit"], ["--run", "commit", "--all"],
                      ["--gates"], ["--all-runnable"], ["--affected-plan"])
 _SHELL_META = frozenset("&|;><$`\n")
-_HEAVY_TOKENS = ("--selftest", "harness.py", "examples.py", "-m mypy")
+_HEAVY_TOKENS = ("--selftest", "harness.py", "-m mypy")
 _GATE_DECL_RE = re.compile(r"^GATE\s*=\s*(?:gate\.)?meta\(", re.M)
 
 
@@ -728,7 +728,7 @@ def _is_ro_suite_call(rel, extra):
         return False
     base = os.path.basename(rel)
     if extra == ["--selftest"]:
-        return base not in ("harness.py", "examples.py", "facts.py")
+        return base not in ("harness.py", "facts.py")
     if not extra:
         return is_gate_file(full)
     if base == "check_questions.py" and extra == ["--affected"]:

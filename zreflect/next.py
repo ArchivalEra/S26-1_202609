@@ -328,7 +328,21 @@ def _real_git_case():
         # pack it renders as `next.tree_state(...)`; asserting "some word is
         # in the text" is asserting "a language pack is installed", which is a
         # different thing.
-        return any("next.tree_" in getattr(ln, "code", str(ln)) for ln in last)
+        if not any(getattr(ln, "code", "") == "next.tree_state"
+                   and getattr(ln, "params", {}).get("changed") == 0
+                   and getattr(ln, "params", {}).get("untracked") == 0
+                   for ln in last):
+            return False
+        open(os.path.join(d, "dirty.txt"), "w", encoding="utf-8").write("x")
+        open(os.path.join(d, "untracked.txt"), "w", encoding="utf-8").write("y")
+        subprocess.run(["git", "-C", d, "add", "dirty.txt"], check=True)
+        last2, pending2 = collect(d)
+        pending_codes2 = [getattr(ln, "code", "") for ln in pending2]
+        return (any(getattr(ln, "code", "") == "next.tree_state"
+                    and getattr(ln, "params", {}).get("changed") == 1
+                    and getattr(ln, "params", {}).get("untracked") == 1
+                    for ln in last2)
+                and "next.tree_dirty" in pending_codes2)
     except Exception:                                    # noqa: BLE001
         return False
     finally:

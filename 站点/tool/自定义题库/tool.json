@@ -1,12 +1,13 @@
 {
   "title": "自定义题库",
   "route": "工具包/自定义题库/",
-  "description": "S26-1 本地 JSONL 自定义题库检索工具，支持选择或拖入 .jsonl 题库文件，附极简 JSONL 格式规范与示例。",
+  "description": "S26-1 本地 JSONL 自定义题库检索工具，支持按需加载内置题库（EdgeOne br/gzip 压缩）或选择/拖入本地 .jsonl 文件，内置离线 KaTeX 与电路图渲染。",
   "parent": {
     "label": "工具包",
     "path": "工具包/"
   },
   "slashOwner": "tool",
+  "hasMath": true,
   "fragment": "fragment.html",
   "styles": [
     "../_shared/qbank-search/tool.css"
@@ -14,5 +15,73 @@
   "scripts": [
     "../_shared/qbank-search/tool.js"
   ],
-  "data": []
+  "data": [],
+  "banks": [
+    {
+      "id": "engineering-math",
+      "label": "工程数学（备考）",
+      "file": "banks/engineering-math.jsonl",
+      "note": "按备考.md裁剪：复习题 + 练习卷 + 作业 1–7 + PPT 课件例题（213 题，已剔除 15 道不考题）"
+    },
+    {
+      "id": "engineering-math-full",
+      "label": "工程数学（完整）",
+      "file": "banks/engineering-math-full.jsonl",
+      "note": "全量收录：含二阶偏导、极坐标、2.6 曲线切线等全部作业/复习题/练习卷/笔记/PPT 例题（228 题）"
+    },
+    {
+      "id": "circuit-theory",
+      "label": "电路原理（备考）",
+      "file": "banks/circuit-theory.jsonl",
+      "note": "按备考.md裁剪：习题册 8 章 + 课堂笔记（265 题，165 张 WebP 内嵌；已剔除网孔大题/5.7–5.8 谐振等 16 题）"
+    },
+    {
+      "id": "circuit-theory-full",
+      "label": "电路原理（完整）",
+      "file": "banks/circuit-theory-full.jsonl",
+      "note": "全量收录：含网孔大题、谐振、第 6 章扩展与实验指导书预习思考题（281 题，169 张 WebP 内嵌）"
+    },
+    {
+      "id": "electronics",
+      "label": "电子技术（备考）",
+      "file": "banks/electronics.jsonl",
+      "note": "按备考.md裁剪：作业 + 小测验 Q1–31 + 实验一–六 + 笔记 + 课件 DOCX/PPT（169 题，91 图内嵌）"
+    },
+    {
+      "id": "electronics-full",
+      "label": "电子技术（完整）",
+      "file": "banks/electronics-full.jsonl",
+      "note": "全量收录：另含晶闸管 5.1–5.4、附录场效应管、小测验第 32 题（178 题，92 图内嵌）"
+    },
+    {
+      "id": "electric-machinery",
+      "label": "电机学（备考）",
+      "file": "banks/electric-machinery.jsonl",
+      "note": "按备考.md裁剪：主/客观题 + 56 题 + 期中 + 实验 + 教材解析 + 20 份 PPTX（310 题，已去重合并 61 条）"
+    },
+    {
+      "id": "electric-machinery-full",
+      "label": "电机学（完整）",
+      "file": "banks/electric-machinery-full.jsonl",
+      "note": "全量收录：另含三相参数大题、例 1-1 计算、同步电抗/凸极公式记忆（313 题，3 SVG 内嵌）"
+    },
+    {
+      "id": "power-bigdata-ai",
+      "label": "电力大数据与人工智能（备考）",
+      "file": "banks/power-bigdata-ai.jsonl",
+      "note": "按备考.md裁剪：真实作业 + 课堂考点与三处现状整理（95 题，已剔除 4 道不考题）"
+    },
+    {
+      "id": "power-bigdata-ai-full",
+      "label": "电力大数据与人工智能（完整）",
+      "file": "banks/power-bigdata-ai-full.jsonl",
+      "note": "全量收录：另含 AI 三阶段、GAN、一次调频指标计算演练（99 题）"
+    },
+    {
+      "id": "labor",
+      "label": "劳动教育题库",
+      "file": "banks/labor.jsonl",
+      "note": "内置离线题库（170 题，按需加载）"
+    }
+  ]
 }

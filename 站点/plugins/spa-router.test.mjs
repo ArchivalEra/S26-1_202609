@@ -28,14 +28,12 @@ test('isRoutableHref：锚点/协议/资源文件直通（不接管）', () => {
   assert.equal(isRoutableHref('/tool/qsearch_labor/', ORIGIN), false, '独立工具页非 SPA');
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/', ORIGIN), true, '工具包索引页仍为 SPA');
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/index.html', ORIGIN), true, '工具包 index.html 仍为 SPA');
-  assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/劳动教育题库/', ORIGIN), false, '工具包下劳动教育题库非 SPA');
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/自定义题库/', ORIGIN), false, '工具包下自定义题库非 SPA');
 });
 
-test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一与只读/自定义拆分契约', () => {
+test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一与内置外置题库契约', () => {
   const specs = [
-    { dir: '工具包/劳动教育题库', title: '劳动教育题库', hasBank: true },
-    { dir: '工具包/自定义题库', title: '自定义题库', hasBank: false },
+    { dir: '工具包/自定义题库', title: '自定义题库' },
   ];
   for (const spec of specs) {
     const toolHtmlPath = path.join(path.dirname(new URL(import.meta.url).pathname), '../dist', spec.dir, 'index.html');
@@ -60,15 +58,12 @@ test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一�
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.css\\?v=[0-9a-f]{10}`), '工具 CSS 未加版本戳');
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.js\\?v=[0-9a-f]{10}`), '工具 JS 未加版本戳');
     assert.doesNotMatch(html, /__SITE_MACHINE_HASH__/, '残留 machine-hash 占位符');
-    if (spec.hasBank) {
-      assert.match(html, /<script id="bank-data" type="application\/x-ndjson">/, '劳动教育题库缺少内嵌 JSONL 题库');
-      assert.doesNotMatch(html, /id="import-btn"|id="drop-overlay"|id="file-input"/, '劳动教育题库不得含导入/拖放 UI');
-    } else {
-      assert.match(html, /id="import-btn"/, '自定义题库缺少导入按钮');
-      assert.match(html, /id="drop-overlay"/, '自定义题库缺少拖放层');
-      assert.match(html, /id="jsonl-spec"/, '自定义题库缺少 JSONL 规范');
-      assert.match(html, /id="jsonl-example"/, '自定义题库缺少 JSONL 示例');
-    }
+    assert.match(html, /id="import-btn"/, '自定义题库缺少导入按钮');
+    assert.match(html, /id="builtin-bank-select"/, '自定义题库缺少内置题库选择器');
+    assert.match(html, /<script id="builtin-banks" type="application\/json">/, '自定义题库缺少外置题库清单');
+    assert.match(html, /id="drop-overlay"/, '自定义题库缺少拖放层');
+    assert.match(html, /id="jsonl-spec"/, '自定义题库缺少 JSONL 规范');
+    assert.match(html, /id="jsonl-example"/, '自定义题库缺少 JSONL 示例');
   }
 });
 
@@ -230,8 +225,7 @@ test('SPA 对称整页跳：从工具页跳出不拦截点击，shell 同步替�
 
   // 1) 从工具页点击普通页链接：不得 preventDefault（交给浏览器整页跳）
   for (const cfg of [
-    { pathname: '/repo/S26-1_202609/工具包/劳动教育题库/', slashOwner: 'tool' },
-    { pathname: '/repo/S26-1_202609/工具包/自定义题库/', slashOwner: null },
+    { pathname: '/repo/S26-1_202609/工具包/自定义题库/', slashOwner: 'tool' },
     { pathname: '/tool/qsearch_labor/', slashOwner: null },
   ]) {
     const env = makeRouterEnv(cfg);
@@ -559,7 +553,7 @@ test('⑨ 运行时验证：两量解耦（page-ver 管内容 / machine-hash 管
   assert.match(barText, /脚本/, '提示条须标明脚本更新');
 
   // 6) 工具页正文变化不得静默替换 DOM（否则破坏 tool.js 事件绑定）
-  location.pathname = '/repo/S26-1_202609/工具包/劳动教育题库/';
+  location.pathname = '/repo/S26-1_202609/工具包/自定义题库/';
   env.document.body.getAttribute = (k) => (k === 'data-slash-owner' ? 'tool' : null);
   remoteHtml = '<meta name="page-ver" content="page999999"><meta name="machine-hash" content="oldhash000000000">'
     + '<script src="./assets/app.js?v=js11111111"></script>';

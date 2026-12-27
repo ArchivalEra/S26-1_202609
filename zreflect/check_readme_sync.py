@@ -278,26 +278,17 @@ def _cases_push():
 
 def _cases_knob():
     """(3) Unset vs explicitly empty: two different intents, never collapsed."""
-    import gate as _gate  # noqa: PLC0415
     import knobs  # noqa: PLC0415
 
     def names(value):
-        """`readme_names()` under one environment: `value=None` = unset."""
-        saved = os.environ.get("REFLECT_READMES")
-        saved_repo = _gate.GATE_REPO
-        try:
-            _gate.GATE_REPO = "/nonexistent-repo"
-            if value is None:
-                os.environ.pop("REFLECT_READMES", None)
-            else:
-                os.environ["REFLECT_READMES"] = value
-            return knobs.readme_names()
-        finally:
-            _gate.GATE_REPO = saved_repo
-            if saved is None:
-                os.environ.pop("REFLECT_READMES", None)
-            else:
-                os.environ["REFLECT_READMES"] = saved
+        """`readme_names()` under one temp `knobs.json`: `value=None` = unset."""
+        import json  # noqa: PLC0415
+        import tempfile  # noqa: PLC0415
+        with tempfile.TemporaryDirectory() as d:
+            if value is not None:
+                open(os.path.join(d, "knobs.json"), "w", encoding="utf-8").write(
+                    json.dumps({"REFLECT_READMES": value}) + "\n")
+            return knobs.readme_names(d)
 
     return [
         # unset => the registry default, not an empty group

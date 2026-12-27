@@ -7,7 +7,14 @@
       <p class="subtitle" id="bank-subtitle">未载入题库 · 请选择或拖入 .jsonl 文件</p>
     </div>
     <div class="bank-actions">
+      <label class="builtin-select-wrap" for="builtin-bank-select" hidden>
+        <span class="visually-hidden">选择内置题库</span>
+        <select id="builtin-bank-select" name="builtin-bank" class="scope-select builtin-select" aria-label="选择内置题库">
+          <option value="">选择内置题库…</option>
+        </select>
+      </label>
       <input id="file-input" type="file" accept=".jsonl,application/x-ndjson" hidden />
+      <button type="button" class="btn" id="download-bank-btn" hidden>下载题库 (.jsonl)</button>
       <button type="button" class="btn" id="export-anki-btn" hidden>导出 Anki (.txt)</button>
       <button type="button" class="btn" id="import-btn">导入题库 (.jsonl)</button>
       <button type="button" class="btn" id="reset-btn" hidden>清空题库</button>
@@ -25,7 +32,7 @@
               class="search-input"
               type="search"
               aria-describedby="search-hint"
-              placeholder="输入关键词或空格分词（全角/半角/小数/分数自动对齐）"
+              placeholder="输入题号、关键词或空格分词（全角/半角/小数/分数自动对齐）"
               autocomplete="off"
               autocorrect="off"
               autocapitalize="none"
@@ -45,6 +52,7 @@
         </div>
         <div class="controls">
           <div class="chips" id="type-chips" role="group" aria-label="题型筛选"></div>
+          <div class="chips display-chips" id="display-chips" role="group" aria-label="按需显示控制"></div>
           <p class="hint" id="search-hint">
             快捷键 <span class="kbd">/</span> 搜题 · <span class="kbd">Ctrl</span>/<span class="kbd">⌘</span>+<span class="kbd">K</span> 搜全站 · <span class="kbd">Esc</span> 清空 · 支持拖入 .jsonl
           </p>
@@ -56,7 +64,7 @@
   <details class="spec-card" id="jsonl-spec" open>
     <summary class="spec-summary">JSONL 题库格式规范与示例（UTF-8，每行一题，仅本地解析不上传）</summary>
     <div class="spec-body">
-      <p class="spec-lead">采用国际通用 <code>.jsonl</code>（JSON Lines）格式，每行一个独立 JSON 对象，无外层数组，禁未知字段。单选 / 多选 / 判断统一使用 <code>0-based</code> 升序索引数组表示答案。</p>
+      <p class="spec-lead">采用国际通用 <code>.jsonl</code>（JSON Lines）格式，每行一个独立 JSON 对象，无外层数组，禁未知字段。支持 <code>LaTeX</code> 矩阵/公式（本地离线 KaTeX）、图片与电路图（<code>![alt](src)</code>，兼容相对路径 / HTTPS / <code>data:image/webp</code> / <code>data:image/svg+xml</code>）、Markdown 表格与代码块。</p>
       <div class="spec-table-wrap">
         <table class="spec-table">
           <thead>
@@ -64,18 +72,23 @@
           </thead>
           <tbody>
             <tr><td><code>id</code></td><td>是</td><td>稳定唯一字符串（<code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>）</td></tr>
-            <tr><td><code>type</code></td><td>是</td><td><code>"single"</code> | <code>"multi"</code> | <code>"boolean"</code></td></tr>
-            <tr><td><code>question</code></td><td>是</td><td>非空题干字符串</td></tr>
-            <tr><td><code>choices</code></td><td>是</td><td>字符串数组（至少 2 项）；<code>boolean</code> 固定为 <code>["正确","错误"]</code></td></tr>
-            <tr><td><code>answer</code></td><td>是</td><td>0-based 升序不重复整数数组；<code>single</code> / <code>boolean</code> 仅 1 项</td></tr>
+            <tr><td><code>type</code></td><td>是</td><td><code>"single"</code> | <code>"multi"</code> | <code>"boolean"</code> | <code>"fill"</code> | <code>"short"</code> | <code>"calc"</code></td></tr>
+            <tr><td><code>question</code></td><td>是</td><td>非空字符串（支持 <code>$...$</code>、<code>$$...$$</code>、<code>![alt](src)</code>、表格、代码块）</td></tr>
+            <tr><td><code>choices</code></td><td>客观题必填</td><td>字符串数组（至少 2 项）；<code>boolean</code> 固定 <code>["正确","错误"]</code>；主观题可省略或 <code>[]</code></td></tr>
+            <tr><td><code>answer</code></td><td>是</td><td>客观题为 0-based 升序整数数组；<code>fill</code> / <code>short</code> / <code>calc</code> 为非空答案字符串</td></tr>
             <tr><td><code>category</code></td><td>是</td><td>分类字符串（可为空串 <code>""</code>）</td></tr>
-            <tr><td><code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td>否</td><td>可选扩展：合并计数、仅考试标记、备选答案数组</td></tr>
+            <tr><td><code>hints</code> / <code>explanation</code> / <code>review</code></td><td>否</td><td>可选扩展（默认收起，支持单题与全局按需显示）：提示字符串数组、完整解答、复盘</td></tr>
+            <tr><td><code>source</code> / <code>tags</code></td><td>否</td><td>可选扩展：出处溯源、标签数组</td></tr>
+            <tr><td><code>duplicates</code> / <code>examOnly</code> / <code>altAnswers</code></td><td>否</td><td>可选扩展：合并计数、仅考试标记、备选答案（客观题 <code>number[][]</code> / 主观题 <code>string[]</code>）</td></tr>
           </tbody>
         </table>
       </div>
-      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"水的沸点（标准大气压）是多少?","choices":["90°C","100°C","110°C","120°C"],"answer":[1],"category":"示例"}
-{"id":"demo-0002","type":"multi","question":"以下哪些属于三原色（色光）?","choices":["红","绿","蓝","黄"],"answer":[0,1,2],"category":"示例"}
-{"id":"demo-0003","type":"boolean","question":"地球是太阳系中距离太阳最近的行星。","choices":["正确","错误"],"answer":[1],"category":"示例"}</code></pre>
+      <pre class="spec-code"><code id="jsonl-example">{"id":"demo-0001","type":"single","question":"当 $t$ 满足什么条件时，矩阵 $$A=\\begin{pmatrix}1&amp;4&amp;0\\\\0&amp;2&amp;4\\\\0&amp;t&amp;3\\end{pmatrix}$$ 可逆？","choices":["$t \\neq 1.5$","$t = 1.5$","$t \\neq 2$","$t = 2$"],"answer":[0],"category":"工程数学示例","tags":["矩阵","可逆"],"source":"demo/matrix","hints":["方阵可逆 $\\iff \\det A \\neq 0$，按第 1 列展开。"],"explanation":"按第 1 列展开：$\\det A = 1\\cdot(2\\times 3 - 4t) = 6 - 4t \\neq 0 \\implies t \\neq 1.5$。","review":"选零元最多的行/列展开可快速降阶。"}
+{"id":"demo-0002","type":"multi","question":"以下哪些矩阵性质一定成立？","choices":["$(AB)^{\\mathrm{T}}=B^{\\mathrm{T}}A^{\\mathrm{T}}$","$AB=BA$","$R(A)=R(A^{\\mathrm{T}})$","$(AB)^{-1}=A^{-1}B^{-1}$"],"answer":[0,2],"category":"工程数学示例","tags":["矩阵","转置"],"hints":["注意乘法转置与求逆均需反序。"],"explanation":"乘积转置反序成立且 $R(A)=R(A^{\\mathrm{T}})$；一般不满足交换律，$(AB)^{-1}=B^{-1}A^{-1}$。"}
+{"id":"demo-0003","type":"boolean","question":"地球是太阳系中距离太阳最近的行星。","choices":["正确","错误"],"answer":[1],"category":"通识示例","explanation":"水星是距离太阳最近的行星。"}
+{"id":"demo-0004","type":"fill","question":"二阶行列式 $\\begin{vmatrix}1&amp;2\\\\3&amp;4\\end{vmatrix}=$ ____。","choices":[],"answer":"$-2$","altAnswers":["-2"],"category":"工程数学示例","tags":["行列式"],"hints":["主对角线乘积减副对角线乘积。"],"explanation":"$1\\times 4 - 2\\times 3 = -2$。"}
+{"id":"demo-0005","type":"short","question":"简述互斥事件与相互独立事件的核心区别。","choices":[],"answer":"互斥看交集为空（$AB=\\varnothing$），独立看概率乘积（$P(AB)=P(A)P(B)$）。","category":"概率示例","tags":["概率论"],"explanation":"正概率事件互斥时 $P(AB)=0\\neq P(A)P(B)$，反而是强相关而非独立。"}
+{"id":"demo-0006","type":"calc","question":"如图所示直流串联回路，$U_S = 12\\,\\text{V}$，$R_1 = 2\\,\\Omega$，$R_2 = 4\\,\\Omega$，求回路电流 $I$。\n![示例回路：US=12V 与 R1=2Ω、R2=4Ω 串联](data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20120%22%20width%3D%22320%22%20height%3D%22120%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22320%22%20height%3D%22120%22%20fill%3D%22%23ffffff%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23111827%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M50%2040%20V25%20H120%20M180%2025%20H270%20V40%20M270%2080%20V95%20H50%20V80%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2260%22%20r%3D%2220%22%2F%3E%3Crect%20x%3D%22120%22%20y%3D%2215%22%20width%3D%2260%22%20height%3D%2220%22%2F%3E%3Crect%20x%3D%22260%22%20y%3D%2240%22%20width%3D%2220%22%20height%3D%2240%22%2F%3E%3C%2Fg%3E%3Cg%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23111827%22%3E%3Ctext%20x%3D%2246%22%20y%3D%2256%22%3E%2B%3C%2Ftext%3E%3Ctext%20x%3D%2247%22%20y%3D%2274%22%3E%E2%88%92%3C%2Ftext%3E%3Ctext%20x%3D%228%22%20y%3D%2264%22%3E12V%3C%2Ftext%3E%3Ctext%20x%3D%22133%22%20y%3D%2252%22%3ER1=2%CE%A9%3C%2Ftext%3E%3Ctext%20x%3D%22208%22%20y%3D%2264%22%3ER2=4%CE%A9%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E)","choices":[],"answer":"$2\\,\\text{A}$","category":"电路原理示例","tags":["KVL","欧姆定律"],"source":"demo/circuit","hints":["先算两电阻串联的总电阻 $R=R_1+R_2$。"],"explanation":"总电阻 $R = 2 + 4 = 6\\,\\Omega$，由欧姆定律得 $$I = \\frac{U_S}{R_1 + R_2} = \\frac{12}{6} = 2\\,\\text{A}.$$","review":"串联回路电流处处相等。"}</code></pre>
       <div class="spec-actions">
         <button type="button" class="btn btn-sm" id="copy-example-btn">复制示例 JSONL</button>
         <button type="button" class="btn btn-sm" id="download-example-btn">下载示例 (.jsonl)</button>
@@ -92,6 +105,16 @@
   <div class="load-more" id="load-more">
     <button type="button" class="btn" id="load-more-btn" hidden>显示更多</button>
   </div>
+
+  <dialog class="qbank-lightbox" id="fig-lightbox" closedby="any" aria-labelledby="fig-lightbox-caption">
+    <form method="dialog" class="qbank-lightbox-bar">
+      <span class="qbank-lightbox-caption" id="fig-lightbox-caption"></span>
+      <button type="submit" class="btn btn-sm" id="fig-lightbox-close">关闭</button>
+    </form>
+    <div class="qbank-lightbox-body">
+      <img id="fig-lightbox-img" alt="" />
+    </div>
+  </dialog>
 
   <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
     <div class="drop-box">松开以在本地载入题库（.jsonl）</div>

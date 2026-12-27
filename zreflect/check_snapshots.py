@@ -8,7 +8,7 @@ Guards two silent failure modes in ``zreflect/*.py``:
      ``OUT = repo("L.json")`` freeze its derived value. Import the module and
      read the attribute on demand instead.
   2. **Direct ``REFLECT_*`` env reads**: production code outside ``knobs.py``
-     must resolve knobs via ``knobs`` (so ``os.environ > knobs.json > REGISTRY``
+     must resolve knobs via ``knobs`` (so ``knobs.json > REGISTRY``
      holds uniformly) rather than reading ``os.environ["REFLECT_*"]`` directly.
 
 Boundaries:

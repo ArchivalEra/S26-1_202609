@@ -18,7 +18,6 @@ from gate import (  # noqa: E402
     finish,
     main_selftest_or,
     meta,
-    off,
     quote,
     repo,
     timeout_with_status,
@@ -267,8 +266,6 @@ def replay_all(ledger, runner=None, *, include_principles=False):
 
 def run(argv):
     _ = argv
-    if knobs.flag("REFLECT_REPLAY") is False:
-        return off(M("replay.off"))
     _seconds, bad_timeout = timeout_with_status()
     if bad_timeout is not None:
         return fatal(M("replay.bad_timeout", value=bad_timeout))
@@ -412,23 +409,23 @@ def _principle_failure_rows_rejected_ok():
 def _bad_timeout_fatals_ok():
     import contextlib  # noqa: PLC0415
     import io  # noqa: PLC0415
-    saved = os.environ.get("REFLECT_REPLAY_TIMEOUT")
-    os.environ["REFLECT_REPLAY_TIMEOUT"] = "abc"
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            return run([]) == 2
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_REPLAY_TIMEOUT", None)
-        else:
-            os.environ["REFLECT_REPLAY_TIMEOUT"] = saved
+    import tempfile  # noqa: PLC0415
+    old_repo = gate.GATE_REPO
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, "knobs.json"), "w", encoding="utf-8").write('{"REFLECT_REPLAY_TIMEOUT": "abc"}\n')
+        gate.GATE_REPO = d
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return run([]) == 2
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 GATE = meta("Replay gate", "ledger fact and principle steps re-run verbatim (bare-value contract: stdout must equal the value)",
-            knobs=("REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_REPLAY", "REFLECT_REPLAY_TIMEOUT"),
+            knobs=("REFLECT_FACTS", "REFLECT_QUESTIONS", "REFLECT_REPLAY_TIMEOUT"),
             scopes=("FACTS.json", "PRINCIPLES.md", "reflect-local/principles.json"),
             name_dependent=True,
-            off_reason="closes only when REFLECT_REPLAY=off is explicitly set",
+            off_reason="optional replay gate, disabled via REFLECT_OFF_GATES in knobs.json",
             parallel=False)
 
 if __name__ == "__main__":

@@ -20,14 +20,8 @@
     "reflect-local/repo_hook_lib.py": "f022532c493e6602763360d0785cb0112ddf03e323a52007230b9ef397111170"
   },
   "lock_core": true,
-  "off_gates": [
-    "check_readme_sync.py",
-    "check_secrets.py",
-    "doctor.py"
-  ],
   "policy_files": {},
   "principles": {
-    "no_principles": false,
     "principles_md_sha256": "164599c1b46bf795110bab11db61aabbfbfbab8587ecec85b8ed021bd8455f04"
   },
   "questions": {
@@ -92,12 +86,11 @@
       "status": "resolved"
     }
   },
-  "questions_dir": "questions",
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
   "suite_seq": 46,
-  "suite_tree_sha256": "117cac104b1d8de4e9f0f2f4e8d82aae2cf68a848b90027daa9ef4945f45df58",
+  "suite_tree_sha256": "1a4d92f9f84104f7e0c35a1700aabde223c9b51ef904c68d32bcde8823454099",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

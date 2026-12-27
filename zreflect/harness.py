@@ -237,22 +237,111 @@ def _run_affected_gates(repo):
     return rc, bool(plan["full_fallback"])
 
 
+def _prepare_module_targets(repo, *, lang_smoke=False):
+    import registry  # noqa: PLC0415
+    z = os.path.join(repo, "zreflect")
+    _, undeclared = registry.modules(z)
+    if undeclared:
+        return None, [str(M("registry.undeclared_module", files=", ".join(undeclared)))]
+    mods, missing = registry.selftest_modules(z)
+    if missing:
+        return None, [str(M("harness.no_selftest_entry", file=m)) for m in missing]
+    gs, _ = registry.gates(z)
+    gates = {g["file"] for g in gs}
+    targets = [m for m in mods if m not in gates
+               and (not lang_smoke or os.path.basename(m) not in _LANG_INVARIANT_MODULES)]
+    return targets, []
+
+
+def _format_gate_section(missing_decl, results):
+    lines = [str(M("registry.missing_declaration", files=rel)) for rel in missing_decl]
+    bad = len(missing_decl)
+    n = 0
+    for passed, out in results:
+        lines += out
+        n += 1
+        if not passed:
+            bad += 1
+    if n == 0:
+        lines.append(str(M("harness.no_gates_found")))
+        return False, lines
+    if bad:
+        lines.append(str(M("harness.some_failed", count=n, bad=bad)))
+        return False, lines
+    lines.append(str(M("harness.all_can_red", count=n)))
+    return True, lines
+
+
+def _format_plugin_section(names, results):
+    if not names:
+        return False, [str(M("harness.no_plugins"))]
+    lines: list[str] = []
+    bad = 0
+    for ok, out in results:
+        lines += out
+        bad += 0 if ok else 1
+    return bad == 0, lines
+
+
+def _format_module_section(targets, results):
+    if not targets:
+        return False, [str(M("harness.no_modules_found"))]
+    lines: list[str] = []
+    bad = 0
+    for ok, out in results:
+        lines += out
+        bad += 0 if ok else 1
+    return bad == 0, lines
+
+
+def _run_all_sections(repo, *, lang_smoke=False):
+    """Run gates, plugins, and modules in one shared pool while printing identical sections."""
+    import gate  # noqa: PLC0415
+    import knobs  # noqa: PLC0415
+    import registry  # noqa: PLC0415
+    listing, missing_decl = _derive_listing(repo)
+    plugins = registry.plugins(os.path.join(repo, knobs.local_dir_name(repo)))
+    mod_targets, mod_err = _prepare_module_targets(repo, lang_smoke=lang_smoke)
+    gate_env = {**os.environ, "GATE_REPO": repo}
+    tasks: list[tuple[str, str, list[str] | None, bool, dict[str, str] | None]] = [
+        ("gate", r, None, True, gate_env) for r in listing
+    ]
+    for p in plugins:
+        fp = os.path.join(repo, p)
+        cmd = ["sh", fp, "--selftest"] if p.endswith(".sh") else [sys.executable, fp, "--selftest"]
+        tasks.append(("plugin", p, cmd, False, None))
+    tasks += [("module", m, None, False, None) for m in (mod_targets or ())]
+    par, err = knobs.parallel_with_status(repo)
+    use_par = bool(par) if err is None else False
+    raw = gate.pool_map(
+        tasks,
+        lambda t: (t[0], _run_selftest_target(repo, t[1], cmd=t[2], check_advert=t[3], env=t[4])),
+        parallel=use_par,
+    )
+    g_res = [r for k, r in raw if k == "gate"]
+    p_res = [r for k, r in raw if k == "plugin"]
+    m_res = [r for k, r in raw if k == "module"]
+    g_ok, g_lines = _format_gate_section(missing_decl, g_res)
+    p_ok, p_lines = _format_plugin_section(plugins, p_res)
+    m_ok, m_lines = ((False, mod_err) if mod_targets is None else _format_module_section(mod_targets, m_res))
+    rc = _section("harness.heading", lambda: (g_ok, g_lines))
+    rc = rc or _section("harness.plugins_heading", lambda: (p_ok, p_lines))
+    return rc or _section("harness.modules_heading", lambda: (m_ok, m_lines))
+
+
 def main(argv):
     repo = HERE
     if "--selftest" in argv:
         return _selftest()
     if "--lang-smoke" in argv:
-        rc = _section("harness.heading", lambda: run_gates(repo))
-        rc = rc or _section("harness.plugins_heading", lambda: run_plugins(repo))
-        return rc or _section("harness.modules_heading", lambda: run_modules(repo, lang_smoke=True))
+        return _run_all_sections(repo, lang_smoke=True)
     if "--affected" in argv:
         rc, full = _run_affected_gates(repo)
         if not full:
             return rc
-    else:
-        rc = _section("harness.heading", lambda: run_gates(repo))
-    rc = rc or _section("harness.plugins_heading", lambda: run_plugins(repo))
-    return rc or _section("harness.modules_heading", lambda: run_modules(repo))
+        rc = rc or _section("harness.plugins_heading", lambda: run_plugins(repo))
+        return rc or _section("harness.modules_heading", lambda: run_modules(repo))
+    return _run_all_sections(repo, lang_smoke=False)
 
 
 # -- selftest -----------------------------------------------------------------

@@ -503,15 +503,15 @@ def _packs_match_their_language():
 def _real_packs_in_sync_ok():
     if not i18n.installed_langs():
         return True
-    saved = os.environ.get("REFLECT_LANGS")
-    os.environ["REFLECT_LANGS"] = ""
-    try:
-        return pack_sync_problems() == [] and pack_coverage_problems() == [] and pack_orphan_problems() == []
-    finally:
-        if saved is None:
-            os.environ.pop("REFLECT_LANGS", None)
-        else:
-            os.environ["REFLECT_LANGS"] = saved
+    import tempfile  # noqa: PLC0415
+    old_repo = gate.GATE_REPO
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, "knobs.json"), "w", encoding="utf-8").write('{"REFLECT_LANGS": ""}\n')
+        gate.GATE_REPO = d
+        try:
+            return pack_sync_problems() == [] and pack_coverage_problems() == [] and pack_orphan_problems() == []
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 def _cases():

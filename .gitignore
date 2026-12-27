@@ -295,9 +295,14 @@
 !/课程总览/电路原理/作业/figures/fig-9.16.webp
 !/课程总览/电路原理/作业/figures/fig-9.17.webp
 !/课程总览/电路原理/作业/figures/fig-9.18.webp
+!/课程总览/电路原理/作业/figures/fig-9-18-circuit.svg
+!/课程总览/电路原理/作业/figures/fig-9-18-il.svg
 !/课程总览/电路原理/作业/figures/fig-9.19.webp
+!/课程总览/电路原理/作业/figures/fig-9-19-circuit.svg
+!/课程总览/电路原理/作业/figures/fig-9-19-il.svg
 !/课程总览/电路原理/作业/figures/fig-9.1.webp
 !/课程总览/电路原理/作业/figures/fig-9.20.webp
+!/课程总览/电路原理/作业/figures/fig-9-20-circuit.svg
 !/课程总览/电路原理/作业/figures/fig-9.2.webp
 !/课程总览/电路原理/作业/figures/fig-9.3.webp
 !/课程总览/电路原理/作业/figures/fig-9.4.webp
@@ -594,13 +599,20 @@
 !/站点/assets/theme/shirone-reader.js
 !/站点/tool/_shared/qbank-search/tool.css
 !/站点/tool/_shared/qbank-search/tool.js
-!/站点/tool/劳动教育题库/tool.json
-!/站点/tool/劳动教育题库/fragment.html
-!/站点/tool/劳动教育题库/bank.jsonl
-!/站点/tool/劳动教育题库/LICENSE
 !/站点/tool/自定义题库/tool.json
 !/站点/tool/自定义题库/fragment.html
 !/站点/tool/自定义题库/LICENSE
+!/站点/tool/自定义题库/banks/labor.jsonl
+!/站点/tool/自定义题库/banks/engineering-math.jsonl
+!/站点/tool/自定义题库/banks/engineering-math-full.jsonl
+!/站点/tool/自定义题库/banks/circuit-theory.jsonl
+!/站点/tool/自定义题库/banks/circuit-theory-full.jsonl
+!/站点/tool/自定义题库/banks/electronics.jsonl
+!/站点/tool/自定义题库/banks/electronics-full.jsonl
+!/站点/tool/自定义题库/banks/electric-machinery.jsonl
+!/站点/tool/自定义题库/banks/electric-machinery-full.jsonl
+!/站点/tool/自定义题库/banks/power-bigdata-ai.jsonl
+!/站点/tool/自定义题库/banks/power-bigdata-ai-full.jsonl
 !/站点/build.mjs
 # 站点/math/：数学引擎（2026-10-29 重构，替换 KaTeX 路径）
 !/站点/math/commands.mjs
@@ -820,5 +832,6 @@
 !/课程总览/电子技术/作业/figures/y-abc.svg
 !/课程总览/电子技术/作业/figures/y-bc.svg
 !/站点/plugins/figures.test.mjs
+!/站点/plugins/qbank-renderer.test.mjs
 !/questions/20-全站JS模块圈复杂度降到8以下.md
 !/questions/21-禁止frontmatter非白名单字段与非四类气泡.md

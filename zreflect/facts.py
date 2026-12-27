@@ -824,7 +824,7 @@ def cmd_init(argv):
     import shutil  # noqa: PLC0415
 
     import trust  # noqa: PLC0415
-    ldir_name = trust.local_dir_name(root)
+    ldir_name = knobs.local_dir_name(root)
     dst_hook = os.path.join(root, ldir_name, "hook.py")
     src_hook = os.path.join(gate.tool_repo(), "reflect-local", "hook.py")
     if not os.path.isfile(src_hook):
@@ -981,15 +981,8 @@ def _inproc_bootstrap_ok(d):
     import io  # noqa: PLC0415
     subprocess.run(["git", "init", "-q", d], check=True, capture_output=True)
     _write_mini_collector(d)
-    old_mod = os.environ.get("REFLECT_MEASURE_MODULE")
-    os.environ["REFLECT_MEASURE_MODULE"] = "measure_mini"
-    try:
-        return _inproc_bootstrap_checks(d, contextlib, io)
-    finally:
-        if old_mod is None:
-            os.environ.pop("REFLECT_MEASURE_MODULE", None)
-        else:
-            os.environ["REFLECT_MEASURE_MODULE"] = old_mod
+    open(os.path.join(d, knobs.CONFIG_NAME), "w", encoding="utf-8").write('{"REFLECT_MEASURE_MODULE": "measure_mini"}\n')
+    return _inproc_bootstrap_checks(d, contextlib, io)
 
 
 def _inproc_bootstrap_checks(d, contextlib, io):
@@ -1011,11 +1004,7 @@ def _inproc_bootstrap_checks(d, contextlib, io):
             return False
         unwritable = _unwritable_doc_ok(os.path.join(d, "STATE.md"))
         os.remove(os.path.join(d, "PRINCIPLES.md"))
-        os.environ["REFLECT_NO_PRINCIPLES"] = "1"
-        try:
-            opt_out = (cmd_check([]) == 0)
-        finally:
-            os.environ.pop("REFLECT_NO_PRINCIPLES", None)
+        opt_out = (cmd_check([]) == 0)
         open(os.path.join(d, "STATE.md"), "w", encoding="utf-8").write("plain text\n")
         err_buf = io.StringIO()
         with contextlib.redirect_stderr(err_buf):
@@ -1096,38 +1085,31 @@ def _migrate_steps_selftest(d):
     fp = os.path.join(d, "FACTS.json")
     open(fp, "w", encoding="utf-8").write(json.dumps(old_doc))
     _write_mini_steps_collector(d)
-    old_mod = os.environ.get("REFLECT_MEASURE_MODULE")
-    os.environ["REFLECT_MEASURE_MODULE"] = "measure_steps"
-    try:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            if cmd_migrate_steps([]) != 0:
-                return False
-        led = load_or_fatal(fp)
-        ent = led["facts"]["n"]
-        if led.get("schema") != 2 or not isinstance(ent.get("steps"), list) or "cmd" in ent or ent.get("first_seen") != "2020-01-01":
+    open(os.path.join(d, knobs.CONFIG_NAME), "w", encoding="utf-8").write('{"REFLECT_MEASURE_MODULE": "measure_steps"}\n')
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        if cmd_migrate_steps([]) != 0:
             return False
-        if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
-                                   {"n": {"value": 1, "steps": [], "source": "s"}}) is None:
-            return False
-        if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
-                                   {"n": {"value": True, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"}}) is None:
-            return False
-        if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
-                                   {"n": {"value": 1, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"},
-                                    "extra": {"value": 2, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"}}) is None:
-            return False
-        old_doc = {
-            "schema": 1,
-            "facts": {"n": {"value": 999, "cmd": "python3 -c 'print(1)'", "source": "mini", "first_seen": "2020-01-01"}},
-        }
-        open(fp, "w", encoding="utf-8").write(json.dumps(old_doc))
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            return cmd_migrate_steps([]) == 2
-    finally:
-        if old_mod is None:
-            os.environ.pop("REFLECT_MEASURE_MODULE", None)
-        else:
-            os.environ["REFLECT_MEASURE_MODULE"] = old_mod
+    led = load_or_fatal(fp)
+    ent = led["facts"]["n"]
+    if led.get("schema") != 2 or not isinstance(ent.get("steps"), list) or "cmd" in ent or ent.get("first_seen") != "2020-01-01":
+        return False
+    if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
+                               {"n": {"value": 1, "steps": [], "source": "s"}}) is None:
+        return False
+    if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
+                               {"n": {"value": True, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"}}) is None:
+        return False
+    if _migrate_steps_mismatch({"n": {"value": 1, "cmd": "c", "source": "s"}},
+                               {"n": {"value": 1, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"},
+                                "extra": {"value": 2, "steps": [{"argv": ["{python}", "-V"]}], "source": "s"}}) is None:
+        return False
+    old_doc = {
+        "schema": 1,
+        "facts": {"n": {"value": 999, "cmd": "python3 -c 'print(1)'", "source": "mini", "first_seen": "2020-01-01"}},
+    }
+    open(fp, "w", encoding="utf-8").write(json.dumps(old_doc))
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return cmd_migrate_steps([]) == 2
 
 
 def _write_mini_steps_collector(d):
@@ -1156,6 +1138,24 @@ def _accept_preserves_schema2_ok(d):
     return (led2.get("schema") == 2
             and "steps" in led2["facts"]["second"]
             and "cmd" not in led2["facts"]["second"])
+
+
+def _custom_measure_roundtrip_ok(d):
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+    ld = os.path.join(d, "reflect-local")
+    os.makedirs(ld, exist_ok=True)
+    open(os.path.join(ld, "measure_demo.py"), "w", encoding="utf-8").write(
+        'def measure():\n'
+        '    return {"answer": {"value": 42, "steps": [{"argv": ["{python}", "-c", "print(42)"]}], "source": "custom"}}\n'
+    )
+    open(os.path.join(d, knobs.CONFIG_NAME), "w", encoding="utf-8").write('{"REFLECT_MEASURE_MODULE": "measure_demo"}\n')
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        if measure(["--allow-drop", "--accept-changes"]) != 0:
+            return False
+    led = load_or_fatal(os.path.join(d, "FACTS.json"))
+    return (get_value(led, "answer") == (True, 42)
+            and "answer" in render_block(led))
 
 
 def _cases():
@@ -1196,6 +1196,8 @@ def _cases():
          lambda: _with_temp_repo(_migrate_steps_selftest)),
         ("★ facts.accept_preserves_schema2",
          lambda: _with_temp_repo(_accept_preserves_schema2_ok)),
+        ("★ facts.custom_measure_collector_roundtrip",
+         lambda: _with_temp_repo(_custom_measure_roundtrip_ok)),
     ]
 
 

@@ -308,16 +308,11 @@ def _off_policy_error(off_list, pluggable=None):
     core_off = [f for f in off_list if os.path.basename(f) not in plugs]
     if core_off:
         return M("registry.core_gate_off", files=", ".join(core_off))
-    req = set(knobs.required_gates())
-    bad_off = [f for f in off_list if f in req or os.path.basename(f) in req]
-    if bad_off:
-        return M("registry.required_gate_off", files=", ".join(bad_off))
     declared_off = {os.path.basename(s) for s in knobs.off_gates()}
     undeclared_off = [f for f in off_list if os.path.basename(f) not in declared_off]
     if undeclared_off:
         return M("registry.pluggable_off_undeclared", files=", ".join(undeclared_off))
-    anc_probs = trust.check_off_gates_anchor(off_list)
-    return anc_probs[0] if anc_probs else None
+    return None
 
 
 def _select_affected(gs, argv):
@@ -505,10 +500,47 @@ def _cases():
          lambda: "reflect-local/hook.py" in plugins()
          and any(g["file"] == "zreflect/doctor.py" for g in gs)),
         ("registry.emit_multi_bullets_bounded", lambda: _emit_bullets_ok()),
+        ("★ registry.custom_phase_isolated_from_commit", lambda: _custom_phase_ok()),
         ("★ registry.off_policy_rejects_core_and_undeclared", lambda: _off_policy_ok()),
         ("★ registry.bad_flags_and_missing_run_phase_fail",
          lambda: main(["--run"]) == 2 and main(["--runnable", "--badflag"]) == 2),
     ]
+
+
+def _custom_phase_ok():
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as rt:
+        ld = os.path.join(rt, "reflect-local")
+        os.makedirs(ld)
+        open(os.path.join(ld, "check_answer.py"), "w", encoding="utf-8").write(
+            "import gate\n"
+            "GATE = gate.meta('Answer gate', 'custom phase probe', runs_at='lab')\n"
+            "if __name__ == '__main__':\n    print('answer-ok')\n"
+        )
+        old_repo = gate.GATE_REPO
+        try:
+            gate.GATE_REPO = rt
+            with open(os.path.join(rt, knobs.CONFIG_NAME), "w", encoding="utf-8") as fh:
+                fh.write('{"REFLECT_PHASES": "lab"}\n')
+            local_res = _discover_dir(ld, "reflect-local", check_modules=False)
+            found, miss = local_res["gs"], local_res["missing"]
+            lab_files = [g["file"] for g in found if g.get("runs_at") == "lab"]
+            commit_files = [g["file"] for g in found if g.get("runs_at") == "commit"]
+            if miss or lab_files != ["reflect-local/check_answer.py"] or "reflect-local/check_answer.py" in commit_files:
+                return False
+            if problems(found, miss, mods=["m.py"], mods_missing=[], knob_problems=[], undeclared=[]):
+                return False
+            seen = []
+
+            def _rec(f):
+                seen.append(f)
+                return 0, "ok"
+
+            ph_lab = gate.run_phase("lab", found, runner=_rec, repo_root=rt)
+            ph_commit = gate.run_phase("commit", found, runner=lambda f: (0, "ok"), repo_root=rt)
+            return ph_lab["ran"] == 1 and seen == ["reflect-local/check_answer.py"] and ph_commit["ran"] == 0
+        finally:
+            gate.GATE_REPO = old_repo
 
 
 def _off_policy_ok():
