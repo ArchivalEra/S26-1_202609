@@ -57,13 +57,13 @@
       "id": "electric-machinery",
       "label": "电机学（备考）",
       "file": "banks/electric-machinery.jsonl",
-      "note": "按备考.md裁剪：主/客观题 + 56 题 + 期中 + 实验 + 教材解析 + 20 份 PPTX（310 题，已去重合并 61 条）"
+      "note": "按备考.md裁剪：主/客观题 + 主观题2026.2 + 名词解释 + 56 题 + 期中 + 实验 + 教材解析 + 20 份 PPTX（315 题，已去重合并，1 WebP 内嵌）"
     },
     {
       "id": "electric-machinery-full",
       "label": "电机学（完整）",
       "file": "banks/electric-machinery-full.jsonl",
-      "note": "全量收录：另含三相参数大题、例 1-1 计算、同步电抗/凸极公式记忆（313 题，3 SVG 内嵌）"
+      "note": "全量收录：另含三相参数大题、例 1-1 计算、同步电抗/凸极公式记忆（318 题，3 SVG + 1 WebP 内嵌）"
     },
     {
       "id": "power-bigdata-ai",
