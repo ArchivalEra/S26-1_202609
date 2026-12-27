@@ -534,10 +534,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--strict', action='store_true', help='警告也按失败处理')
     args = parser.parse_args(argv)
 
-    if args.staged:
-        files = staged_paths()
-    else:
-        files = collect(args.paths or list(DEFAULT_TARGETS))
+    files = staged_paths() if args.staged else collect(args.paths or list(DEFAULT_TARGETS))
 
     errors = warnings = 0
     bad_files = 0

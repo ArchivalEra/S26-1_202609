@@ -204,6 +204,33 @@ def _with_tree(files_map, fn):
         shutil.rmtree(d, ignore_errors=True)
 
 
+def _heading_mode_cases(wt_rel):
+    """Heading format enforcement self-test cases (split from _cases for C901)."""
+    def heading_date_mode_enforced():
+        wt_ok = "# WT\n\n## 2026-12-17 ｜ A\n\n- p\n\n## 符号卡\n"
+        wt_short = "# WT\n\n## 2026-12-17 ｜ A\n\n## 12-18：B\n"
+        wt_mixed = "# WT\n\n## 2026-12-17 ｜ A\n\n## 第 20 站：B（12-18）\n"
+        return (
+            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
+            and _with_tree({wt_rel: wt_short}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+            and _with_tree({wt_rel: wt_mixed}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+        )
+
+    def heading_nondate_mode_enforced():
+        s1 = _ZH_STATION.format(_zh_int(1))
+        wt_ok = f"# WT\n\n## {s1} · A\n"
+        wt_bad = f"# WT\n\n## {s1} · A\n\n## 12-17：B\n"
+        return (
+            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
+            and _with_tree({wt_rel: wt_bad}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
+        )
+
+    return [
+        ("heading_date_mode_enforced", heading_date_mode_enforced),
+        ("heading_nondate_mode_enforced", heading_nondate_mode_enforced),
+    ]
+
+
 def _cases():
     """纯函数自证：构造临时课程树验证覆盖、漏篇与无 Walkthrough 豁免。"""
     wt_rel = f"{COURSES_DIR}/A/{WALKTHROUGH}"
@@ -257,25 +284,6 @@ def _cases():
             and _with_tree({wt_rel: good_wt, c_rel: "# 20\n"}, lambda d, fs: problems(d, files=fs) == [])
         )
 
-    def heading_date_mode_enforced():
-        wt_ok = "# WT\n\n## 2026-12-17 ｜ A\n\n- p\n\n## 符号卡\n"
-        wt_short = "# WT\n\n## 2026-12-17 ｜ A\n\n## 12-18：B\n"
-        wt_mixed = "# WT\n\n## 2026-12-17 ｜ A\n\n## 第 20 站：B（12-18）\n"
-        return (
-            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
-            and _with_tree({wt_rel: wt_short}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
-            and _with_tree({wt_rel: wt_mixed}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
-        )
-
-    def heading_nondate_mode_enforced():
-        s1 = _ZH_STATION.format(_zh_int(1))
-        wt_ok = f"# WT\n\n## {s1} · A\n"
-        wt_bad = f"# WT\n\n## {s1} · A\n\n## 12-17：B\n"
-        return (
-            _with_tree({wt_rel: wt_ok}, lambda d, fs: heading_problems(d, files=fs) == [])
-            and _with_tree({wt_rel: wt_bad}, lambda d, fs: len(heading_problems(d, files=fs)) == 1)
-        )
-
     return [
         ("covered_notes_and_homework_pass", covered_passes),
         ("missing_note_caught", missing_note_caught),
@@ -284,8 +292,7 @@ def _cases():
         ("missing_homework_caught", missing_homework_caught),
         ("course_without_walkthrough_exempt", course_without_walkthrough_exempt),
         ("cross_station_checked", cross_station_checked),
-        ("heading_date_mode_enforced", heading_date_mode_enforced),
-        ("heading_nondate_mode_enforced", heading_nondate_mode_enforced),
+        *_heading_mode_cases(wt_rel),
     ]
 
 
