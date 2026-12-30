@@ -588,7 +588,8 @@ def _cases():
 
 GATE = meta("language coverage gate",
             "zero-language core output via M(code) and optional language pack sync/coverage",
-            knobs=("REFLECT_I18N_ROOT", "REFLECT_I18N", "REFLECT_LANGS"))
+            knobs=("REFLECT_I18N_ROOT", "REFLECT_I18N", "REFLECT_LANGS"),
+            scopes=("zreflect/*.py", "zreflect/lang/*.json"))
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.i18n_cover"), _cases, run))

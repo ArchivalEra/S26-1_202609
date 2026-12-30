@@ -254,29 +254,24 @@ _PY_TOKENS = frozenset({"python", "python3", "{python}"})
 _STEP_TOOL_REL = re.compile(r"zreflect/[A-Za-z_]\w*\.py")
 
 
+_ALLOWED_STEP_KEYS = frozenset({"argv", "rc"})
+
+
 def _single_step_shape_problems(step, index):
     if not isinstance(step, dict):
         return [f"step {index}: not_object"]
-    out = []
+    out = [f"step {index}: unknown_field:{k}" for k in sorted(step, key=str) if k not in _ALLOWED_STEP_KEYS]
     argv = step.get("argv")
     if not isinstance(argv, list) or not argv or any(not isinstance(a, str) or not a for a in argv):
         out.append(f"step {index}: argv_bad")
     rc = step.get("rc", 0)
     if isinstance(rc, bool) or not isinstance(rc, int) or not 0 <= rc <= 255:
         out.append(f"step {index}: rc_bad")
-    for field in ("contains", "not_contains"):
-        val = step.get(field, [])
-        items = [val] if isinstance(val, str) else val
-        if not isinstance(items, list) or any(not isinstance(x, str) for x in items):
-            out.append(f"step {index}: {field}_bad")
-    env = step.get("env", {})
-    if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
-        out.append(f"step {index}: env_bad")
     return out
 
 
 def step_shape_problems(steps):
-    """Validate `steps` against the shared step contract (`argv`, `rc`, `contains`, `not_contains`, `env`)."""
+    """Validate `steps` against the shared step contract (`argv`, optional `rc`)."""
     if not isinstance(steps, (list, tuple)) or not steps:
         return ["steps_empty"]
     out: list[str] = []
@@ -320,7 +315,11 @@ def _replay_env(env_extra=None, *, bump_depth=True):
     except ValueError:
         raw_d = 0
     if env_extra:
-        env.update(env_extra)
+        for k, v in env_extra.items():
+            if v is None:
+                env.pop(k, None)
+            else:
+                env[k] = v
     base_d = max(raw_d, _get_inproc_depth())
     env["EINFACHT_REPLAY_DEPTH"] = str(base_d + (1 if bump_depth else 0))
     return env
@@ -368,30 +367,8 @@ def _popen_capture(argv, timeout, cwd, env, shell_label):
     return proc.returncode, stdout
 
 
-def _step_expect_mismatches(step, out):
-    bad: list[tuple[str, str]] = []
-    for field, want_present in (("contains", True), ("not_contains", False)):
-        val = step.get(field)
-        if not val:
-            continue
-        items = [val] if isinstance(val, str) else val
-        for frag in items:
-            if (frag in out) != want_present:
-                bad.append((field, frag))
-    return bad
-
-
-def _step_expect_mismatch(step, out):
-    bad = _step_expect_mismatches(step, out)
-    if not bad:
-        return None
-    field, frag = bad[0]
-    return f"{field} mismatch: {frag!r}"
-
-
 def _is_plain_step(step):
-    return (step.get("rc", 0) == 0 and not step.get("env")
-            and not step.get("contains") and not step.get("not_contains"))
+    return step.get("rc", 0) == 0 and set(step) <= _ALLOWED_STEP_KEYS
 
 
 def _inproc_target(argv, *, allow_inproc=True):
@@ -495,14 +472,15 @@ def _run_argv_cached(argv, timeout, bump_depth, *, allow_inproc=True, cwd=None):
     return _run_cached_slot(key, _exec)
 
 
-def _run_one_step(step, timeout, resolved_timeout, *, cached=False, bump_depth=True):
-    if cached and _is_plain_step(step) and _cache_active():
-        return _run_argv_cached(step["argv"], timeout, bump_depth)
-    return _popen_capture(_resolve_step_argv(step["argv"]), resolved_timeout, GATE_REPO,
-                          _replay_env(step.get("env"), bump_depth=bump_depth), "exec")
+def _run_one_step(step, timeout, resolved_timeout, *, cached=False, bump_depth=True, cwd=None, env_extra=None):
+    run_cwd = cwd or GATE_REPO
+    if cached and env_extra is None and _is_plain_step(step) and _cache_active():
+        return _run_argv_cached(step["argv"], timeout, bump_depth, cwd=run_cwd)
+    return _popen_capture(_resolve_step_argv(step["argv"]), resolved_timeout, run_cwd,
+                          _replay_env(env_extra=env_extra, bump_depth=bump_depth), "exec")
 
 
-def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
+def run_steps(steps, timeout=None, *, cached=False, bump_depth=True, cwd=None, env_extra=None):
     """Execute structured `steps` sequentially with `shell=False`, stopping on first failure."""
     shape_errs = step_shape_problems(steps)
     if shape_errs:
@@ -510,7 +488,8 @@ def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
     t = default_timeout() if timeout is None else timeout
     outputs: list[str] = []
     for step in steps:
-        rc, out = _run_one_step(step, timeout, t, cached=cached, bump_depth=bump_depth)
+        rc, out = _run_one_step(step, timeout, t, cached=cached, bump_depth=bump_depth,
+                                cwd=cwd, env_extra=env_extra)
         if out.strip():
             outputs.append(out.rstrip("\n"))
         if rc is None:
@@ -518,10 +497,6 @@ def run_steps(steps, timeout=None, *, cached=False, bump_depth=True):
         want_rc = step.get("rc", 0)
         if rc != want_rc:
             return (rc if rc != 0 else 1), "\n".join(outputs)
-        mismatch = _step_expect_mismatch(step, out)
-        if mismatch:
-            outputs.append(mismatch)
-            return 1, "\n".join(outputs)
     return 0, "\n".join(outputs)
 
 
@@ -1154,18 +1129,21 @@ def _case_run_steps_contract():
             os.environ["EINFACHT_REPLAY_DEPTH"] = old_d
     if _cache_key("CMD|ARGV|x") == _cache_key("ARGV|x"):
         return False
-    rc_lit, out_lit = run_steps([{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b;c"]}])
+    rc_lit, out_lit = run_steps([{"argv": ["python3", "-c", "import sys; print(sys.argv[1])", "a|b;c"]}])
     if rc_lit != 0 or out_lit.strip() != "a|b;c":
         return False
     rc_multi, out_multi = run_steps([
-        {"argv": ["{python}", "-c", "print('one')"]},
-        {"argv": ["{python}", "-c", "import os; print(os.environ['X_STEP'])"], "env": {"X_STEP": "two"}, "contains": "two"},
+        {"argv": ["python3", "-c", "print('one')"]},
+        {"argv": ["python3", "-c", "print('two'); raise SystemExit(1)"], "rc": 1},
     ])
     if rc_multi != 0 or out_multi.splitlines() != ["one", "two"]:
         return False
+    if any(not any(f"unknown_field:{k}" in e for e in step_shape_problems([{"argv": ["python3", "-V"], k: "x"}]))
+           for k in ("env", "contains", "not_contains", "cwd")):
+        return False
     rc_stop, out_stop = run_steps([
-        {"argv": ["{python}", "-c", "print('bad'); raise SystemExit(7)"]},
-        {"argv": ["{python}", "-c", "print('should_not_run')"]},
+        {"argv": ["python3", "-c", "print('bad'); raise SystemExit(7)"]},
+        {"argv": ["python3", "-c", "print('should_not_run')"]},
     ])
     return rc_stop == 7 and "should_not_run" not in out_stop and "bad" in out_stop
 

@@ -12,6 +12,7 @@ import facts as ledger_mod  # noqa: E402
 import gate  # noqa: E402
 import i18n  # noqa: E402
 import knobs  # noqa: E402
+import steps as steps_mod  # noqa: E402
 from gate import (  # noqa: E402
     default_timeout,
     fatal,
@@ -80,7 +81,7 @@ def _replay_steps(k, entry, steps, runner, seconds, out, stats, rule_keys=()):
     if runner is not None:
         rc, stdout = runner(display)
     else:
-        rc, stdout = gate.run_steps(steps, cached=True)
+        rc, stdout = steps_mod.run_steps(steps, cached=True)
     if rc is None:
         out.append(M("replay.timeout", key=k, seconds=seconds, command=display))
         return
@@ -97,76 +98,10 @@ def _replay_one(k, raw_entry, run, seconds, out, stats, rule_keys=(), *, raw_run
     if entry.get("replay") is False:
         out.append(M("replay.skip_is_gone", key=k))
         return
-    if "steps" in entry:
-        _replay_steps(k, entry, entry.get("steps"), raw_runner, seconds, out, stats, rule_keys=rule_keys)
-        return
-    cmd = str(entry.get("cmd") or "").strip()
-    if not cmd:
+    if "steps" not in entry:
         out.append(M("replay.no_cmd", key=k))
         return
-    stats["attempts"] += 1
-    rc, stdout = run(cmd)
-    if rc is None:
-        out.append(M("replay.timeout", key=k, seconds=seconds, command=cmd))
-        return
-    if rc != 0:
-        out.append(M("replay.command_failed", key=k, return_code=rc,
-                     command=cmd, detail=quote(stdout.strip()[-200:], 200)))
-        return
-    stats["ran"] += 1
-    _judge_ok(k, entry, cmd, stdout, out, stats, rule_keys=rule_keys)
-
-
-def _probe_steps(key, entry, raw_runner, seconds, out, stats):
-    steps = entry.get("calibrate_steps")
-    shape_errs = doc.steps_shape_problems(steps)
-    display = doc.format_steps_display(steps) if not shape_errs else str(steps)[:60]
-    if shape_errs:
-        out.append(M("replay.calibrate_command_failed", key=key, return_code=2, command=display))
-        return
-    if entry.get("calibrate_expect") is None:
-        out.append(M("replay.calibrate_missing_expect", key=key))
-        return
-    stats["calibrate_attempts"] += 1
-    rc, stdout = raw_runner(display) if raw_runner is not None else gate.run_steps(steps, cached=True)
-    want = str(entry.get("calibrate_expect"))
-    if rc is None:
-        out.append(M("replay.calibrate_timeout", key=key, seconds=seconds, command=display))
-    elif rc != 0:
-        out.append(M("replay.calibrate_command_failed", key=key, return_code=rc, command=display))
-    elif stdout.strip() != want:
-        out.append(M("replay.calibrate_mismatch", key=key,
-                     actual=quote(stdout.strip()), expected=quote(want)))
-    else:
-        stats["calibrated"] += 1
-
-
-def _probe_one(key, raw_entry, run, seconds, out, stats, *, raw_runner=None):
-    entry = raw_entry if isinstance(raw_entry, dict) else {"value": raw_entry}
-    if "calibrate_steps" in entry:
-        _probe_steps(key, entry, raw_runner, seconds, out, stats)
-        return
-    if "calibrate" not in entry:
-        return
-    probe = str(entry.get("calibrate") or "").strip()
-    if not probe or doc.prose_in_exec_problems("facts/%s" % key, "calibrate", probe):
-        out.append(M("replay.calibrate_command_failed", key=key, return_code=2, command=probe))
-        return
-    if entry.get("calibrate_expect") is None:
-        out.append(M("replay.calibrate_missing_expect", key=key))
-        return
-    stats["calibrate_attempts"] += 1
-    rc, stdout = run(probe)
-    want = str(entry.get("calibrate_expect"))
-    if rc is None:
-        out.append(M("replay.calibrate_timeout", key=key, seconds=seconds, command=probe))
-    elif rc != 0:
-        out.append(M("replay.calibrate_command_failed", key=key, return_code=rc, command=probe))
-    elif stdout.strip() != want:
-        out.append(M("replay.calibrate_mismatch", key=key,
-                     actual=quote(stdout.strip()), expected=quote(want)))
-    else:
-        stats["calibrated"] += 1
+    _replay_steps(k, entry, entry.get("steps"), raw_runner, seconds, out, stats, rule_keys=rule_keys)
 
 
 def _run_entry_replay(k, raw_entry, run, seconds, rule_keys, runner_is_mock):
@@ -182,32 +117,11 @@ def _run_entry_replay(k, raw_entry, run, seconds, rule_keys, runner_is_mock):
     return probs, st
 
 
-def _run_entry_probe(key, raw_entry, run, seconds, runner_is_mock):
-    probs: list[i18n.Message] = []
-    st = {"calibrate_attempts": 0, "calibrated": 0}
-    _probe_one(key, raw_entry, run, seconds, probs, st, raw_runner=(run if runner_is_mock else None))
-    return probs, st
-
-
 def _entry_par_of(item):
     entry = item[1]
     if isinstance(entry, dict) and isinstance(entry.get("parallel"), bool):
         return entry["parallel"]
     return None
-
-
-def _run_probes(f, run, seconds, out, stats, *, runner_is_mock=False, default_parallel=None):
-    items = [(k, f[k]) for k in sorted(f)]
-    results = gate.run_owners(
-        items,
-        lambda it: _run_entry_probe(it[0], it[1], run, seconds, runner_is_mock),
-        parallel_of=_entry_par_of,
-        default_parallel=default_parallel,
-    )
-    for probs, st in results:
-        out.extend(probs)
-        stats["calibrate_attempts"] += st["calibrate_attempts"]
-        stats["calibrated"] += st["calibrated"]
 
 
 def _dedup_runner(fn):
@@ -223,8 +137,7 @@ def _dedup_runner(fn):
 
 def _replay_body(f, rule_keys, run, *, runner_is_mock=False, default_parallel=None):
     stats: dict[str, Any] = {
-        "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0,
-        "problems": [],
+        "ok": 0, "attempts": 0, "ran": 0, "problems": [],
     }
     out: list[i18n.Message] = []
     seconds = default_timeout()
@@ -243,7 +156,6 @@ def _replay_body(f, rule_keys, run, *, runner_is_mock=False, default_parallel=No
         stats["ran"] += st["ran"]
     if stats["attempts"] and stats["ran"] == 0:
         out.append(M("replay.none_ran", attempts=stats["attempts"]))
-    _run_probes(f, run, seconds, out, stats, runner_is_mock=runner_is_mock, default_parallel=base_par)
     stats["problems"] = out
     return stats
 
@@ -255,10 +167,10 @@ def replay_all(ledger, runner=None, *, include_principles=False):
         depth = gate.trusted_replay_depth()
         if depth < 0 or depth >= _MAX_DEPTH:
             return {"problems": [M("replay.too_deep", depth=depth, limit=_MAX_DEPTH)],
-                    "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0}
+                    "ok": 0, "attempts": 0, "ran": 0}
     if not f:
         return {"problems": [M("replay.empty_ledger")],
-                "ok": 0, "attempts": 0, "ran": 0, "calibrate_attempts": 0, "calibrated": 0}
+                "ok": 0, "attempts": 0, "ran": 0}
     if runner is None:
         return gate.with_run_cache(lambda: _replay_body(f, rule_keys, gate.run_cmd_cached))
     return _replay_body(f, rule_keys, _dedup_runner(runner), runner_is_mock=True)
@@ -271,15 +183,19 @@ def run(argv):
         return fatal(M("replay.bad_timeout", value=bad_timeout))
     name = knobs.get("REFLECT_FACTS")
     p = repo(name)
+    has_collector = bool((knobs.raw("REFLECT_MEASURE_MODULE") or "").strip())
     if not os.path.exists(p):
-        return fatal(M("replay.ledger_missing", name=name))
+        if has_collector:
+            return fatal(M("replay.ledger_missing", name=name))
+        led: dict[str, object] = {"facts": {}}
+    else:
+        led = ledger_mod.load_or_fatal(p)
     import trust  # noqa: PLC0415
     pre_probs = doc.local_rules_problems(repo()) + trust.check_principles_repo(repo()) + trust.check_knobs_anchor(repo())
     if pre_probs:
-        return finish(M("replay.title"), pre_probs, M("replay.ok", count=0, calibrated=""))
-    r = replay_all(ledger_mod.load_or_fatal(p), include_principles=True)
-    ctail = str(M("replay.ok_calibrated", count=r["calibrated"]) if r["calibrated"] else "")
-    return finish(M("replay.title"), r["problems"], M("replay.ok", count=r["ok"], calibrated=ctail))
+        return finish(M("replay.title"), pre_probs, M("replay.ok", count=0))
+    r = replay_all(led, include_principles=True)
+    return finish(M("replay.title"), r["problems"], M("replay.ok", count=r["ok"]))
 
 
 def _selftest_principles_loaded_once():
@@ -287,7 +203,7 @@ def _selftest_principles_loaded_once():
 
     import trust  # noqa: PLC0415
     name = "principle.only_measured"
-    rules = {name: {"value": "rule", "cmd": "rule", "kind": "principle"}}
+    rules = {name: {"value": "rule", "steps": [{"argv": ["python3", "-c", "print('ok')"]}], "kind": "principle"}}
     with (patch.object(doc, "accepts_principles", return_value=True),
           patch.object(doc, "facts_of_rules", return_value=rules) as load,
           patch.object(doc, "local_rules_problems", return_value=[]),
@@ -295,7 +211,7 @@ def _selftest_principles_loaded_once():
           patch.object(trust, "check_knobs_anchor", return_value=[]),
           patch.object(os.path, "exists", return_value=True),
           patch.object(ledger_mod, "load_or_fatal", return_value={"facts": {}}),
-          patch.object(sys.modules[__name__].gate, "run_cmd_cached", return_value=(0, "measured"))):
+          patch.object(steps_mod, "run_steps", return_value=(0, "measured"))):
         return run([]) == 0 and load.call_count == 1
 
 
@@ -303,7 +219,7 @@ def _selftest_ledger_extracted_once():
     from unittest.mock import patch  # noqa: PLC0415
 
     import facts  # noqa: PLC0415
-    ledger = {"facts": {"n": {"value": 12, "cmd": "c"}}}
+    ledger = {"facts": {"n": {"value": 12, "steps": [{"argv": ["c"]}]}}}
     calls: list[str] = []
     real_facts = facts.facts_of
 
@@ -312,7 +228,7 @@ def _selftest_ledger_extracted_once():
         return real_facts(*a, **k)
 
     with (patch.object(facts, "facts_of", count_facts),
-          patch.object(doc, "accepts_principles", return_value=False)):
+          patch.object(doc, "facts_of_rules", return_value={})):
         stats = replay_all(ledger, runner=lambda _c: (0, "12"), include_principles=True)
     if stats["problems"] or calls != ["facts"]:
         return False
@@ -323,11 +239,10 @@ def _selftest_ledger_extracted_once():
 
 
 def _cases():
-    led = {"facts": {"n": {"value": 12, "cmd": "c"}}}
-    two = {"facts": {"a": {"value": 1, "cmd": "x"}, "b": {"value": 2, "cmd": "y"}}}
-    cal = {"facts": {"obj": {"value": "ok", "cmd": "c1", "calibrate": "python3 -c 'print(2)'", "calibrate_expect": "k"}}}
+    led = {"facts": {"n": {"value": 12, "steps": [{"argv": ["c"]}]}}}
+    two = {"facts": {"a": {"value": 1, "steps": [{"argv": ["x"]}]}, "b": {"value": 2, "steps": [{"argv": ["y"]}]}}}
     seen = []
-    dup_led = {"facts": {"a": {"value": 1, "cmd": "same"}, "b": {"value": 1, "cmd": "same"}}}
+    dup_led = {"facts": {"a": {"value": 1, "steps": [{"argv": ["same"]}]}, "b": {"value": 1, "steps": [{"argv": ["same"]}]}}}
 
     def trace_run(c):
         seen.append(c)
@@ -371,33 +286,26 @@ def _cases():
          lambda: [p.code for p in replay_all(two, runner=lambda c: (1, ""))["problems"]][-1]
          == none_ran),
         ("★ replay.skip_is_gone",
-         lambda: [p.code for p in replay_all({"facts": {"a": {"value": 1, "cmd": "x", "replay": False}}},
+         lambda: [p.code for p in replay_all({"facts": {"a": {"value": 1, "steps": [{"argv": ["x"]}], "replay": False}}},
                                              lambda c: (0, "1"))["problems"]] == ["replay.skip_is_gone"]),
-        ("replay.calibrate_ok",
-         lambda: replay_all(cal, runner=lambda c: (0, "ok") if c == "c1" else (0, "k"))["calibrated"] == 1),
-        ("★ replay.calibrate_mismatch",
-         lambda: [p.code for p in replay_all(cal, runner=lambda c: (0, "ok") if c == "c1" else (0, "bad"))["problems"]]
-         == ["replay.calibrate_mismatch"]),
         ("★ replay.bad_timeout_fatals", lambda: _bad_timeout_fatals_ok()),
         ("★ replay.principle_skip_rejected", lambda: (
             [p.code for p in replay_all(
-                {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}},
+                {"facts": {"principle.only_measured": {"value": "ok", "steps": [{"argv": ["c"]}], "kind": "principle"}}},
                 runner=lambda _c: (0, "SKIP: nope\n"))["problems"]] == ["replay.principle_is_off"])),
         ("★ replay.principle_failure_rows_rejected", lambda: _principle_failure_rows_rejected_ok()),
-        ("★ replay.steps_and_calibrate_steps_contract", lambda: (
+        ("★ replay.steps_contract", lambda: (
             replay_all(
-                {"facts": {"lit": {"value": "a|b", "steps": [{"argv": ["{python}", "-c", "import sys; print(sys.argv[1])", "a|b"]}],
-                                   "calibrate_steps": [{"argv": ["{python}", "-c", "print('k')"]}], "calibrate_expect": "k"}}},
-                runner=lambda c: (0, "k") if "print('k')" in c else (0, "a|b"))["calibrated"] == 1
+                {"facts": {"lit": {"value": "a|b", "steps": [{"argv": ["python3", "-c", "import sys; print(sys.argv[1])", "a|b"]}]}}},
+                runner=lambda _c: (0, "a|b"))["ok"] == 1
             and [p.code for p in replay_all(
-                {"facts": {"lit": {"value": "ok", "steps": [{"argv": ["{python}", "-c", "print('ok')"]}],
-                                   "calibrate_steps": [{"argv": ["{python}", "-c", "print('bad')"]}], "calibrate_expect": "k"}}},
-                runner=lambda c: (0, "ok") if "ok" in c else (0, "bad"))["problems"]] == ["replay.calibrate_mismatch"])),
+                {"facts": {"lit": {"value": "ok", "steps": [{"argv": ["python3", "-c", "print('ok')"]}]}}},
+                runner=lambda _c: (0, "bad"))["problems"]] == ["replay.mismatch"])),
     ]
 
 
 def _principle_failure_rows_rejected_ok():
-    led = {"facts": {"principle.only_measured": {"value": "ok", "cmd": "c", "kind": "principle"}}}
+    led = {"facts": {"principle.only_measured": {"value": "ok", "steps": [{"argv": ["c"]}], "kind": "principle"}}}
     for bad in ("FATAL: boom\n", "fail | broken\n", "DOWN: svc\n", "=== 2 PASS / 1 FAIL ===\n"):
         res = replay_all(led, runner=lambda _c, out=bad: (0, out))
         if res["ok"] != 0 or [p.code for p in res["problems"]] != ["replay.command_failed"]:

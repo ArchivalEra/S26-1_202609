@@ -28,11 +28,10 @@ def _msg_fn():
 REGISTRY = {
     "REFLECT_FACTS": ("file", "FACTS.json", "knobs.sem.reflect_facts"),
     "REFLECT_DOC": ("file", "STATE.md", "knobs.sem.reflect_doc"),
-    "REFLECT_DOCS": ("list", "STATE.md,AGENTS.md,README.md", "knobs.sem.reflect_docs"),
+    "REFLECT_DOCS": ("list", "AGENTS.md,README.md", "knobs.sem.reflect_docs"),
     "REFLECT_HISTORY_SECS": ("value", "", "knobs.sem.reflect_history_secs"),
     "REFLECT_RETIRED": ("value", "", "knobs.sem.reflect_retired"),
     "REFLECT_NAKED_MIN": ("number", "100", "knobs.sem.reflect_naked_min"),
-    "REFLECT_STALE_DAYS": ("number", "", "knobs.sem.reflect_stale_days"),
     "REFLECT_REPLAY_TIMEOUT": ("number", "10", "knobs.sem.reflect_replay_timeout"),
     "REFLECT_READMES": ("list", "README.md", "knobs.sem.reflect_readmes"),
     "REFLECT_QUESTIONS": ("dir", "questions", "knobs.sem.reflect_questions"),

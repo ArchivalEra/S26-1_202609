@@ -36,7 +36,7 @@
    "note": "note: classroom notes (index excluded)"
   },
   "homework": {
-   "value": 74,
+   "value": 75,
    "source": "课程总览/",
    "measured_at": "2026-12-27T14:35:35+0800",
    "first_seen": "2026-12-26",
@@ -148,7 +148,7 @@
    "note": "lab 回归测试项数（canonical 三件；与 lab 闸同一套文件，改名单两边一起红）"
   },
   "sitepages": {
-   "value": 296,
+   "value": 297,
    "source": "站点/build.mjs",
    "measured_at": "2026-12-27T14:35:35+0800",
    "first_seen": "2026-12-26",
@@ -164,7 +164,7 @@
    "note": "note: site pages (TARGET_FILES length)"
   },
   "md_files": {
-   "value": 327,
+   "value": 328,
    "source": "repo",
    "measured_at": "2026-12-27T14:35:35+0800",
    "first_seen": "2026-12-26",
@@ -206,7 +206,7 @@
    "calibrate_expect": "26"
   },
   "plugin_tests": {
-   "value": 923,
+   "value": 926,
    "source": "站点/plugins/",
    "measured_at": "2026-12-27T14:35:49+0800",
    "first_seen": "2026-12-27",
@@ -238,7 +238,7 @@
    "note": "HISTORY.md 里的「当前/目前/如今」式状态断言条数（应为 0）"
   },
   "symbols_bubbled": {
-   "value": 41958,
+   "value": 42984,
    "source": "站点/dist/symbol-coverage.json",
    "measured_at": "2026-12-27T14:35:49+0800",
    "first_seen": "2026-12-27",
@@ -270,7 +270,7 @@
    "note": "该冒泡却没冒的符号数（未解析令牌/裸 span/链接目标缺失；>0 构建即红）"
   },
   "core_seal": {
-   "value": "1a4d92f9f84104f7e0c35a1700aabde223c9b51ef904c68d32bcde8823454099",
+   "value": "c1ca92f6001c5980851205ef3c6ce43bb9412a45356bb580c9da4e4397f97c28",
    "source": "seal",
    "measured_at": "2026-12-27T14:35:49+0800",
    "first_seen": "2026-12-27",

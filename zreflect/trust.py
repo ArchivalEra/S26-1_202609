@@ -56,6 +56,7 @@ _HEAD_PREFIX = "HEAD:"
 _PRINCIPLES_MD = "PRINCIPLES.md"
 _DOC_REL = "zreflect/doc.py"
 _KNOBS_JSON = "knobs.json"
+_STEPS_JSON = "steps.json"
 _SEAL_REL = "zreflect/SEAL.json"
 _FACTS_REL = "zreflect/facts.py"
 _DOC_NAME = "doc.py"
@@ -63,8 +64,7 @@ _PEM_HDR = "BEGIN PUBLIC KEY"
 _EXP_FUTURE = "2099-01-01T00:00:00+00:00"
 _TEST_CONSUMER = "consumer/app"
 _TEST_ORG = "org/r"
-_GATE_OFF = "gate.off"
-_SEAL_CORE = "seal.core"
+_FILE_EDIT = trust_core.FILE_EDIT_ACTION
 
 
 # ---------------------------------------------------------------------------
@@ -480,20 +480,10 @@ def _baseline_anchors(base, ref="HEAD"):
 # Port 4: HTTP Approver Client (Approver Protocol v2)
 # ---------------------------------------------------------------------------
 
-def _classify_action(rel, text, prev_sha="NONE"):
-    if rel == _PRINCIPLES_MD:
-        return "principles.edit"
+def _classify_action(rel):
     if rel == ANCHORS_FILE:
         return trust_core.KEY_ROTATE_ACTION
-    if rel == _KNOBS_JSON:
-        return _GATE_OFF
-    if rel.startswith("questions/"):
-        if prev_sha == "NONE":
-            return "question.create"
-        if text is None:
-            return "question.delete"
-        return "question.modify"
-    return _SEAL_CORE
+    return _FILE_EDIT
 
 
 def _git_prev_sha_and_diff(base, rel):
@@ -589,8 +579,9 @@ def _add_pr_and_q_overrides(base, anc, out):
     if "principles_md_sha256" in pr:
         out[_PRINCIPLES_MD] = (pr.get("principles_md_sha256") or "", None)
     for qrel, qmeta in (anc.get("questions") or {}).items():
-        if isinstance(qmeta, dict):
-            out[qrel] = (qmeta.get("sha256") or "NONE", None)
+        qsha = qmeta if isinstance(qmeta, str) else (qmeta.get("sha256") if isinstance(qmeta, dict) else None)
+        if qsha:
+            out[qrel] = (qsha, None)
     sp, st = _seal_pair(base, anc)
     if sp is not None:
         out[_SEAL_REL] = (sp, st)
@@ -629,11 +620,10 @@ def _file_request(base, rel, rname, agent, prev_override=None, target_override=N
     git_prev, diff_sum = _git_prev_sha_and_diff(base, rel)
     prev_sha = prev_override if prev_override is not None else git_prev
     summary = (f"{diff_override}\n{diff_sum}" if diff_sum else diff_override) if diff_override else diff_sum
-    action_text = text if text is not None else ("" if exists else None)
     return {
         "repo": rname,
         "agent_id": agent,
-        "action": action_override or _classify_action(rel, action_text, prev_sha=prev_sha),
+        "action": action_override or _classify_action(rel),
         "target_path": rel,
         "prev_sha256": prev_sha,
         "target_sha256": target_sha,
@@ -813,7 +803,7 @@ def load_verified_seal(base, zd=None):
 
 def _verify_suite_receipt(rt, anchors, anc_tree, tree_sha, receipt, *, auto_sync=False):
     rec = receipt if receipt is not None else load_receipt(root=rt)
-    kw = {"repo_name": anchors.get("repo") or repo_id(rt), "action": _SEAL_CORE,
+    kw = {"repo_name": anchors.get("repo") or repo_id(rt), "action": _FILE_EDIT,
           "target": _SEAL_REL, "prev_sha256": anc_tree, "target_sha256": tree_sha,
           "pub_b64": anchors.get("approver_pub"), "pq_pub": anchors.get("pq_pub"),
           "revoked_ids": anchors.get("revoked_ids") or [],
@@ -916,7 +906,7 @@ def _verify_anchor_lock(rt, zd, data, anchors, receipt, *, auto_sync=False, ref=
 
 
 def verify_problems(root=None, zdir=None, receipt=None, *, auto_sync=False):
-    """Verify `zreflect/SEAL.json`, anti-downgrade switch, and `lock_core` receipt if changed."""
+    """Verify `zreflect/SEAL.json`, anti-downgrade switch, and seal receipt if changed."""
     zd, rt = zdir or gate.zdir(), root or gate.tool_repo()
     zd, data, probs = load_verified_seal(rt, zd)
     if probs or not data:
@@ -933,7 +923,7 @@ def _updated_seal_files(rt, rels, old_files, norm_targets, force_all):
     new_files = {}
     for rel in rels:
         if force_all or rel in norm_targets or rel not in old_files:
-            new_files[rel] = {"file_sha256": _sha256_norm_file(os.path.join(rt, rel))}
+            new_files[rel] = _sha256_norm_file(os.path.join(rt, rel))
         else:
             new_files[rel] = old_files[rel]
     return new_files
@@ -1088,7 +1078,7 @@ def _anchor_memo_key(tag, root):
 
 
 def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
-    """Verify `knobs.json` and `reflect-local/*.py` (including `hook.py`) against `ANCHORS.json`."""
+    """Verify `knobs.json`, policy files (incl. optional `steps.json`), and `reflect-local/*.py` against `ANCHORS.json`."""
     def _eval(base, anchors, rec, ctx):
         rname, pub, revoked = ctx
         pq_pub = anchors.get("pq_pub")
@@ -1096,7 +1086,7 @@ def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
         expected_local = anchors.get("local_scripts")
         if expected_local is not None:
             out += trust_core.eval_local_scripts(
-                expected_local, local_scripts_map(base), lock_core=True,
+                expected_local, local_scripts_map(base),
                 receipt=rec, repo_name=rname, pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, now=now,
                 verify_sig_fn=verify_signature)
         if "knobs_sha256" in anchors or os.path.isfile(os.path.join(base, _KNOBS_JSON)):
@@ -1104,7 +1094,7 @@ def check_knobs_anchor(root=None, receipt=None, now=None, *, auto_sync=False):
             prev_sha = anchors.get("knobs_sha256", "NONE")
             if cur_sha != prev_sha:
                 out += trust_core.verify_receipt(
-                    rec, repo_name=rname, action=_GATE_OFF, target=_KNOBS_JSON,
+                    rec, repo_name=rname, action=_FILE_EDIT, target=_KNOBS_JSON,
                     prev_sha256=prev_sha, target_sha256=cur_sha, pub_b64=pub, pq_pub=pq_pub,
                     revoked_ids=revoked, now=now, verify_sig_fn=verify_signature)
         pf_exp = anchors.get("policy_files")
@@ -1131,7 +1121,7 @@ def check_principles_repo(root=None, receipt=None, *, auto_sync=False):
         prev_sha = pr.get("principles_md_sha256") or ""
         if md_sha != prev_sha:
             return trust_core.verify_receipt(
-                rec, repo_name=rname, action="principles.edit", target=_PRINCIPLES_MD,
+                rec, repo_name=rname, action=_FILE_EDIT, target=_PRINCIPLES_MD,
                 prev_sha256=prev_sha, target_sha256=md_sha or "DELETED",
                 pub_b64=pub, pq_pub=pq_pub, revoked_ids=revoked, verify_sig_fn=verify_signature)
         return []
@@ -1142,17 +1132,7 @@ def check_principles_repo(root=None, receipt=None, *, auto_sync=False):
 
 
 def _question_snapshot(text):
-    fmt, meta, _counts, body, err = doc.parse_question_record(text)
-    if fmt == "json":
-        if err:
-            return trust_core.question_snapshot(text, None, None, body)
-        raw_st = meta.get("status")
-        st = raw_st.strip().lower() if isinstance(raw_st, str) else ""
-        st_word = st.split()[0] if st else ""
-        return trust_core.question_snapshot(text, st_word or None, meta.get("settling"), body=body)
-    st = (meta.get("status") or "").strip().lower()
-    st_word = st.split()[0] if st else ""
-    return trust_core.question_snapshot(text, st_word or None, meta.get("settling"), body=body)
+    return trust_core.question_snapshot(text)
 
 
 def check_questions_against_anchor(files, root=None, receipt=None, qdir=None, *, auto_sync=False):
@@ -1213,6 +1193,11 @@ def policy_files_map(root=None, *, preserve_from=None):
             sha = _sha256_norm_file(p)
             if sha:
                 out[rel] = sha
+    sp = os.path.join(base, _STEPS_JSON)
+    if os.path.isfile(sp) and not os.path.islink(sp):
+        sha = _sha256_norm_file(sp)
+        if sha:
+            out[_STEPS_JSON] = sha
     _add_preserved_policy_files(base, preserve_from, out)
     return out
 
@@ -1234,6 +1219,7 @@ def _build_anchors(root, pub_b64=None, pq_pub=None, *,
         raise RuntimeError(f"missing approver public key: install signing_pub.pem at {sys_pub} or pass --pub <path>")
     head_anc, head_err = _baseline_anchors(root)
     preserve_pf = (head_anc if (head_anc is not None and not head_err) else (load_anchors(root) or {})).get("policy_files")
+    pr_sha = _sha256_norm_file(os.path.join(root, _PRINCIPLES_MD))
     out = {
         "schema": trust_core.ANCHOR_SCHEMA,
         "repo": repo_id(root),
@@ -1247,11 +1233,10 @@ def _build_anchors(root, pub_b64=None, pq_pub=None, *,
         "knobs_sha256": _sha256_norm_file(os.path.join(root, _KNOBS_JSON)) or "NONE",
         "local_scripts": local_scripts_map(root),
         "policy_files": policy_files_map(root, preserve_from=preserve_pf),
-        "principles": {
-            "principles_md_sha256": _sha256_norm_file(os.path.join(root, _PRINCIPLES_MD)) or "",
-        },
         "questions": q_map,
     }
+    if pr_sha:
+        out["principles"] = {"principles_md_sha256": pr_sha}
     pq = load_system_pub("pq_signing_pub.pem") if pq_pub is None else (pq_pub or None)
     if pq:
         out["pq_pub"] = pq
@@ -1277,7 +1262,8 @@ def _refresh_untouched_questions(root, migrated):
     snaps = _disk_question_snapshots(root, q_map)
     for rel, old_q in q_map.items():
         snap = snaps.get(rel)
-        if isinstance(old_q, dict) and snap and snap.get("sha256") == old_q.get("sha256"):
+        old_sha = old_q if isinstance(old_q, str) else (old_q.get("sha256") if isinstance(old_q, dict) else None)
+        if snap and snap == old_sha:
             q_map[rel] = snap
     migrated["questions"] = q_map
 
@@ -1374,15 +1360,7 @@ def _validate_upgrade_source(src, dst_anc, *, dst=None,
     return seal_d, up_meta, None
 
 
-def _ensure_upgrade_principles_md(dst, _migrated):
-    md_p = os.path.join(dst, _PRINCIPLES_MD)
-    if os.path.isfile(md_p):
-        return
-    # Absence of PRINCIPLES.md is the explicit opt-out; do not recreate on upgrade.
-
-
 def _post_upgrade_refresh(dst, migrated=None):
-    _ensure_upgrade_principles_md(dst, migrated)
     sub_env = dict(os.environ, GATE_REPO=dst)
     cmds = [[sys.executable, os.path.join("zreflect", "trust.py"), "--migrate"]] if migrated is not None else []
     cmds.append([sys.executable, _FACTS_REL, "--accept-changes", "--allow-drop"])
@@ -1497,7 +1475,7 @@ def _prepare_upgrade(src, dst, *, rep=None, verify_attest_fn=None, target_workfl
     if not dst_anc:
         return seal_d, None, None
     t_repo, t_wf, t_ref, switched = up_meta[0], up_meta[1], up_meta[2], up_meta[3]
-    base_keys = ("repo", "approver_pub", "pq_pub", "lock_core", "upstream_repo", "upstream_workflow", "upstream_ref", "suite_seq")
+    base_keys = ("repo", "approver_pub", "pq_pub", "upstream_repo", "upstream_workflow", "upstream_ref", "suite_seq")
     mig_src = dst_anc if not head_anc else dict(dst_anc, **{k: v for k, v in head_anc.items() if k in base_keys})
     migrated, mprobs = trust_core.migrate_anchors(
         mig_src, local_scripts=None if "local_scripts" in dst_anc else local_scripts_map(dst),
@@ -1516,14 +1494,17 @@ def _refresh_upgraded_principles(dst, had_anchors):
     migrated = load_anchors(dst)
     if not migrated:
         return
-    pr = trust_core.clean_principles(migrated.get("principles"))
+    pr = dict(migrated.get("principles") or {})
     md_p = os.path.join(dst, _PRINCIPLES_MD)
     if not os.path.isfile(md_p):
-        pr["principles_md_sha256"] = ""
+        pr.pop("principles_md_sha256", None)
     elif _baseline_anchors(dst)[0] is None and _principles_md_clean(dst, md_p):
         pr["principles_md_sha256"] = _sha256_norm_file(md_p)
-    if pr != migrated.get("principles"):
-        migrated["principles"] = pr
+    if pr != (migrated.get("principles") or {}):
+        if pr:
+            migrated["principles"] = pr
+        else:
+            migrated.pop("principles", None)
         write_anchors(dst, migrated)
 
 
@@ -1658,9 +1639,20 @@ def _cmd_check_upgrade(argv):
     return 0
 
 
-def _landed_seal(target, tsha, head_anc, head_seal_sha):
+def _is_file_edit_landed(target, tsha, head_anc, head_seal_sha):
     if target == _SEAL_REL:
         return head_seal_sha is not None and head_seal_sha == tsha
+    if target == _KNOBS_JSON:
+        return head_anc.get("knobs_sha256") == tsha
+    if target == _PRINCIPLES_MD:
+        cur = (head_anc.get("principles") or {}).get("principles_md_sha256") or ""
+        return cur == ("" if tsha == "DELETED" else tsha)
+    if target.startswith("questions/"):
+        qs = head_anc.get("questions") or {}
+        if tsha == "DELETED":
+            return target not in qs
+        cur_q = qs.get(target)
+        return (cur_q if isinstance(cur_q, str) else (cur_q or {}).get("sha256")) == tsha
     loc = head_anc.get("local_scripts")
     pf = head_anc.get("policy_files")
     return ((isinstance(loc, dict) and loc.get(target) == tsha)
@@ -1671,18 +1663,13 @@ def _is_receipt_landed(body, head_anc, head_seal_sha):
     action = body.get("action")
     target = body.get("target") or body.get("target_path") or ""
     tsha = body.get("target_sha256")
-    checks = {
-        trust_core.KEY_ROTATE_ACTION: lambda: target == ANCHORS_FILE and trust_core.anchor_keys_digest(head_anc) == tsha,
-        trust_core.SUITE_SWITCH_ACTION: lambda: target == _SEAL_REL and suite_switch_pairs(head_anc, head_anc)[0] == tsha,
-        _GATE_OFF: lambda: target == _KNOBS_JSON and head_anc.get("knobs_sha256") == tsha,
-        _SEAL_CORE: lambda: _landed_seal(target, tsha, head_anc, head_seal_sha),
-        "principles.edit": lambda: (head_anc.get("principles") or {}).get("principles_md_sha256") == tsha,
-        "question.create": lambda: ((head_anc.get("questions") or {}).get(target) or {}).get("sha256") == tsha,
-        "question.modify": lambda: ((head_anc.get("questions") or {}).get(target) or {}).get("sha256") == tsha,
-        "question.delete": lambda: target not in (head_anc.get("questions") or {}),
-    }
-    fn = checks.get(action)
-    return bool(fn()) if fn else False
+    if action == trust_core.KEY_ROTATE_ACTION:
+        return target == ANCHORS_FILE and trust_core.anchor_keys_digest(head_anc) == tsha
+    if action == trust_core.SUITE_SWITCH_ACTION:
+        return target == _SEAL_REL and suite_switch_pairs(head_anc, head_anc)[0] == tsha
+    if action == _FILE_EDIT:
+        return _is_file_edit_landed(target, tsha, head_anc, head_seal_sha)
+    return False
 
 
 def _gc_dedup_key(body):
@@ -1808,7 +1795,6 @@ def _build_synced_anchors(root, anchors, head):
         upstream_ref=up_ref,
     )
     synced["repo"] = anchors.get("repo") or synced["repo"]
-    synced["lock_core"] = bool(anchors.get("lock_core", True))
     synced["revoked_ids"] = sorted(
         set(anchors.get("revoked_ids") or ()) | set((head or {}).get("revoked_ids") or ())
     )
@@ -1819,7 +1805,7 @@ def _head_converge_probs(root, head_anc, synced, rec):
     zd, data, disk_probs = load_verified_seal(root, os.path.join(root, "zreflect"))
     if disk_probs or not data:
         return disk_probs
-    seal_probs = _verify_anchor_lock(root, zd, data, head_anc, rec, auto_sync=False) if head_anc.get("lock_core") else []
+    seal_probs = _verify_anchor_lock(root, zd, data, head_anc, rec, auto_sync=False)
     return seal_probs + _check_integrity(synced, root, rec, baseline=head_anc)
 
 
@@ -2022,8 +2008,8 @@ def _selftest_local_scripts_and_upgrade():
         shutil.copy2(os.path.join(src, _RUFF_TOML), os.path.join(dst, _RUFF_TOML))
         # Build v2 SEAL in src with suite_seq=2 and OIDC SUITE.sig.jsonl
         files_map = {
-            _RUFF_TOML: {"file_sha256": _sha256_norm_file(os.path.join(src, _RUFF_TOML))},
-            _DOC_REL: {"file_sha256": _sha256_norm_file(os.path.join(src, _DOC_REL))},
+            _RUFF_TOML: _sha256_norm_file(os.path.join(src, _RUFF_TOML)),
+            _DOC_REL: _sha256_norm_file(os.path.join(src, _DOC_REL)),
         }
         tree = trust_core.compute_tree_sha(files_map)
         with open(os.path.join(src, "zreflect", SEAL_NAME), "w", encoding="utf-8") as fh:
@@ -2038,11 +2024,11 @@ def _selftest_local_scripts_and_upgrade():
         with open(meas_p, "w", encoding="utf-8") as fh:
             fh.write("def measure():\n    return {}\n")
         anc = {
-            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": pub_b64, "lock_core": True,
+            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": pub_b64,
             "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": "NONE", "questions_dir": "questions",
+            "knobs_sha256": "NONE",
             "local_scripts": local_scripts_map(dst),
-            "off_gates": [], "principles": {}, "questions": {},
+            "principles": {}, "questions": {},
         }
         write_anchors(dst, anc)
         # Tampering reflect-local/hook.py without receipt must fail with approval.receipt_required
@@ -2080,10 +2066,10 @@ def _selftest_reseal_approval():
             return False
         os.remove(os.path.join(rt, "zreflect", "new_unsealed.py"))
         write_anchors(rt, {
-            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB", "lock_core": True,
+            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB",
             "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-            "off_gates": [], "principles": {}, "questions": {},
+            "knobs_sha256": "NONE", "local_scripts": {},
+            "principles": {}, "questions": {},
         })
         probs = verify_problems(root=rt, zdir=os.path.join(rt, "zreflect"), receipt={"receipts": []})
         return [p.code for p in probs] == ["approval.receipt_required"]
@@ -2105,7 +2091,7 @@ def _selftest_crlf_and_verify():
         orig = globals()["_post_auto_sync"]
         globals()["_post_auto_sync"] = lambda _u, p, _o: seen.setdefault(p["target_path"], True)
         try:
-            probs = [M("approval.receipt_required", action=_GATE_OFF, target=_KNOBS_JSON)]
+            probs = [M("approval.receipt_required", action=_FILE_EDIT, target=_KNOBS_JSON)]
             if (not _auto_sync_for_probs(rt, {"approver_pub": "x"}, probs)
                     or seen.get(_KNOBS_JSON) is not True or len(seen) != 1):
                 return False
@@ -2122,10 +2108,10 @@ def _selftest_no_http_on_verify():
             fh.write("x = 1\n")
         reseal(["zreflect/a.py"], force_all=True, root=rt, zdir=os.path.join(rt, "zreflect"))
         write_anchors(rt, {
-            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB", "lock_core": True,
+            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB",
             "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-            "off_gates": [], "principles": {}, "questions": {},
+            "knobs_sha256": "NONE", "local_scripts": {},
+            "principles": {}, "questions": {},
         })
         posted: list[dict] = []
         orig = globals()["_post_auto_sync"]
@@ -2156,7 +2142,7 @@ def _selftest_no_http_on_verify():
             fh.write("{}\n")
         cnt, rname, out_p = pull_receipts(
             root=rt2,
-            fetcher=lambda _u, _r: [{"payload": {"repo": "r/x", "action": _GATE_OFF, "target_path": "x", "expires_at": 1}, "sig": "s"}],
+            fetcher=lambda _u, _r: [{"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "expires_at": 1}, "sig": "s"}],
         )
         if cnt != 1 or not rname or not os.path.isfile(out_p):
             return False
@@ -2164,10 +2150,10 @@ def _selftest_no_http_on_verify():
             raise OSError("offline")
         if _sync_settled(rt2, fetcher=_fail_fetch) != 2:
             return False
-        write_anchors(rt2, {"schema": 2, "repo": "r/x", "approver_pub": "PUB", "lock_core": False,
+        write_anchors(rt2, {"schema": 2, "repo": "r/x", "approver_pub": "PUB",
                             "revoked_ids": [], "suite_seq": 1,
                             "knobs_sha256": _sha256_norm_file(os.path.join(rt2, _KNOBS_JSON)),
-                            "questions_dir": "questions", "local_scripts": {}, "off_gates": [],
+                            "local_scripts": {},
                             "principles": {}, "questions": {}})
         old_repo = gate.GATE_REPO
         try:
@@ -2200,10 +2186,10 @@ def _selftest_worktree_and_baseline():
         finally:
             subprocess.run(["git", "-C", rt, "worktree", "remove", "--force", wt], check=False, env=genv)
         anc = {
-            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB", "lock_core": True,
+            "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB",
             "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": "anchored_prev_sha", "questions_dir": "questions", "local_scripts": {},
-            "off_gates": [], "principles": {}, "questions": {},
+            "knobs_sha256": "anchored_prev_sha", "local_scripts": {},
+            "principles": {}, "questions": {},
         }
         reqs = build_requests([_KNOBS_JSON], root=rt, repo_name=_TEST_ORG, anchors=anc)
         return len(reqs) == 1 and reqs[0]["prev_sha256"] == "anchored_prev_sha"
@@ -2241,9 +2227,8 @@ def _selftest_runtime_ignores_oidc_bundle():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
-            "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-            "off_gates": [],
+            "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
+            "knobs_sha256": "NONE", "local_scripts": {},
             "principles": {"principles_md_sha256": _sha256_norm_file(md_p)},
             "questions": {},
         })
@@ -2260,9 +2245,9 @@ def _selftest_runtime_ignores_oidc_bundle():
         p_probs = check_principles_repo(root=rt, receipt={"receipts": []})
         return (
             [p.code for p in s_probs] == ["approval.receipt_required"]
-            and getattr(s_probs[0], "params", {}).get("action") == _SEAL_CORE
+            and getattr(s_probs[0], "params", {}).get("action") == _FILE_EDIT
             and [p.code for p in p_probs] == ["approval.receipt_required"]
-            and getattr(p_probs[0], "params", {}).get("action") == "principles.edit"
+            and getattr(p_probs[0], "params", {}).get("action") == _FILE_EDIT
         )
 
 
@@ -2304,15 +2289,15 @@ def _selftest_happy_upgrade():
         ).decode("ascii")
         write_anchors(src, {
             "schema": 2, "repo": "upstream/src", "approver_pub": local_pub,
-            "lock_core": True, "suite_seq": 1, "suite_tree_sha256": "0" * 64,
+            "suite_seq": 1, "suite_tree_sha256": "0" * 64,
         })
         write_anchors(dst, {
             "schema": 1, "repo": _TEST_CONSUMER, "approver_pub": local_pub,
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": "NONE", "questions_dir": "questions",
-            "custom_scripts": {"reflect-local/hook.py": _sha256_norm_file(dst_hook)},
-            "principles": {"doc_py_sha256": "old", "principles_md_sha256": "old"},
+            "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
+            "knobs_sha256": "NONE",
+            "local_scripts": {"reflect-local/hook.py": _sha256_norm_file(dst_hook)},
+            "principles": {"principles_md_sha256": "old"},
             "questions": {},
         })
         live_stub = _live_oidc_stub({tree: seal_path(src_z)})
@@ -2325,10 +2310,7 @@ def _selftest_happy_upgrade():
             finally:
                 gate.GATE_REPO = old_repo
         upg_anc = load_anchors(dst)
-        facts_d = _load_json_dict(os.path.join(dst, "FACTS.json")) or {}
-        return bool(upg_anc and upg_anc["schema"] == 2 and "doc_py_sha256" not in upg_anc["principles"]
-                    and upg_anc["principles"]["principles_md_sha256"] != "old"
-                    and "obsolete_key" not in (facts_d.get("facts") or {})
+        return bool(upg_anc and upg_anc["schema"] == 2 and "principles" not in upg_anc
                     and not os.path.exists(os.path.join(dst, "zreflect", ATTEST_BUNDLE_NAME))
                     and not os.path.exists(stale_pp)
                     and not check_principles_repo(root=dst, receipt={"receipts": []}))
@@ -2360,8 +2342,8 @@ def _selftest_cli_flows():
             else:
                 os.environ["REFLECT_LOCAL_DIR"] = saved_ldir
         out_b = os.path.join(sub, ".git", _RECEIPT_FILE)
-        r_new = {"payload": {"repo": "r/x", "action": _SEAL_CORE, "target_path": "x", "prev_sha256": "p1", "target_sha256": "t2", "id": "rec-new"}, "sig": "s2"}
-        r_old = {"payload": {"repo": "r/x", "action": _SEAL_CORE, "target_path": "x", "prev_sha256": "p0", "target_sha256": "t1", "id": "rec-old"}, "sig": "s1"}
+        r_new = {"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "prev_sha256": "p1", "target_sha256": "t2", "id": "rec-new"}, "sig": "s2"}
+        r_old = {"payload": {"repo": "r/x", "action": _FILE_EDIT, "target_path": "x", "prev_sha256": "p0", "target_sha256": "t1", "id": "rec-old"}, "sig": "s1"}
         pull_receipts(root=sub, fetcher=lambda _u, _r: [r_new, r_old])
         loaded = load_receipt(path=out_b)
         if not (isinstance(loaded, dict) and len(loaded.get("receipts") or []) == 2):
@@ -2369,7 +2351,7 @@ def _selftest_cli_flows():
         # git rm ANCHORS.json must still trip anchors_broken; corrupt {} ANCHORS.json must block upgrade
         subprocess.run(["git", "-C", sub, "config", "user.email", "t@e.com"], check=True, env=genv)
         subprocess.run(["git", "-C", sub, "config", "user.name", "t"], check=True, env=genv)
-        write_anchors(sub, {"schema": 2, "repo": "r/x", "lock_core": True, "suite_seq": 1})
+        write_anchors(sub, {"schema": 2, "repo": "r/x", "suite_seq": 1})
         subprocess.run(["git", "-C", sub, "add", ANCHORS_FILE], check=True, env=genv)
         subprocess.run(["git", "-C", sub, "commit", "-qm", "anc"], check=True, env=genv)
         subprocess.run(["git", "-C", sub, "rm", "-q", ANCHORS_FILE], check=True, env=genv)
@@ -2384,7 +2366,7 @@ def _selftest_cli_flows():
 def _selftest_security_edges():
     with tempfile.TemporaryDirectory() as rt:
         list_b = os.path.join(rt, "list.json")
-        payload = {"id": "rec-sec", "repo": "r/x", "action": _SEAL_CORE, "target_path": "a", "prev_sha256": "p0", "target_sha256": "t1"}
+        payload = {"id": "rec-sec", "repo": "r/x", "action": _FILE_EDIT, "target_path": "a", "prev_sha256": "p0", "target_sha256": "t1"}
         r1 = {"payload": payload, "sig": "s1"}
         r2 = {"payload": {**payload, "target_path": "b", "prev_sha256": "p1", "target_sha256": "t2"}, "sig": "s2"}
         _write_json_atomic(list_b, [r1])
@@ -2400,9 +2382,8 @@ def _selftest_security_edges():
         except ValueError:
             pass
     q_txt = "# Q\n**Status:** resolved\n**Settling:** python3 -c pass\n"
-    spoof_snap = {"sha256": trust_core.sha256_text(q_txt), "status": "resolved", "settling": "python3 strict", "body_sha256": "other"}
     probs = trust_core.eval_question_entry(
-        "questions/01.md", spoof_snap, _question_snapshot(q_txt),
+        "questions/01.md", 123, _question_snapshot(q_txt),
         receipt={"receipts": []}, repo_name="r/x", pub="PUB", revoked=(), verify_sig_fn=verify_signature)
     return [p.code for p in probs] == ["approval.anchors_broken"]
 
@@ -2414,12 +2395,12 @@ def _selftest_question_evaluation_shared():
     prior = _question_snapshot(original)
     with patch.object(trust_core, "eval_question_entry", wraps=trust_core.eval_question_entry) as evaluate:
         for previous, current, action in (
-            (None, original, "question.create"),
-            (prior, None, "question.delete"),
+            (None, original, _FILE_EDIT),
+            (prior, None, _FILE_EDIT),
             (prior, original, None),
-            (prior, original.replace("ready-for-agent", "ready-for-human"), None),
-            (prior, original.replace("ready-for-agent", "resolved"), None),
-            (prior, original.replace("# Q", "# New"), "question.modify"),
+            (prior, original.replace("ready-for-agent", "ready-for-human"), _FILE_EDIT),
+            (prior, original.replace("ready-for-agent", "resolved"), _FILE_EDIT),
+            (prior, original.replace("# Q", "# New"), _FILE_EDIT),
         ):
             snap = _question_snapshot(current) if current is not None else None
             worktree = trust_core.eval_question_entry(
@@ -2453,9 +2434,9 @@ def _selftest_parser_drift_upgrade():
         os.makedirs(os.path.join(rt, "questions"))
         with open(os.path.join(rt, rel), "w", encoding="utf-8") as fh:
             fh.write(q_txt)
-        head_anc = {"schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB", "lock_core": False,
-                    "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE", "questions_dir": "questions",
-                    "local_scripts": {}, "off_gates": [], "principles": {}, "questions": {rel: old_snap}}
+        head_anc = {"schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB",
+                    "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
+                    "local_scripts": {}, "principles": {}, "questions": {rel: old_snap}}
         write_anchors(rt, head_anc)
         subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE, rel], check=True, env=genv)
         subprocess.run(["git", "-C", rt, "commit", "-qm", "init"], check=True, env=genv)
@@ -2463,8 +2444,8 @@ def _selftest_parser_drift_upgrade():
         write_anchors(rt, {**head_anc, "suite_seq": 12})
         if check_questions_against_anchor({rel: q_txt}, root=rt, receipt={"receipts": []}) != []:
             return False
-        # 2. Tampering ANCHORS.json[rel] while keeping sha256 identical must still fail anchors_broken
-        write_anchors(rt, {**head_anc, "suite_seq": 12, "questions": {rel: {**old_snap, "settling": "true"}}})
+        # 2. Tampering ANCHORS.json[rel] to a malformed entry must still fail anchors_broken
+        write_anchors(rt, {**head_anc, "suite_seq": 12, "questions": {rel: 123}})
         if [p.code for p in check_questions_against_anchor({rel: q_txt}, root=rt, receipt={"receipts": []})] != ["approval.anchors_broken"]:
             return False
         # 3. Re-anchoring to new_snap via cmd_migrate clears worktree & integrity checks
@@ -2481,14 +2462,14 @@ def _selftest_parser_drift_upgrade():
                 and check_knobs_anchor(root=rt, receipt={"receipts": []}) == []
                 and check_questions_against_anchor({rel: q_txt}, root=rt, receipt={"receipts": []}) == []):
             return False
-        # 4. Question committed in HEAD but absent from ANCHORS.json must submit question.create (prev=NONE)
+        # 4. Question committed in HEAD but absent from ANCHORS.json must submit file.edit (prev=NONE)
         unanchored = "questions/80-unanchored.md"
         with open(os.path.join(rt, unanchored), "w", encoding="utf-8") as fh:
             fh.write("# Q80\n\n**Status:** ready-for-agent\n\n**Settling:** python3 -c pass -- rc=0 => ok\n")
         subprocess.run(["git", "-C", rt, "add", unanchored], check=True, env=genv)
         subprocess.run(["git", "-C", rt, "commit", "-qm", "add q80"], check=True, env=genv)
         reqs = build_requests([unanchored], root=rt, repo_name=_TEST_CONSUMER, anchors=migrated)
-        return len(reqs) == 1 and reqs[0]["action"] == "question.create" and reqs[0]["prev_sha256"] == "NONE"
+        return len(reqs) == 1 and reqs[0]["action"] == _FILE_EDIT and reqs[0]["prev_sha256"] == "NONE"
 
 
 def _selftest_keygen_and_atomic_upgrade():
@@ -2522,8 +2503,8 @@ def _selftest_keygen_and_atomic_upgrade():
         _write_stub_oidc_bundle(os.path.join(src, "zreflect"))
         write_anchors(dst, {"schema": 2, "repo": _TEST_CONSUMER, "approver_pub": pub_pem,
                             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
-                            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
-                            "questions_dir": "questions", "local_scripts": {}, "off_gates": [],
+                            "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
+                            "local_scripts": {},
                             "principles": {}, "questions": {}})
         def _abort():
             raise KeyboardInterrupt
@@ -2565,7 +2546,7 @@ def _selftest_multi_alg_pem(serialization, ec, hashes, ed25519, ed448, rsa, mlds
 
 def _selftest_hybrid_anchor_checks(rt, priv, pq_priv, other_pq_priv):
     k_sha = _sha256_norm_file(os.path.join(rt, _KNOBS_JSON))
-    pay = {"id": "rec-pq-1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+    pay = {"id": "rec-pq-1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
            "prev_sha256": "NONE", "target_sha256": k_sha, "expires_at": _EXP_FUTURE}
     raw_pay = trust_core.canonical_json(pay)
     sig_b64 = base64.b64encode(priv.sign(raw_pay)).decode("ascii")
@@ -2599,9 +2580,9 @@ def _selftest_pq_init_and_upgrade(rt, pub_pem, pq_pub_pem):
     with open(os.path.join(plain_rt, "zreflect", "a.py"), "w", encoding="utf-8") as fh:
         fh.write("x = 1\n")
     reseal(["zreflect/a.py"], force_all=True, root=plain_rt, zdir=os.path.join(plain_rt, "zreflect"))
-    write_anchors(plain_rt, {"schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem, "lock_core": False,
+    write_anchors(plain_rt, {"schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem,
                              "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
-                             "questions_dir": "questions", "local_scripts": {}, "off_gates": [],
+                             "local_scripts": {},
                              "principles": {}, "questions": {}})
     old_repo = gate.GATE_REPO
     try:
@@ -2624,12 +2605,12 @@ def _selftest_hybrid_suite_upgrade(rt, pub_pem, pq_pub_pem):
     _write_stub_oidc_bundle(os.path.join(src, "zreflect"))
     os.makedirs(os.path.join(dst, "zreflect"))
     with open(os.path.join(dst, _KNOBS_JSON), "w", encoding="utf-8") as fh:
-        fh.write('{"REFLECT_PARALLEL": false, "REFLECT_MEASURE_MODULE": "measure_example"}\n')
+        fh.write('{"REFLECT_PARALLEL": false}\n')
     k_sha = _sha256_norm_file(os.path.join(dst, _KNOBS_JSON)) or "NONE"
     write_anchors(dst, {"schema": 2, "repo": _TEST_CONSUMER, "approver_pub": pub_pem, "pq_pub": pq_pub_pem,
                         "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
-                        "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-                        "knobs_sha256": k_sha, "questions_dir": "questions", "local_scripts": {},
+                        "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
+                        "knobs_sha256": k_sha, "local_scripts": {},
             "principles": {"principles_md_sha256": ""},
                         "questions": {}})
     old_repo = gate.GATE_REPO
@@ -2676,8 +2657,8 @@ def _selftest_multi_alg_and_pq():
             fh.write('{"REFLECT_PARALLEL": false}\n')
         write_anchors(repo_rt, {
             "schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem, "pq_pub": pq_pub_pem,
-            "lock_core": False, "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
-            "questions_dir": "questions", "local_scripts": {}, "off_gates": [], "principles": {}, "questions": {},
+            "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
+            "local_scripts": {}, "principles": {}, "questions": {},
         })
         other_pq = mldsa_mod.MLDSA65PrivateKey.generate()
         return (_selftest_hybrid_anchor_checks(repo_rt, priv, pq_priv, other_pq)
@@ -2708,15 +2689,15 @@ def _selftest_split_local_and_upstream_anchors():
         _write_stub_oidc_bundle(os.path.join(src, "zreflect"), repo="fork/einfacht")
         os.makedirs(os.path.join(dst, "zreflect"))
         with open(os.path.join(dst, _KNOBS_JSON), "w", encoding="utf-8") as fh:
-            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_MEASURE_MODULE": "measure_example"}\n')
+            fh.write('{"REFLECT_PARALLEL": false}\n')
         k_sha = _sha256_norm_file(os.path.join(dst, _KNOBS_JSON)) or "NONE"
         write_anchors(dst, {
             "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": local_pub,
             "upstream_repo": "fork/einfacht",
             "upstream_workflow": "fork/einfacht/.github/workflows/attest-suite.yml",
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
-            "knobs_sha256": k_sha, "questions_dir": "questions", "local_scripts": {},
+            "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": "0" * 64,
+            "knobs_sha256": k_sha, "local_scripts": {},
             "principles": {"principles_md_sha256": ""}, "questions": {},
         })
         old_repo = gate.GATE_REPO
@@ -2759,8 +2740,8 @@ def _selftest_signed_key_rotation():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
-            "questions_dir": "questions", "local_scripts": {}, "off_gates": [],
+            "revoked_ids": [], "suite_seq": 1, "knobs_sha256": "NONE",
+            "local_scripts": {},
             "principles": {}, "questions": {},
         }
         write_anchors(rt, old_anc)
@@ -2815,9 +2796,9 @@ def _selftest_pr_base_verification():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
-            "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-            "off_gates": [], "principles": {}, "questions": {},
+            "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
+            "knobs_sha256": "NONE", "local_scripts": {},
+            "principles": {}, "questions": {},
         }
         write_anchors(rt, base_anc)
         subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE, _SEAL_REL, _DOC_REL], check=True, env=genv)
@@ -2869,15 +2850,15 @@ def _selftest_suite_switch_and_downgrade():
         subprocess.run(["git", "-C", dst, "config", "user.name", "t"], check=True, env=genv)
         os.makedirs(os.path.join(dst, "zreflect"))
         with open(os.path.join(dst, _KNOBS_JSON), "w", encoding="utf-8") as fh:
-            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_MEASURE_MODULE": "measure_example"}\n')
+            fh.write('{"REFLECT_PARALLEL": false}\n')
         k_sha = _sha256_norm_file(os.path.join(dst, _KNOBS_JSON)) or "NONE"
         anc19 = {
             "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": loc_pub,
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 19, "suite_tree_sha256": "t19",
-            "knobs_sha256": k_sha, "questions_dir": "questions", "local_scripts": {},
+            "revoked_ids": [], "suite_seq": 19, "suite_tree_sha256": "t19",
+            "knobs_sha256": k_sha, "local_scripts": {},
             "principles": {"principles_md_sha256": ""}, "questions": {},
         }
         write_anchors(dst, anc19)
@@ -2966,9 +2947,9 @@ def _mk_test_distro(root, name, up_repo, seq, *, wf=None, ref=trust_core.DEFAULT
     write_anchors(src, {
         "schema": 2, "repo": up_repo, "approver_pub": "UP_LOCAL",
         "upstream_repo": up_repo, "upstream_workflow": up_wf, "upstream_ref": ref,
-        "lock_core": True, "revoked_ids": [], "suite_seq": seq, "suite_tree_sha256": tree,
-        "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-        "off_gates": [], "principles": {}, "questions": {},
+        "revoked_ids": [], "suite_seq": seq, "suite_tree_sha256": tree,
+        "knobs_sha256": "NONE", "local_scripts": {},
+        "principles": {}, "questions": {},
     })
     return src, tree
 
@@ -3039,7 +3020,7 @@ def _selftest_three_distro_switch_roundtrip():
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         shutil.copy2(os.path.join(src_off, _RUFF_TOML), os.path.join(dst, _RUFF_TOML))
         with open(os.path.join(dst, _KNOBS_JSON), "w", encoding="utf-8") as fh:
-            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_MEASURE_MODULE": "measure_example", "REFLECT_OFF_GATES": "check_legacy.py"}\n')
+            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_OFF_GATES": "check_legacy.py"}\n')
         subprocess.run(["git", "init", "-q", dst], check=True, env=genv)
         subprocess.run(["git", "-C", dst, "config", "user.email", "t@e.com"], check=True, env=genv)
         subprocess.run(["git", "-C", dst, "config", "user.name", "t"], check=True, env=genv)
@@ -3048,10 +3029,9 @@ def _selftest_three_distro_switch_roundtrip():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": [], "suite_seq": 19, "suite_tree_sha256": t_off,
+            "revoked_ids": [], "suite_seq": 19, "suite_tree_sha256": t_off,
             "knobs_sha256": _sha256_norm_file(os.path.join(dst, _KNOBS_JSON)) or "NONE",
-            "questions_dir": "questions", "local_scripts": {},
-            "off_gates": ["check_legacy.py"],
+            "local_scripts": {},
             "principles": {"principles_md_sha256": ""}, "questions": {},
         })
         subprocess.run(["git", "-C", dst, "add", "-A"], check=True, env=genv)
@@ -3147,8 +3127,8 @@ def _selftest_receipt_gc():
             "upstream_repo": trust_core.TRUSTED_UPSTREAM_REPO,
             "upstream_workflow": trust_core.DEFAULT_UPSTREAM_WORKFLOW,
             "upstream_ref": trust_core.DEFAULT_UPSTREAM_REF,
-            "lock_core": True, "revoked_ids": ["rev1"], "suite_seq": 1, "knobs_sha256": "k0",
-            "questions_dir": "questions", "local_scripts": {}, "off_gates": [],
+            "revoked_ids": ["rev1"], "suite_seq": 1, "knobs_sha256": "k0",
+            "local_scripts": {},
             "principles": {}, "questions": {},
         }
         write_anchors(rt, base_anc)
@@ -3162,26 +3142,26 @@ def _selftest_receipt_gc():
         subprocess.run(["git", "-C", rt, "commit", "-qm", "pr-change"], check=True, env=genv)
         write_anchors(rt, dict(base_anc, approver_pub=new_pub, knobs_sha256="k1"))
         pr_rec = _selftest_gc_sign(old_k, {
-            "id": "pr-landed", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+            "id": "pr-landed", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
             "prev_sha256": "k0", "target_sha256": "k1", "expires_at": _EXP_FUTURE,
         })
         dup_older = _selftest_gc_sign(new_k, {
-            "id": "dup-old", "repo": _TEST_ORG, "action": "question.modify", "target_path": "questions/1.md",
+            "id": "dup-old", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": "questions/1.md",
             "prev_sha256": "p0", "target_sha256": "t1", "expires_at": "2090-01-01T00:00:00+00:00",
         })
         dup_newer = _selftest_gc_sign(new_k, {
-            "id": "dup-new", "repo": _TEST_ORG, "action": "question.modify", "target_path": "questions/1.md",
+            "id": "dup-new", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": "questions/1.md",
             "prev_sha256": "p0", "target_sha256": "t1", "expires_at": "2098-01-01T00:00:00+00:00",
         })
         rot_keep = _selftest_gc_sign(old_k, {
-            "id": "rot-oldkey", "repo": _TEST_ORG, "action": "question.create", "target_path": "questions/2.md",
+            "id": "rot-oldkey", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": "questions/2.md",
             "prev_sha256": "NONE", "target_sha256": "t2", "expires_at": _EXP_FUTURE,
         })
         retired_act = "suite." + "release"
         dead_items = [
             {"id": "ret", "repo": _TEST_ORG, "action": retired_act, "target_path": _SEAL_REL, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
-            {"id": "wr", "repo": "other/r", "action": _GATE_OFF, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
-            _selftest_gc_sign(new_k, {"id": "rev1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "c", "expires_at": _EXP_FUTURE}),
+            {"id": "wr", "repo": "other/r", "action": _FILE_EDIT, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "b", "expires_at": _EXP_FUTURE},
+            _selftest_gc_sign(new_k, {"id": "rev1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON, "prev_sha256": "a", "target_sha256": "c", "expires_at": _EXP_FUTURE}),
             {**dup_older, "id": "badsig", "sig": "notvalid"},
         ]
         bp = _default_receipt_path(rt)
@@ -3243,11 +3223,11 @@ def _selftest_split_baseline_convergence():
             subprocess.run(["git", "-C", rt, "commit", "-qm", "init"], check=True, env=genv)
             sha1, sha2, sha3 = trust_core.sha256_text(q_v1), trust_core.sha256_text(q_v2), trust_core.sha256_text(q_v3)
             r12 = _selftest_gc_sign(priv, {
-                "id": "r-12", "repo": _TEST_ORG, "action": "question.modify", "target_path": q_rel,
+                "id": "r-12", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": q_rel,
                 "prev_sha256": sha1, "target_sha256": sha2, "expires_at": _EXP_FUTURE,
             })
             r13 = _selftest_gc_sign(priv, {
-                "id": "r-13", "repo": _TEST_ORG, "action": "question.modify", "target_path": q_rel,
+                "id": "r-13", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": q_rel,
                 "prev_sha256": sha1, "target_sha256": sha3, "expires_at": _EXP_FUTURE,
             })
             with open(q_abs, "w", encoding="utf-8") as fh:
@@ -3262,7 +3242,7 @@ def _selftest_split_baseline_convergence():
                 return False
             if _sync_settled(rt, fetcher=lambda _u, _r: [r12, r13]) != 0:
                 return False
-            if (load_anchors(rt) or {})["questions"][q_rel]["sha256"] != sha3 or _all_anchor_probs(rt, auto_sync=False) != []:
+            if (load_anchors(rt) or {})["questions"][q_rel] != sha3 or _all_anchor_probs(rt, auto_sync=False) != []:
                 return False
             # Disk tampered without receipt for sha1 -> v4 must still fail closed
             with open(q_abs, "w", encoding="utf-8") as fh:
@@ -3273,7 +3253,7 @@ def _selftest_split_baseline_convergence():
             with open(q_abs, "w", encoding="utf-8") as fh:
                 fh.write(q_v3)
             tampered_anc = dict(load_anchors(rt) or {})
-            tampered_anc["questions"] = {q_rel: {**tampered_anc["questions"][q_rel], "sha256": "tampered"}}
+            tampered_anc["questions"] = {q_rel: "tampered"}
             write_anchors(rt, tampered_anc)
             return _sync_settled(rt, fetcher=lambda _u, _r: [r13]) == 2
         finally:
@@ -3334,10 +3314,10 @@ def _init_reconcile_repo(rt, genv):
         fh.write("x = 1\n")
     tree, _ = reseal(["zreflect/a.py"], force_all=True, root=rt, zdir=os.path.join(rt, "zreflect"))
     write_anchors(rt, {
-        "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB", "lock_core": True,
+        "schema": 2, "repo": _TEST_ORG, "approver_pub": "PUB",
         "revoked_ids": [], "suite_seq": 1, "suite_tree_sha256": tree,
-        "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-        "off_gates": [], "principles": {}, "questions": {},
+        "knobs_sha256": "NONE", "local_scripts": {},
+        "principles": {}, "questions": {},
     })
     subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE, _SEAL_REL, "zreflect/a.py"], check=True, env=genv)
     subprocess.run(["git", "-C", rt, "commit", "-qm", "init"], check=True, env=genv)
@@ -3360,7 +3340,7 @@ def _selftest_submit_reconcile():
             globals()["_approver_json"] = _mock_post
             if _cmd_submit([]) != 0 or calls:
                 return False
-            write_anchors(rt, {"schema": 2, "repo": "other/repo", "approver_pub": "PUB", "lock_core": True})
+            write_anchors(rt, {"schema": 2, "repo": "other/repo", "approver_pub": "PUB"})
             if _cmd_submit([]) == 0 or calls:
                 return False
             write_anchors(rt, {
@@ -3378,11 +3358,11 @@ def _selftest_submit_reconcile():
 def _init_auto_test_repo(rt, pub_pem, genv):
     _init_reconcile_repo(rt, genv)
     write_anchors(rt, {
-        "schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem, "lock_core": True,
+        "schema": 2, "repo": _TEST_ORG, "approver_pub": pub_pem,
         "revoked_ids": [], "suite_seq": 1,
         "suite_tree_sha256": (load_seal(seal_path(os.path.join(rt, "zreflect")))[0] or {})["tree_sha256"],
-        "knobs_sha256": "NONE", "questions_dir": "questions", "local_scripts": {},
-        "off_gates": [], "principles": {}, "questions": {},
+        "knobs_sha256": "NONE", "local_scripts": {},
+        "principles": {}, "questions": {},
     })
     subprocess.run(["git", "-C", rt, "add", ANCHORS_FILE], check=True, env=genv)
     subprocess.run(["git", "-C", rt, "commit", "-qm", "pub"], check=True, env=genv)
@@ -3439,7 +3419,7 @@ def _selftest_auto_mode():
     with tempfile.TemporaryDirectory() as rt:
         ksha = _init_auto_test_repo(rt, pub_pem, _clean_git_env())
         rec_ok = _selftest_gc_sign(priv, {
-            "id": "r-auto-1", "repo": _TEST_ORG, "action": _GATE_OFF, "target_path": _KNOBS_JSON,
+            "id": "r-auto-1", "repo": _TEST_ORG, "action": _FILE_EDIT, "target_path": _KNOBS_JSON,
             "prev_sha256": "NONE", "target_sha256": ksha, "expires_at": _EXP_FUTURE,
         })
         poll_n = {"n": 0}
@@ -3483,14 +3463,14 @@ def _selftest_v1_sig19_bridge():
             fh.write("{}\n")
         inv_sha = _sha256_norm_file(inv_p) or ""
         with open(os.path.join(dst, _KNOBS_JSON), "w", encoding="utf-8") as fh:
-            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_MEASURE_MODULE": "measure_example", "REFLECT_OFF_GATES": "doctor.py"}\n')
+            fh.write('{"REFLECT_PARALLEL": false, "REFLECT_OFF_GATES": "doctor.py"}\n')
         subprocess.run(["git", "init", "-q", dst], check=True, env=genv)
         subprocess.run(["git", "-C", dst, "config", "user.email", "t@e.com"], check=True, env=genv)
         subprocess.run(["git", "-C", dst, "config", "user.name", "t"], check=True, env=genv)
         write_anchors(dst, {
-            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB", "lock_core": True, "revoked_ids": [],
+            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB", "revoked_ids": [],
             "suite_seq": 19, "suite_tree_sha256": "0" * 64, "knobs_sha256": _sha256_norm_file(os.path.join(dst, _KNOBS_JSON)),
-            "questions_dir": "questions", "local_scripts": {}, "policy_files": {"invariants.json": inv_sha},
+            "local_scripts": {}, "policy_files": {"invariants.json": inv_sha},
             "principles": {"principles_md_sha256": ""}, "questions": {},
         })
         subprocess.run(["git", "-C", dst, "add", "-A"], check=True, env=genv)
@@ -3578,10 +3558,10 @@ def _selftest_file_request_content_bounds():
         with open(os.path.join(rt, bad_q), "wb") as fh:
             fh.write(bad_raw)
         bad_q_req = _file_request(rt, bad_q, _TEST_ORG, "agent", prev_override="p0")
-        if bad_q_req["action"] != "question.modify" or bad_q_req["target_content"] != "":
+        if bad_q_req["action"] != _FILE_EDIT or bad_q_req["target_content"] != "":
             return False
         gone_req = _file_request(rt, "questions/gone.md", _TEST_ORG, "agent", prev_override="p0")
-        return (gone_req["action"] == "question.delete"
+        return (gone_req["action"] == _FILE_EDIT
                 and gone_req["target_sha256"] == "DELETED"
                 and gone_req["target_content"] == "")
 
@@ -3603,10 +3583,10 @@ def _selftest_retired_policy_file_no_deadlock():
         with open(os.path.join(rt, _KNOBS_JSON), "w", encoding="utf-8") as fh:
             fh.write('{"REFLECT_PARALLEL": false}\n')
         write_anchors(rt, {
-            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB", "lock_core": True,
+            "schema": 2, "repo": _TEST_CONSUMER, "approver_pub": "PUB",
             "revoked_ids": [], "suite_seq": 45, "suite_tree_sha256": "0" * 64,
             "knobs_sha256": _sha256_norm_file(os.path.join(rt, _KNOBS_JSON)),
-            "questions_dir": "questions", "local_scripts": {},
+            "local_scripts": {},
             "policy_files": {"invariants.json": inv_sha},
             "principles": {"principles_md_sha256": ""},
             "questions": {},

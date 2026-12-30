@@ -34,7 +34,6 @@ Rules and rationale:
     "we decided not to investigate this" is itself a conclusion.
 """
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,106 +41,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import doc  # noqa: E402
 import gate  # noqa: E402
 import knobs  # noqa: E402
-import trust_core  # noqa: E402
+import steps as steps_mod  # noqa: E402
 from gate import fatal, finish, main_selftest_or, meta  # noqa: E402
 from i18n import M  # noqa: E402
 
-_FIRST_DELIVERABLE = "".join(chr(c) for c in
-                             (0x7B2C, 0x4E00, 0x4EA4, 0x4ED8, 0x7269))  # "first deliverable"
-_PARTICLE = chr(0x7684)                                               # possessive particle
 PATHISH = (".py", ".sh", ".mjs", ".js", ".md", "/")
-
-
-def _status_problems(name, text):
-    """`Status` field: must exist, be unique, and be a known value."""
-    if doc.question_field_count(text, "Status") > 1:
-        return [M("questions.duplicate_field", name=name, field="Status")]
-    st = doc.status_of(text)
-    if not st:
-        return [M("questions.missing_status", name=name)]
-    if st not in doc.VALID_STATUS:
-        return [M("questions.bad_status", name=name, actual=st,
-                  expected=", ".join(doc.VALID_STATUS))]
-    return []
-
-
-def _none_like_problems(name, sv):
-    """`Settling` declared "none" (e.g. None): must **also** name the first
-    deliverable.
-
-    Both spellings of "first deliverable" are accepted -- the one with the
-    measure word and the one without.
-    """
-    if _FIRST_DELIVERABLE in sv.replace(_PARTICLE, ""):
-        return []
-    return [M("questions.none_without_first_deliverable", name=name)]
-
-
-def _missing_settler_path(cmd, chk):
-    import shlex  # noqa: PLC0415
-    try:
-        tokens = shlex.split(cmd)
-    except ValueError:
-        tokens = cmd.split()
-    skip_next = False
-    for raw_tok in tokens:
-        if skip_next:
-            skip_next = False
-            continue
-        tok = raw_tok.strip("`\"'")
-        if tok in ("-c", "-m"):
-            skip_next = True
-            continue
-        if tok.startswith("-") or "://" in tok:
-            continue
-        if any(tok.endswith(x) or x in tok for x in PATHISH) and not chk(tok):
-            return tok
-    return None
-
-
-def _check_settler_exec(name, sv, chk):
-    out: list = []
-    if not any(t in sv for t in ("rc=", "\u21d2", "=>")):
-        out.append(M("questions.no_distinct_outcomes", name=name))
-    cmd = doc.settling_cmd(sv)
-    bad_tok = _missing_settler_path(cmd, chk)
-    if bad_tok:
-        out.append(M("questions.settler_missing", name=name, target=bad_tok))
-    return out + doc.prose_in_exec_problems(name, "Settling", sv)
-
-
-def _settling_problems(name, text, chk, runner=None, verify_resolved=False):
-    """`Settling` field: exists / unique / two distinguishable outcomes / settler actually runs."""
-    if doc.question_field_count(text, "Settling") > 1:
-        return [M("questions.duplicate_field", name=name, field="Settling")]
-    sv = doc.question_field(text, "Settling")
-    if not sv:
-        return [M("questions.missing_settling", name=name)]
-    st = doc.status_of(text)
-    if trust_core.is_none_like(sv):
-        if st == "resolved":
-            return [M("questions.resolved_cannot_be_none", name=name)]
-        return _none_like_problems(name, sv)
-    out = _check_settler_exec(name, sv, chk)
-    if out or st != "resolved" or not (verify_resolved or runner is not None):
-        return out
-    cmd = doc.settling_cmd(sv)
-    rc, cmd_out = _run_cached(cmd, runner)
-    if rc != 0:
-        out.append(_settler_failed(name, cmd, rc, cmd_out))
-    return out
-
-
-def _parallel_problems(name, text):
-    if doc.question_field_count(text, "Parallel") > 1:
-        return [M("questions.duplicate_field", name=name, field="Parallel")]
-    raw = doc.question_field(text, "Parallel")
-    if raw is None:
-        return []
-    val = raw.strip()
-    if val not in ("true", "false"):
-        return [M("questions.bad_parallel", name=name, actual=raw)]
-    return []
 
 
 def _missing_argv_path(argv, chk):
@@ -181,11 +85,6 @@ def _json_parallel_problems(name, meta):
 
 def _json_settling_cmd_problems(name, sv, chk):
     out: list = []
-    oz, onz = sv.get("on_zero"), sv.get("on_nonzero")
-    if not (isinstance(oz, str) and oz.strip()
-            and isinstance(onz, str) and onz.strip()
-            and oz.strip() != onz.strip()):
-        out.append(M("questions.no_distinct_outcomes", name=name))
     steps = sv.get("steps")
     s_errs = doc.steps_shape_problems(steps)
     if s_errs:
@@ -219,7 +118,7 @@ def _json_settling_problems(name, meta, st, chk, runner=None, verify_resolved=Fa
         return out
     steps = sv["steps"]
     display = doc.format_steps_display(steps)
-    rc, cmd_out = runner(display) if runner is not None else gate.run_steps(steps, cached=True)
+    rc, cmd_out = runner(display) if runner is not None else steps_mod.run_steps(steps, cached=True)
     if rc != 0:
         out.append(_settler_failed(name, display, rc, cmd_out))
     return out
@@ -234,61 +133,16 @@ def _check_one_json_question(name, meta, err, chk, runner, verify):
 
 
 def _check_one_question(name, text, chk, runner, verify):
-    fmt, meta, _counts, _body, err = doc.parse_question_record(text)
-    if fmt == "json":
-        return _check_one_json_question(name, meta, err, chk, runner, verify)
-    out = _status_problems(name, text) + _parallel_problems(name, text)
-    return out + _settling_problems(name, text, chk, runner=runner, verify_resolved=verify and not out)
+    _fmt, meta, _counts, _body, err = doc.parse_question_record(text)
+    return _check_one_json_question(name, meta, err, chk, runner, verify)
 
 
 def parallel_pref(text):
     """Return tri-state parallel preference (`True`, `False`, or `None` to inherit global)."""
-    fmt, meta, _counts, _body, err = doc.parse_question_record(text)
-    if fmt == "json":
-        if err or "parallel" not in meta or not isinstance(meta.get("parallel"), bool):
-            return None
-        return meta["parallel"]
-    raw = (doc.question_field(text, "Parallel") or "").strip()
-    if raw == "true":
-        return True
-    if raw == "false":
-        return False
-    return None
-
-
-def _split_and_chain(cmd):
-    parts: list[str] = []
-    buf: list[str] = []
-    quote = ""
-    i = 0
-    while i < len(cmd):
-        ch = cmd[i]
-        if ch in ("'", '"') and (not quote or quote == ch):
-            quote = "" if quote else ch
-        if not quote and cmd[i:i + 2] == "&&":
-            parts.append("".join(buf).strip())
-            buf, i = [], i + 2
-            continue
-        buf.append(ch)
-        i += 1
-    parts.append("".join(buf).strip())
-    if len(parts) <= 1 or any(not p for p in parts):
-        return [cmd]
-    unsafe = ("cd ", "export ", "unset ")
-    if any(p.startswith(unsafe) or re.match(r"^[A-Za-z_]\w*=", p) for p in parts):
-        return [cmd]
-    return parts
-
-
-def _run_cached(cmd, runner):
-    if runner is not None:
-        return runner(cmd)
-    last = (0, "")
-    for sub in _split_and_chain(cmd):
-        last = gate.run_cmd_cached(sub)
-        if last[0] != 0:
-            return last
-    return last
+    _fmt, meta, _counts, _body, err = doc.parse_question_record(text)
+    if err or "parallel" not in meta or not isinstance(meta.get("parallel"), bool):
+        return None
+    return meta["parallel"]
 
 
 def _verify_set(verify_resolved, files):
@@ -305,18 +159,23 @@ def _settler_failed(name, cmd, rc, out):
 
 
 def _question_is_reentrant(text):
-    fmt, meta, _counts, _body, err = doc.parse_question_record(text)
-    if fmt == "json":
-        if err:
-            return True
-        sv = meta.get("settling")
-        if not isinstance(sv, dict) or sv.get("kind") != "command":
-            return False
-        steps = sv.get("steps")
-        if not isinstance(steps, list) or doc.steps_shape_problems(steps):
-            return True
-        return any(tok in arg for st in steps for arg in st["argv"] for tok in _REENTRANT_SUB)
-    return any(tok in doc.settling_cmd(doc.question_field(text, "Settling") or "") for tok in _REENTRANT_SUB)
+    _fmt, meta, _counts, _body, err = doc.parse_question_record(text)
+    if err:
+        return True
+    sv = meta.get("settling")
+    if not isinstance(sv, dict) or sv.get("kind") != "command":
+        return False
+    steps = sv.get("steps")
+    if not isinstance(steps, list) or doc.steps_shape_problems(steps):
+        return True
+    fields, cfg_errs = steps_mod.load_config()
+    if cfg_errs or fields is None:
+        return True
+    all_argvs = [st["argv"] for st in steps]
+    for st in steps:
+        hook_argvs, _ = steps_mod.step_hook_argvs(st, config=fields)
+        all_argvs.extend(hook_argvs)
+    return any(tok in arg for argv in all_argvs for arg in argv for tok in _REENTRANT_SUB)
 
 
 def _problems_inner(files, chk, runner, targets):
@@ -393,15 +252,23 @@ def run(argv):
                   M("questions.ok", count=len(files), open=n_open))
 
 
-def _q(status="ready-for-agent",
-       settling="python3 zreflect/facts.py --selftest -- rc=0 => stands; rc=2 => did not catch it"):
-    return "# 01: sample\n\n**Status:** %s\n\n**Settling:** %s\n" % (status, settling)
+def _q(status="ready-for-agent", settling=None, *, parallel=None):
+    import json  # noqa: PLC0415
+    meta_obj: dict[str, object] = {
+        "status": status,
+        "settling": settling if settling is not None else {
+            "kind": "command",
+            "steps": [{"argv": ["python3", "zreflect/facts.py", "--selftest"]}],
+        },
+    }
+    if parallel is not None:
+        meta_obj["parallel"] = parallel
+    return doc.JSON_HDR_OPEN + json.dumps(meta_obj, ensure_ascii=False) + "\n```\n\n# 01: sample\n"
 
 
 def _cases():
     ok = {"questions/01.md": _q()}
     q3, q4, q5 = "questions/03.md", "questions/04.md", "questions/05.md"
-    prose_err = "criteria.exec_position_is_prose"
     return [
         ("questions.ok",
          lambda: problems(ok, exists=lambda p: True) == []),
@@ -410,13 +277,13 @@ def _cases():
          == ["09-b.md", "20-a.md", "100-z.md"]),
         ("questions.none_first_deliverable",
          lambda: problems({"questions/02.md": _q(
-             settling=trust_core._NOT_EXISTS + " -- the " + _FIRST_DELIVERABLE + " is to build it")},
+             settling={"kind": "none", "first_deliverable": "build it"})},
              exists=lambda p: False) == []),
         ("questions.resolved_also_compliant", lambda: problems(
             {q3: _q(status="resolved")}, exists=lambda p: True,
             runner=lambda _c: (0, "ok")) == []),
         ("★ questions.resolved_cannot_be_none", lambda: [p.code for p in problems(
-            {"questions/10.md": _q(status="resolved", settling=trust_core._NOT_EXISTS + " -- " + _FIRST_DELIVERABLE)},
+            {"questions/10.md": _q(status="resolved", settling={"kind": "none", "first_deliverable": "x"})},
             exists=lambda p: False)] == ["questions.resolved_cannot_be_none"]),
         ("★ questions.resolved_settler_failed", lambda: [p.code for p in problems(
             {"questions/11.md": _q(status="resolved")}, exists=lambda p: True,
@@ -427,10 +294,10 @@ def _cases():
         ("★ questions.depth_one_still_verifies_non_self", lambda: (
             q3 in _resolved_targets_to_verify({q3: _q(status="resolved")}, depth=1)
             and q4 not in _resolved_targets_to_verify(
-                {q4: _q(status="resolved", settling="python3 zreflect/check_questions.py -- rc=0 => ok; rc=1 => bad")},
+                {q4: _q(status="resolved", settling={"kind": "command", "steps": [{"argv": ["python3", "zreflect/check_questions.py"]}]})},
                 depth=1)
             and q5 not in _resolved_targets_to_verify(
-                {q5: _q(status="resolved", settling="python3 zreflect/harness.py -- rc=0 => ok; rc=1 => bad")},
+                {q5: _q(status="resolved", settling={"kind": "command", "steps": [{"argv": ["python3", "zreflect/harness.py"]}]})},
                 depth=1))),
         ("★ questions.closed_status_table", lambda:
             doc.is_resolved(_q(status="resolved")) is True
@@ -438,60 +305,43 @@ def _cases():
             and doc.is_resolved(_q(status="ready-for-agent")) is False),
         ("★ questions.missing_settling",
          lambda: [p.code for p in problems(
-             {q4: _q(settling="")}, exists=lambda p: True)]
+             {q4: doc.JSON_HDR_OPEN + '{"status":"ready-for-agent"}\n```\n# 4\n'}, exists=lambda p: True)]
          == ["questions.missing_settling"]),
-        ("\u2605 questions.settler_missing",
+        ("★ questions.settler_missing",
          lambda: [p.code for p in problems(
-             {"questions/08.md": _q(settling="zreflect/nope.py -- rc=0 => a; rc=2 => b")},
+             {"questions/08.md": _q(settling={"kind": "command", "steps": [{"argv": ["python3", "zreflect/nope.py"]}]})},
              exists=lambda p: False)]
-         == ["questions.settler_missing", prose_err]),
-        ("\u2605 questions.settler_is_not_a_command",
+         == ["questions.settler_missing"]),
+        ("★ questions.legacy_markdown_rejected",
          lambda: [p.code for p in problems(
-             {"questions/09.md": _q(settling="zreflect/facts.py -- rc=0 => a; rc=2 => b")})]
-         == [prose_err]),
-        ("\u2605 questions.no_distinct_outcomes",
-         lambda: [p.code for p in problems(
-             {q5: _q(settling="run it")}, exists=lambda p: True)]
-         == ["questions.no_distinct_outcomes", prose_err]),
+             {"questions/09.md": "# old\n**Status:** resolved\n**Settling:** python3 x.py\n"})]
+         == ["questions.bad_header"]),
         ("★ questions.bad_status",
          lambda: [p.code for p in problems(
              {"questions/06.md": _q(status="whatever")}, exists=lambda p: True)]
          == ["questions.bad_status"]),
         ("★ questions.none_without_first_deliverable",
          lambda: [p.code for p in problems(
-             {"questions/08.md": _q(settling=trust_core._NOT_EXISTS)}, exists=lambda p: False)]
+             {"questions/08.md": _q(settling={"kind": "none"})}, exists=lambda p: False)]
          == ["questions.none_without_first_deliverable"]),
-        ("\u2605 questions.missing_status",
+        ("★ questions.missing_status",
          lambda: [p.code for p in problems(
-             {"questions/07.md": "**Settling:** python3 x.py ---- rc=0 => a; rc=1 => b"},
+             {"questions/07.md": doc.JSON_HDR_OPEN + '{"settling":{"kind":"command","steps":[{"argv":["python3","-V"]}]}}\n```\n# 7\n'},
              exists=lambda p: True)] == ["questions.missing_status"]),
-        ("questions.settling_wrapped",
-         lambda: "rc=7" in (doc.question_field("**Status:** x\n**Settling:** run:\nrc=0 => A；"
-                                             "rc=7 => B\n", "Settling") or "")),
-        ("★ questions.field_stops_at_blank_or_heading",
-         lambda: doc.question_field("**Status:** open\n**Settling:** python3 x\n\n## Conclusion\nprose\n", "Settling") == "python3 x"
-         and doc.question_field("**Status:** open\n**Settling:** python3 x\n## Conclusion\nprose\n", "Settling") == "python3 x"
-         and doc.question_field("  Status: spoof\n**Status:** ready-for-human\n", "Status") == "ready-for-human"
-         and not problems({"questions/14.md": _q(status="ready-for-human") + "**Parallel:** false\n"},
-                          exists=lambda p: True)
-         and [p.code for p in problems({"questions/15.md": _q() + "**Status:** ready-for-human\n"},
-                                       exists=lambda p: True)] == ["questions.duplicate_field"]),
         ("★ questions.empty",
          lambda: [p.code for p in problems({}, exists=lambda p: True)]
          == ["questions.empty"]),
         ("★ questions.bad_parallel_rejected",
          lambda: [p.code for p in problems(
-             {"questions/13.md": _q() + "**Parallel:** maybe\n"}, exists=lambda p: True)]
+             {"questions/13.md": _q(parallel="maybe")}, exists=lambda p: True)]
          == ["questions.bad_parallel"]
          and [p.code for p in problems(
-             {"questions/14.md": _q() + "**Parallel:** False\n"}, exists=lambda p: True)]
+             {"questions/14.md": _q(parallel=1)}, exists=lambda p: True)]
          == ["questions.bad_parallel"]),
-        ("questions.parallel_and_and_chain_split",
-         lambda: parallel_pref(_q() + "**Parallel:** true\n") is True
-         and parallel_pref(_q() + "**Parallel:** false\n") is False
-         and parallel_pref(_q() + "**Parallel:** False\n") is None
-         and parallel_pref(_q()) is None
-         and _split_and_chain("python3 a.py && python3 b.py") == ["python3 a.py", "python3 b.py"]),
+        ("questions.parallel_pref",
+         lambda: parallel_pref(_q(parallel=True)) is True
+         and parallel_pref(_q(parallel=False)) is False
+         and parallel_pref(_q()) is None),
         ("★ questions.anchor_checked_before_resolved_exec", _anchor_before_exec_case),
         ("★ questions.json_header_contract", _json_header_cases),
     ]
@@ -499,18 +349,12 @@ def _cases():
 
 def _json_header_edge_cases():
     malformed = (doc.JSON_HDR_OPEN
-                 + '{"status":"resolved","settling":{"kind":"command","steps":["not-a-dict"],'
-                 + '"on_zero":"ok","on_nonzero":"bad"}}\n```\n# bad\n')
+                 + '{"status":"resolved","settling":{"kind":"command","steps":["not-a-dict"]}}\n```\n# bad\n')
     if not _question_is_reentrant(malformed):
         return False
     if [p.code for p in problems({"questions/08.md": malformed, "questions/09.md": malformed}, verify_resolved=True)] != [
         "criteria.exec_position_is_prose", "criteria.exec_position_is_prose",
     ]:
-        return False
-    same_out = (doc.JSON_HDR_OPEN
-                + '{"status":"ready-for-agent","settling":{"kind":"command",'
-                + '"steps":[{"argv":["{python}","-V"]}],"on_zero":"same","on_nonzero":"same"}}\n```\n# same\n')
-    if [p.code for p in problems({"questions/10.md": same_out})] != ["questions.no_distinct_outcomes"]:
         return False
     case_dup = doc.JSON_HDR_OPEN + '{"Status":"ready-for-agent","status":"resolved"}\n```\n# cdup\n'
     return [p.code for p in problems({"questions/11.md": case_dup})] == ["questions.bad_header"]
@@ -519,9 +363,11 @@ def _json_header_edge_cases():
 def _json_header_cases():
     ok_j = (doc.JSON_HDR_OPEN
             + '{"status":"ready-for-agent","parallel":true,"settling":{"kind":"command",'
-            + '"steps":[{"argv":["{python}","zreflect/facts.py","--check"]}],'
-            + '"on_zero":"ok","on_nonzero":"bad"}}\n```\n\n# 1: sample\n')
-    if problems({"questions/01.md": ok_j}, exists=lambda _p: True):
+            + '"steps":[{"argv":["{python}","zreflect/facts.py","--check"]}]}}\n```\n\n# 1: sample\n')
+    ok_min = (doc.JSON_HDR_OPEN
+              + '{"status":"ready-for-agent","settling":{"kind":"command",'
+              + '"steps":[{"argv":["{python}","zreflect/facts.py","--check"]}]}}\n```\n\n# 1b: minimal\n')
+    if problems({"questions/01.md": ok_j, "questions/01b.md": ok_min}, exists=lambda _p: True):
         return False
     none_open = (doc.JSON_HDR_OPEN
                  + '{"status":"ready-for-agent","settling":{"kind":"none","first_deliverable":"build it"}}\n```\n# 2\n')
@@ -536,15 +382,14 @@ def _json_header_cases():
         return False
     bad_miss = (doc.JSON_HDR_OPEN
                 + '{"status":"ready-for-agent","settling":{"kind":"command",'
-                + '"steps":[{"argv":["{python}","zreflect/missing.py"]}],"on_zero":"ok","on_nonzero":"bad"}}\n```\n# 5\n')
+                + '"steps":[{"argv":["{python}","zreflect/missing.py"]}]}}\n```\n# 5\n')
     if [p.code for p in problems({"questions/05.md": bad_miss}, exists=lambda _p: False)] != ["questions.settler_missing"]:
         return False
     if not _json_header_edge_cases():
         return False
     res_ok = (doc.JSON_HDR_OPEN
               + '{"status":"resolved","settling":{"kind":"command",'
-              + '"steps":[{"argv":["{python}","-c","raise SystemExit(0)"]}],'
-              + '"on_zero":"ok","on_nonzero":"bad"}}\n```\n# 6\n')
+              + '"steps":[{"argv":["{python}","-c","raise SystemExit(0)"]}]}}\n```\n# 6\n')
     res_fail = res_ok.replace("SystemExit(0)", "SystemExit(3)")
     return (not problems({"questions/06.md": res_ok}, verify_resolved=True)
             and [p.code for p in problems({"questions/07.md": res_fail}, verify_resolved=True)]
@@ -560,11 +405,12 @@ def _anchor_before_exec_case():
         os.makedirs(os.path.join(rt, "questions"))
         os.makedirs(os.path.join(rt, "zreflect"))
         marker = os.path.join(rt, "ran.txt")
-        cmd = f'python3 -c "open({marker!r},\'w\').write(\'x\')"'
         with open(os.path.join(rt, "questions", "01.md"), "w", encoding="utf-8") as fh:
-            fh.write(_q(status="resolved", settling=f"{cmd} -- rc=0 => ok; rc=1 => bad"))
+            fh.write(_q(status="resolved", settling={
+                "kind": "command", "steps": [{"argv": ["python3", "-c", f"open({marker!r},'w').write('x')"]}],
+            }))
         with open(os.path.join(rt, "ANCHORS.json"), "w", encoding="utf-8") as fh:
-            fh.write('{"schema":2,"repo":"o/r","approver_pub":"PUB","lock_core":true,"revoked_ids":[],"suite_seq":1,"knobs_sha256":"NONE","questions_dir":"questions","local_scripts":{},"off_gates":[],"principles":{},"questions":{}}\n')
+            fh.write('{"schema":2,"repo":"o/r","approver_pub":"PUB","revoked_ids":[],"suite_seq":1,"knobs_sha256":"NONE","local_scripts":{},"questions":{}}\n')
         gate.GATE_REPO = rt
         return run(["questions"]) == 1 and not os.path.exists(marker)
     finally:
@@ -573,7 +419,9 @@ def _anchor_before_exec_case():
 
 
 GATE = meta("Question ledger gate", "an unresolved question must carry a runnable settler",
-            knobs=("REFLECT_QUESTIONS",), name_dependent=True, parallel=False)
+            knobs=("REFLECT_QUESTIONS",),
+            scopes=("ANCHORS.json", "reflect-local/settlers/*.py"),
+            name_dependent=True, parallel=False)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.questions"),

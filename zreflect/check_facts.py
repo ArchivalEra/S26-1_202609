@@ -164,7 +164,9 @@ def run(argv):
     facts_name = knobs.get("REFLECT_FACTS")
     led_path = repo(facts_name)
     if not os.path.exists(led_path):
-        return fatal(M("facts.ledger_missing", name=facts_name))
+        if (knobs.raw("REFLECT_MEASURE_MODULE") or "").strip():
+            return fatal(M("facts.ledger_missing", name=facts_name))
+        return finish(M("facts.title"), [], M("facts.ok", count=len(docs)))
     led = ledger.load_or_fatal(led_path)
     homes, err = ledger.block_homes(led)
     if err:

@@ -800,6 +800,7 @@
 !/zreflect/facts.py
 !/zreflect/gate.py
 !/zreflect/harness.py
+!/zreflect/hook.py.tmpl
 !/zreflect/i18n.py
 !/zreflect/impact.py
 !/zreflect/knobs.py
@@ -808,6 +809,7 @@
 !/zreflect/lang/zh.json
 !/zreflect/next.py
 !/zreflect/registry.py
+!/zreflect/steps.py
 !/zreflect/trust.py
 !/zreflect/trust_core.py
 !/课程总览/电子技术/作业/figures/gate-b.svg

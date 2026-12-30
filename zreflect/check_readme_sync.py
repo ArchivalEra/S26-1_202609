@@ -310,7 +310,9 @@ def _cases():
 
 GATE = meta("Trilingual README gate",
             "language versions are three copies of one assertion: structural cross-links + same-batch on every push",
-            knobs=("REFLECT_READMES",), name_dependent=True,
+            knobs=("REFLECT_READMES",),
+            scopes=(".github/workflows/readme-sync.yml",),
+            name_dependent=True,
             off_reason="a repo that sets REFLECT_READMES to an empty list states "
                        "it has no README group; unset is different and uses the "
                        "registry default")

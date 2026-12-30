@@ -1,6 +1,6 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "145b2cc347da127bb5da811ccccc370d286ab1b67f8df50b91e7d34595d76853",
+  "knobs_sha256": "7b317bd0b7dc06a2e118ba197bde5b36d43b4b1218d651f47b13852007d09f3c",
   "local_scripts": {
     "reflect-local/check_doc_paths.py": "d7b7eb8be0bcffc4663da88c95aabf3c8e278399ec4a4c9e12c2fb69faa9d21e",
     "reflect-local/check_exam_prep.py": "d2994f97d7570fee89b822a66dc30cd9a33d8548f225542936e6d21b9b28bdd9",
@@ -19,78 +19,27 @@
     "reflect-local/principles.json": "e33113c71c7e8e45c5b0574c275abf961af98ff579f08deb7cec9839a17fa7c9",
     "reflect-local/repo_hook_lib.py": "f022532c493e6602763360d0785cb0112ddf03e323a52007230b9ef397111170"
   },
-  "lock_core": true,
   "policy_files": {},
   "principles": {
-    "principles_md_sha256": "164599c1b46bf795110bab11db61aabbfbfbab8587ecec85b8ed021bd8455f04"
+    "principles_md_sha256": "5bd9e1e6254b1505b435cacffe00feeb95b8e929294bb7d9a786457f736f87e5"
   },
   "questions": {
-    "questions/07-通用电气重写-模块一数学矩阵.md": {
-      "body_sha256": "9ca276814288ae2f941d68d59cc2faf00d142b0f189ca3b8617b0e48cfc55053",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (模块一尚未改写完成或未接闭环)\",\"on_zero\":\"A (模块一两篇落盘、含依赖闭环、无伪映射且已接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;fs=['01-电路矩阵与消元判解.md','02-行最简形与通解结构.md'];d='课程总览/通用电气/交叉内容';m=sum(1 for f in fs if not os.path.isfile(os.path.join(d,f)) or '## 依赖' not in open(os.path.join(d,f),encoding='utf-8').read());bad=sum(1 for f in fs if os.path.isfile(os.path.join(d,f)) and any(k in open(os.path.join(d,f),encoding='utf-8').read() for k in ('自由响应','受迫响应')));lst=open('站点/页面清单.mjs',encoding='utf-8').read();wt=open('课程总览/通用电气/Walkthrough.md',encoding='utf-8').read();miss=sum(1 for f in fs if f not in lst or f not in wt);raise SystemExit(0 if (m+bad+miss)==0 else 1)\"]}]}",
-      "sha256": "fdd8e05e5bde779d638de016431e37c3f35b6c519bea177b77228a0cc764b732",
-      "status": "resolved"
-    },
-    "questions/08-通用电气重写-模块二电路五章.md": {
-      "body_sha256": "94dedc519a9c65f514572009993a2b3646e7be132b00ecd6555f99230c10a5f8",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (模块二尚未改写完成)\",\"on_zero\":\"A (模块二五篇落盘、含依赖与自足推导且已接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;fs=['03-正弦量、有效值与相量.md','04-微积分变乘除与复阻抗.md','05-相量加减与仪表读数.md','06-交流功率与电容补偿.md','07-谐振与最大功率匹配.md'];d='课程总览/通用电气/交叉内容';m=sum(1 for f in fs if not os.path.isfile(os.path.join(d,f)) or '## 依赖' not in open(os.path.join(d,f),encoding='utf-8').read());bad=sum(1 for f in fs if os.path.isfile(os.path.join(d,f)) and any(k in open(os.path.join(d,f),encoding='utf-8').read() for k in ('三张脸','照片不是本人')));lst=open('站点/页面清单.mjs',encoding='utf-8').read();wt=open('课程总览/通用电气/Walkthrough.md',encoding='utf-8').read();miss=sum(1 for f in fs if f not in lst or f not in wt);raise SystemExit(0 if (m+bad+miss)==0 else 1)\"]}]}",
-      "sha256": "3c73b650a4023e668b8bb43264cc5ff6f8279ab6b58629acdf6626c11b85e729",
-      "status": "resolved"
-    },
-    "questions/09-通用电气重写-模块三模电接轨.md": {
-      "body_sha256": "1f762a20c67b4f37532b6a171a73562e5ebd2716fc53f913a1ac45095627a138",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (模块三尚未改写完成)\",\"on_zero\":\"A (模块三四篇落盘、含依赖与双锚定、已接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;fs=['08-非线性器件与Q点隔离.md','09-小信号线性化与级间加载.md','10-差分放大与功率输出级.md','11-理想运放与负反馈判别.md'];d='课程总览/通用电气/交叉内容';m=sum(1 for f in fs if not os.path.isfile(os.path.join(d,f)) or '## 依赖' not in open(os.path.join(d,f),encoding='utf-8').read());bad=sum(1 for f in fs if os.path.isfile(os.path.join(d,f)) and '在相量世界里' in open(os.path.join(d,f),encoding='utf-8').read());lst=open('站点/页面清单.mjs',encoding='utf-8').read();wt=open('课程总览/通用电气/Walkthrough.md',encoding='utf-8').read();miss=sum(1 for f in fs if f not in lst or f not in wt);raise SystemExit(0 if (m+bad+miss)==0 else 1)\"]}]}",
-      "sha256": "aae3974098d7099f9967b7aa6961e0f8d18b78dfc029f3b2a21f93758b33f524",
-      "status": "resolved"
-    },
-    "questions/10-通用电气重写-模块四电机救火.md": {
-      "body_sha256": "d14d54e7febdc8295978e6c1a20790a656ddfdfdbbe58bf5feb691b2b61b8ddc",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (模块四或全栏收口尚未完成)\",\"on_zero\":\"A (模块四八篇与全套 19 篇落盘、退场旧定位且全数接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os,re;d='课程总览/通用电气/交叉内容';fs=['12-磁路规律与电磁感应.md','13-变压器电路化与归算.md','14-试验标幺值与效率变化率.md','15-三相换算与联结组时钟法.md','16-对称分量与三次谐波.md','17-变压器并联与瞬态过程.md','18-交流绕组与电动势打折.md','19-脉振分解与圆形旋转磁场.md'];all19=sorted(f for f in os.listdir(d) if re.match(r'^(0[1-9]|1[0-9])-.*\\\\.md$',f));m=sum(1 for f in fs if not os.path.isfile(os.path.join(d,f)) or '## 依赖' not in open(os.path.join(d,f),encoding='utf-8').read());lst=open('站点/页面清单.mjs',encoding='utf-8').read();wt=open('课程总览/通用电气/Walkthrough.md',encoding='utf-8').read();miss=sum(1 for f in fs if f not in lst or f not in wt);raise SystemExit(0 if (len(all19)==19 and m==0 and miss==0 and '初中生' not in open('课程总览/通用电气/index.md',encoding='utf-8').read()) else 1)\"]}]}",
-      "sha256": "f87feda6afbb7938240c461cbc5f5b7cd8c6567f2cd2ae39a71ab9727e87ea07",
-      "status": "resolved"
-    },
-    "questions/11-电子技术11-23作业.md": {
-      "body_sha256": "196f9d8ad0ee6023435e3d2386d2364bc5a217490d220eeb48355dea9101bd8a",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (尚未入库闭环)\",\"on_zero\":\"A (2026-11-23作业落盘含issue #44且已接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;p='课程总览/电子技术/作业/2026-11-23作业.md';ok=os.path.isfile(p) and 'issue #44' in open(p,encoding='utf-8').read() and '2026-11-23作业.md' in open('站点/页面清单.mjs',encoding='utf-8').read() and '2026-11-23作业.md' in open('课程总览/电子技术/Walkthrough.md',encoding='utf-8').read();raise SystemExit(0 if ok else 1)\"]}]}",
-      "sha256": "a66dc9be306061acb045ec78ce3c886603018bc4f8516637605dde6472a1e74d",
-      "status": "resolved"
-    },
-    "questions/12-电机学9份客观题.md": {
-      "body_sha256": "492f0b781cdeb07f3d6c4a9a5e1a4bc0d810918f1d79ddbfa41472d82090bf1b",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (仍有篇目未入库或未接入)\",\"on_zero\":\"A (电机学9份客观题全部落盘并接入清单与Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;fs=['3.2.1异步电动机运行分析.md','1概述部分客观题.md','2.1变压器认识与生产.md','2.2.1-1变压器空载运行.md','2.2.1-2变压器负载运行.md','2.2.2变压器参数测定及计算.md','2.3.3变压器瞬态过程.md','3.1.2交流绕组电动势.md','3.1.3交流绕组磁动势.md'];d='课程总览/电机学/作业';lst=open('站点/页面清单.mjs',encoding='utf-8').read();wt=open('课程总览/电机学/Walkthrough.md',encoding='utf-8').read();miss=sum(1 for f in fs if not os.path.isfile(os.path.join(d,f)) or f not in lst or f not in wt);raise SystemExit(0 if miss==0 else 1)\"]}]}",
-      "sha256": "8d0d5de2415763d089eae9fd8cfac7a6628f923a7e70335255116644a6dc704a",
-      "status": "resolved"
-    },
-    "questions/18-20261123至25七份转写归位与六课笔记入库.md": {
-      "body_sha256": "6faab5518391f0313e78f841591f112a0ad9be872e4e2125cd0da51a9437106b",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (仍有转写未入库或笔记/索引/清单/Walkthrough 未闭环)\",\"on_zero\":\"A (七份转写已全部登记并整理入库六篇合规课堂笔记且接入清单/导航/Walkthrough)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import glob,os;slots=[('电路原理','11-23-*.md',True,['20261123_08000935-原文.txt']),('电路原理','11-25-*.md',True,['20261125_09501115-原文.txt']),('电气前沿','11-23-*.md',False,['20261123_09501115-原文.txt']),('劳动教育','11-23-*.md',False,['20261123_15051546-原文.txt']),('电子技术','11-23-*.md',True,['20261123_18001900-原文.txt','20261123_19002000-原文.txt']),('电力大数据与人工智能','11-24-*.md',True,['20261124_13301455-原文.txt'])];lst=open('站点/页面清单.mjs',encoding='utf-8').read();bd=open('站点/build.mjs',encoding='utf-8').read();ok=all(len(glob.glob(f'课程总览/{c}/课堂笔记/{p}'))==1 and '## 这节课在干什么' in open(glob.glob(f'课程总览/{c}/课堂笔记/{p}')[0],encoding='utf-8').read() and glob.glob(f'课程总览/{c}/课堂笔记/{p}')[0].replace(os.sep,'/') in lst and glob.glob(f'课程总览/{c}/课堂笔记/{p}')[0].replace(os.sep,'/') in bd and (not wt or os.path.basename(glob.glob(f'课程总览/{c}/课堂笔记/{p}')[0]) in open(f'课程总览/{c}/Walkthrough.md',encoding='utf-8').read()) and all(r in open(f'课程总览/{c}/原始资料/index.md',encoding='utf-8').read() for r in rs) for c,p,wt,rs in slots);raise SystemExit(0 if ok else 1)\"]}]}",
-      "sha256": "a0ff9f9dac7534ad3e69f171f5b0a9ae363e332d575d85f3554daa197a2340c1",
-      "status": "resolved"
-    },
-    "questions/19-退役WebMCP协议栈为便利函数并落地SPA外懒加载.md": {
-      "body_sha256": "39155f0ee97b086f464e9f5ff565de0950295111368435eac3f982fc18eb253d",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"B (WebMCP残留仍在、README未更新或首页懒加载未落地)\",\"on_zero\":\"A (WebMCP协议栈已退役为site-helpers便利函数、README已改为静态接口清单且首页懒加载与外置导航已生效)\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import os;rm=['站点/assets/vendor/webmcp','站点/plugins/webmcp-loader.mjs','站点/plugins/webmcp-shim.mjs','站点/plugins/webmcp-tools.mjs','站点/plugins/webmcp-tools.test.mjs','站点/Skill.md','站点/README-WebMCP.md'];keep=['站点/plugins/site-helpers.mjs','站点/plugins/site-helpers.test.mjs'];es=open('站点/eslint.config.mjs',encoding='utf-8').read();rm_ok=not any(os.path.exists(p) for p in rm) and all(os.path.isfile(p) for p in keep) and 'assets/vendor' not in es;rd=open('README.md',encoding='utf-8').read();rd_ok=('search/index.json' in rd and 'sym-glossary-json' in rd and 'Birthright.html' in rd and 'webmcp-local-relay' not in rd and 'Skill.md' not in rd);idx=open('站点/dist/index.html',encoding='utf-8').read() if os.path.isfile('站点/dist/index.html') else '';idx_ok=bool(idx) and 'brand.webp' in idx and 'webmcp-' not in idx and 'katex.min.css' not in idx and 'figures.css' not in idx and 'nav-structure-json' not in idx;raise SystemExit(0 if (rm_ok and rd_ok and idx_ok) else 1)\"]}]}",
-      "sha256": "8fd988fe6dd1f4f26fb2456a5c1bfdb79686641f09bb36340fe7697642138379",
-      "status": "resolved"
-    },
-    "questions/20-全站JS模块圈复杂度降到8以下.md": {
-      "body_sha256": "849eebccdb604555f73336829d1195803fdcb56425d4726eedbeb08028e416ce",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有函数圈复杂度 > 8\",\"on_zero\":\"站点全部 JS/MJS 模块圈复杂度 <= 8\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import subprocess,sys;sys.exit(subprocess.run(['npm','--prefix','站点','run','lint'],capture_output=True).returncode)\"]}]}",
-      "sha256": "49e902e28ce1154c2a04d68cb9319121842c89506b1155a7049d5f7e881529d9",
-      "status": "resolved"
-    },
-    "questions/21-禁止frontmatter非白名单字段与非四类气泡.md": {
-      "body_sha256": "8059891acbf68172ab5d236998c5a009d782c3ab58a5484142af15d93faf7798",
-      "settling": "{\"kind\":\"command\",\"on_nonzero\":\"仍有文件携带非白名单 frontmatter 字段\",\"on_zero\":\"全部受管 Markdown 的 frontmatter 仅含白名单字段且无其他 tag\",\"steps\":[{\"argv\":[\"{python}\",\"-c\",\"import glob,re,sys;ok={'id','name','type','spec_version','title','last_updated','date','sources','符号排除','符号排除公式','符号强制'};fs=glob.glob('课程总览/**/*.md',recursive=True)+glob.glob('符号总览/**/*.md',recursive=True)+glob.glob('模板/**/*.md',recursive=True)+glob.glob('站点/*.md');bad=[(p,m.group(1)) for p in fs for t in [open(p,encoding='utf-8').read()] if t.startswith('---\\\\n') and t.find('\\\\n---',4)>0 for ln in t[4:t.find('\\\\n---',4)].splitlines() if (m:=re.match(r'^([A-Za-z0-9_\\\\u4e00-\\\\u9fff-]+):',ln)) and m.group(1) not in ok];sys.stdout.write('bad='+str(bad[:10])+'\\\\n');sys.exit(1 if bad else 0)\"]}]}",
-      "sha256": "9241d3e553a7b43638883a00560460ac7a517bb0b0d7151a31151f7ab9b0d968",
-      "status": "resolved"
-    }
+    "questions/07-通用电气重写-模块一数学矩阵.md": "fdd8e05e5bde779d638de016431e37c3f35b6c519bea177b77228a0cc764b732",
+    "questions/08-通用电气重写-模块二电路五章.md": "3c73b650a4023e668b8bb43264cc5ff6f8279ab6b58629acdf6626c11b85e729",
+    "questions/09-通用电气重写-模块三模电接轨.md": "aae3974098d7099f9967b7aa6961e0f8d18b78dfc029f3b2a21f93758b33f524",
+    "questions/10-通用电气重写-模块四电机救火.md": "f87feda6afbb7938240c461cbc5f5b7cd8c6567f2cd2ae39a71ab9727e87ea07",
+    "questions/11-电子技术11-23作业.md": "a66dc9be306061acb045ec78ce3c886603018bc4f8516637605dde6472a1e74d",
+    "questions/12-电机学9份客观题.md": "8d0d5de2415763d089eae9fd8cfac7a6628f923a7e70335255116644a6dc704a",
+    "questions/18-20261123至25七份转写归位与六课笔记入库.md": "a0ff9f9dac7534ad3e69f171f5b0a9ae363e332d575d85f3554daa197a2340c1",
+    "questions/19-退役WebMCP协议栈为便利函数并落地SPA外懒加载.md": "8fd988fe6dd1f4f26fb2456a5c1bfdb79686641f09bb36340fe7697642138379",
+    "questions/20-全站JS模块圈复杂度降到8以下.md": "49e902e28ce1154c2a04d68cb9319121842c89506b1155a7049d5f7e881529d9",
+    "questions/21-禁止frontmatter非白名单字段与非四类气泡.md": "9241d3e553a7b43638883a00560460ac7a517bb0b0d7151a31151f7ab9b0d968"
   },
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 46,
-  "suite_tree_sha256": "1a4d92f9f84104f7e0c35a1700aabde223c9b51ef904c68d32bcde8823454099",
+  "suite_seq": 48,
+  "suite_tree_sha256": "c1ca92f6001c5980851205ef3c6ce43bb9412a45356bb580c9da4e4397f97c28",
   "upstream_ref": "refs/heads/main",
   "upstream_repo": "ArchivalEra/Einfacht",
   "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"

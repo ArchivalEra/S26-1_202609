@@ -7,24 +7,20 @@ import json
 import os
 import re
 import shlex
-import shutil
 import sys
-import time
 from typing import Any, NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
 import i18n  # noqa: E402
 import knobs  # noqa: E402
-import trust_core  # noqa: E402
+import steps as steps_mod  # noqa: E402
 from gate import main_selftest_or, module_meta  # noqa: E402
 
 VALID_STATUS = ("ready-for-agent", "ready-for-human", "resolved")
 CLOSED_STATUS = ("resolved",)
 DATED_RECORD = re.compile(r"[A-Za-z0-9._-]*-\d{8}|`[0-9a-f]{7,64}`")
 CITE_RE = re.compile(r"\[\[([A-Za-z_]\w*)\]\]")
-_FIELD_HDR_RE = re.compile(r"^\*{0,2}([A-Za-z][A-Za-z0-9_-]*)\*{0,2}\s*:\s*\*{0,2}\s*(.*?)\s*$")
-_FIELD_STOP_RE = re.compile(r"^\s*(?:\*\*)?(?!https?:)[A-Za-z][A-Za-z0-9_-]*(?:\*\*)?\s*:")
 
 
 def section_is_living(heading, historical_secs=()):
@@ -45,15 +41,6 @@ def living_lines(text, historical_secs=()):
             keep = True
         out.append((i, ln, keep))
     return out
-
-
-def _stops_cont(ln):
-    return not ln.strip() or ln.lstrip().startswith("#") or bool(_FIELD_STOP_RE.match(ln))
-
-
-def _flush_field(values, active, vals):
-    if active is not None and active not in values:
-        values[active] = " ".join(v for v in vals if v) or None
 
 
 JSON_HDR_OPEN = "```json\n"
@@ -101,54 +88,23 @@ def _parse_json_question(text):
     return "json", meta, counts, body, None
 
 
-def _parse_legacy_question(text):
-    values: dict[str, str | None] = {}
-    counts: dict[str, int] = {}
-    body: list[str] = []
-    active: str | None = None
-    vals: list[str] = []
-    skip_body = False
-    for ln in (text or "").splitlines():
-        if (active is not None or skip_body) and _stops_cont(ln):
-            _flush_field(values, active, vals)
-            active, vals, skip_body = None, [], False
-        m = _FIELD_HDR_RE.match(ln)
-        if m:
-            lname = m.group(1).lower()
-            counts[lname] = counts.get(lname, 0) + 1
-            active = lname if lname not in values else None
-            vals = [m.group(2).strip()] if active else []
-            skip_body = lname == "settling"
-            if lname not in ("status", "settling"):
-                body.append(ln)
-            continue
-        if active is not None:
-            vals.append(ln.strip())
-        if not skip_body:
-            body.append(ln)
-    _flush_field(values, active, vals)
-    return "legacy", values, counts, "\n".join(body).strip(), None
-
-
 def parse_question_record(text):
-    """Format-dispatching question parser returning `(fmt, meta_or_fields, counts, body, err)`."""
-    if is_json_question(text):
-        return _parse_json_question(text)
-    return _parse_legacy_question(text)
+    """Parse byte-0 fenced JSON question header returning `('json', meta, counts, body, err)`."""
+    if not is_json_question(text):
+        return "json", {}, {}, "", "missing byte-0 ```json metadata header"
+    return _parse_json_question(text)
 
 
 def parse_question(text):
     """Single-pass question parser: return `(fields_dict, counts_dict, stripped_body)`."""
-    fmt, meta, counts, body, err = parse_question_record(text)
-    if fmt == "legacy":
-        return meta, counts, body
+    _fmt, meta, counts, body, err = parse_question_record(text)
     if err:
         return {}, {}, ""
     norm: dict[str, str | None] = {}
     for k, v in meta.items():
         lk = k.lower()
         if lk == "settling":
-            norm[lk] = trust_core.canonical_settling(v) if isinstance(v, dict) else (None if v is None else str(v))
+            norm[lk] = json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False) if isinstance(v, dict) else (None if v is None else str(v))
         elif isinstance(v, bool):
             norm[lk] = "true" if v else "false"
         elif v is None:
@@ -198,89 +154,9 @@ def collect_questions(d=None, root=None):
                     files["%s/%s" % (rel_dir, f)] = fh.read()
     return files
 
-EXEC_PREFIXES = (
-    "python3", "python", "sh", "bash", "node", "deno", "ruby", "perl",
-    "echo", "printf", "cat", "grep", "test", "true", "false", "env", "make", "git",
-    "npm", "pnpm", "yarn", "cargo", "go", "gcc", "cc", "cmake", "docker",
-)
-OUTCOME_SEP = re.compile(r"\s+(?:——|—|----|--)\s+")
-_PROSE_CHARS = re.compile(r"[\u4e00-\u9fff（）【】；：，。]")
-
-
-def settling_cmd(sv):
-    """Extract executable command prefix before outcome separator and strip outer backticks."""
-    cmd = OUTCOME_SEP.split(str(sv or ""), 1)[0].strip()
-    if cmd.startswith("`") and cmd.endswith("`") and len(cmd) >= 2:
-        cmd = cmd[1:-1].strip()
-    return cmd
-
-
-def _bad_exec_shell_or_prose(s, first, parts):
-    if "\n" in s or "\r" in s or "$(" in s or "`" in s or "||" in s:
-        return True
-    if first.startswith("/") and not (os.path.exists(first) or shutil.which(first)):
-        return True
-    if first in ("echo", "make", "grep") and len(parts) > 1:
-        rest = parts[1].strip()
-        if re.fullmatch(r"[A-Za-z]+(?:\s+[A-Za-z]+)+", rest):
-            return True
-    stripped = re.sub(r"'[^']*'", "", re.sub(r'"[^"]*"', "", s))
-    if _PROSE_CHARS.search(stripped) or ";" in stripped:
-        return True
-    return bool(re.search(r"(?<![&>])&(?![&>])", stripped))
-
-
-def starts_with_interpreter(value, field_name="cmd"):
-    """Verify `value` starts with a command token and has no trailing prose or shell escapes."""
-    s = settling_cmd(value) if field_name == "Settling" else str(value or "").strip()
-    if s.startswith("`") and s.endswith("`") and len(s) >= 2:
-        s = s[1:-1].strip()
-    if not s:
-        return False
-    parts = s.split(None, 1)
-    first = parts[0].strip("`\"'")
-    if not (first in EXEC_PREFIXES or first.startswith("/")):
-        return False
-    if first == "test" and (len(parts) < 2 or not parts[1].lstrip().startswith(("-", "!", "("))):
-        return False
-    if _bad_exec_shell_or_prose(s, first, parts):
-        return False
-    try:
-        return bool(shlex.split(s))
-    except ValueError:
-        return False
-
-
-def prose_in_exec_problems(where, field_name, value):
-    """Report when a non-empty execution field contains prose instead of a runnable command."""
-    if not str(value or "").strip() or starts_with_interpreter(value, field_name):
-        return []
-    return [i18n.M("criteria.exec_position_is_prose",
-                   where=where, field=field_name, value=str(value)[:60])]
-
-
-STEP_EXEC_PREFIXES = frozenset(EXEC_PREFIXES) | {"{python}"}
-
-
-def step_argv_allowed(argv):
-    """Return True if `argv[0]` is a declared executable prefix or an existing absolute binary path."""
-    if not isinstance(argv, list) or not argv or not isinstance(argv[0], str) or not argv[0]:
-        return False
-    first = argv[0]
-    if first in STEP_EXEC_PREFIXES:
-        return True
-    return first.startswith("/") and (os.path.exists(first) or shutil.which(first) is not None)
-
-
-def steps_shape_problems(steps):
-    """Validate structured `steps` against `gate.step_shape_problems` and the `argv[0]` allowlist."""
-    errs = gate.step_shape_problems(steps)
-    if errs:
-        return errs
-    for idx, step in enumerate(steps, 1):
-        if not step_argv_allowed(step.get("argv")):
-            errs.append(f"step {idx}: exec_not_allowed")
-    return errs
+def steps_shape_problems(steps, *, root=None):
+    """Validate structured `steps` against `{argv, rc?}` plus optional `<repo>/steps.json` fields."""
+    return steps_mod.step_shape_problems(steps, root=root)
 
 
 def _display_arg(arg):
@@ -302,31 +178,27 @@ def format_steps_display(steps, *, escape_pipe=False):
 
 
 class Rule(NamedTuple):
-    """One architectural principle: sentence (`text`) + structured `steps` (or legacy `cmd`)."""
+    """One architectural principle: sentence (`text`) + structured `steps`."""
     id: str
     text: str
     steps: tuple[dict[str, Any], ...] = ()
-    cmd: str = ""
     parallel: bool | None = None
 
 
-def _one_question_exec_problems(fname, body):
-    fmt, meta, _counts, _b, err = parse_question_record(body)
-    if fmt == "legacy":
-        sv = question_field(body, "Settling")
-        return prose_in_exec_problems(fname, "Settling", sv) if sv and not trust_core.is_none_like(sv) else []
+def _one_question_exec_problems(fname, body, *, root=None):
+    _fmt, meta, _counts, _b, err = parse_question_record(body)
     if err:
         return [i18n.M("doc.corrupt_json", path=fname, error=err)]
     sv = meta.get("settling")
     if isinstance(sv, dict) and sv.get("kind") == "command":
-        s_errs = steps_shape_problems(sv.get("steps"))
+        s_errs = steps_shape_problems(sv.get("steps"), root=root)
         if s_errs:
             return [i18n.M("criteria.exec_position_is_prose",
                            where=fname, field="settling", value="; ".join(s_errs)[:60])]
     return []
 
 
-def _question_exec_problems(qdir):
+def _question_exec_problems(qdir, *, root=None):
     out: list[i18n.Message] = []
     if not qdir or not os.path.isdir(qdir):
         return out
@@ -334,19 +206,19 @@ def _question_exec_problems(qdir):
         if not f.endswith(".md"):
             continue
         with open(os.path.join(qdir, f), encoding="utf-8", errors="replace") as fh:
-            out += _one_question_exec_problems(f, fh.read())
+            out += _one_question_exec_problems(f, fh.read(), root=root)
     return out
 
 
 def all_exec_position_problems(root=None):
     """Collect prose-in-command errors across `questions/*.md`."""
     base = root or gate.GATE_REPO
-    return _question_exec_problems(knobs.questions_path(base))
+    return _question_exec_problems(knobs.questions_path(base), root=base)
 
 
 _LAYER_RANK = {
     "knobs": 0, "i18n": 1, "gate": 2,
-    "trust_core": 3, "impact": 3, "doc": 4,
+    "trust_core": 3, "impact": 3, "steps": 3, "doc": 4,
     "trust": 5, "next": 5, "registry": 6, "facts": 7,
     "harness": 8,
 }
@@ -457,40 +329,42 @@ def _boundary_steps(kind):
         f"[print(x) for x in bad] or print('{kind}=ok');"
         f"sys.exit(1 if bad else 0)"
     )
-    return ({"argv": ["{python}", "-c", code]},)
+    return ({"argv": ["python3", "-c", code]},)
 
 
 RULES = (
     Rule("only_measured",
          "numbers/behavior trust measurement only; every fact must carry a re-run command",
-         ({"argv": ["{python}", "-c", (
-                    "import json,sys;sys.path.insert(0,'zreflect');import knobs;"
-                    "d=json.load(open(knobs.repo_path('REFLECT_FACTS'),encoding='utf-8'))['facts'];"
-                    "bad=[k for k,v in d.items() if not (isinstance(v,dict) and ((isinstance(v.get('steps'),list) and bool(v['steps'])) or str(v.get('cmd','')).strip()))];"
+         ({"argv": ["python3", "-c", (
+                    "import json,os,sys;sys.path.insert(0,'zreflect');import knobs;"
+                    "p=knobs.repo_path('REFLECT_FACTS');"
+                    "has_c=bool((knobs.raw('REFLECT_MEASURE_MODULE') or '').strip());"
+                    "d=json.load(open(p,encoding='utf-8'))['facts'] if os.path.exists(p) else ({} if not has_c else (_ for _ in ()).throw(FileNotFoundError(p)));"
+                    "bad=[k for k,v in d.items() if not (isinstance(v,dict) and isinstance(v.get('steps'),list) and bool(v['steps']))];"
                     "print('facts_without_cmd=%d' % len(bad));"
                     "sys.exit(1 if bad else 0)")]},)),
     Rule("hard_needs_criterion",
          "a rule is hard only if it has a machine criterion; without one it does not enter the table at all",
-         ({"argv": ["{python}", "-c", (
+         ({"argv": ["python3", "-c", (
                     "import sys;sys.path.insert(0,'zreflect');import doc;"
                     "p=doc._cmd_shape_problems();"
                     "print('shape_problems=%d' % len(p));"
                     "sys.exit(1 if p else 0)")]},)),
     Rule("falsifiable",
          "claims must be falsifiable: every declared gate carries a runnable --selftest",
-         ({"argv": ["{python}", "zreflect/registry.py", "--all-runnable"]},)),
+         ({"argv": ["python3", "zreflect/registry.py", "--all-runnable"]},)),
     Rule("declared_not_globbed",
          "predicates are declarations, not filenames: the execution surface reads registry --run <phase>",
-         ({"argv": ["{python}", "zreflect/registry.py", "--gates"]},)),
+         ({"argv": ["python3", "zreflect/registry.py", "--gates"]},)),
     Rule("selfcert_harness",
          "every declared module must have a --selftest entry",
-         ({"argv": ["{python}", "-c", (
+         ({"argv": ["python3", "-c", (
                     "import sys;sys.path.insert(0,'zreflect');import registry;"
                     "u=registry.selftest_modules()[1];"
                     "print('missing_selftest=%d' % len(u));sys.exit(1 if u else 0)")]},)),
     Rule("host_agnostic",
          "the suite's source recognizes no host's directory names or config formats",
-         ({"argv": ["{python}", "-c", (
+         ({"argv": ["python3", "-c", (
                     "import os,sys;"
                     "w=['.'+chr(122)+chr(99)+chr(111)+chr(100)+chr(101)+'/','ZCODE_'+'PROJECT_DIR',"
                     "'hook'+'SpecificOutput'];"
@@ -500,7 +374,7 @@ RULES = (
                     "print('host_coupled=%d' % len(bad));sys.exit(1 if bad else 0)")]},)),
     Rule("exec_position_is_a_command",
          "every execution position (Settling / evidence) must hold a runnable command",
-         ({"argv": ["{python}", "-c", (
+         ({"argv": ["python3", "-c", (
                     "import sys;sys.path.insert(0,'zreflect');import doc;"
                     "bad=doc.all_exec_position_problems();"
                     "[print(p) for p in bad] or print('prose_positions=0');sys.exit(1 if bad else 0)")]},)),
@@ -538,7 +412,7 @@ def _local_item_steps(item):
     return None
 
 
-def _validate_local_entry(item, seen):
+def _validate_local_entry(item, seen, *, root=None):
     if not isinstance(item, dict):
         return None, "entry must be an object"
     rid = str(item.get("id") or "").strip()
@@ -551,19 +425,13 @@ def _validate_local_entry(item, seen):
     if "parallel" in item and not isinstance(par, bool):
         return None, f"rule {rid!r} parallel must be boolean"
     raw_steps = _local_item_steps(item)
-    if isinstance(raw_steps, list):
-        rule_obj = Rule(rid, text, tuple(raw_steps), "", par if "parallel" in item else None)
-        return (None, f"rule {rid!r} steps invalid") if _cmd_shape_problems([rule_obj]) else (rule_obj, None)
-    if "steps" in item or "argv" in item:
+    if not isinstance(raw_steps, list):
         return None, f"rule {rid!r} steps invalid"
-    legacy_cmd = str(item.get("cmd") or "").strip()
-    if not legacy_cmd:
-        return None, f"rule {rid!r} needs non-empty id, text, steps/argv"
-    rule_obj = Rule(rid, text, (), legacy_cmd, par if "parallel" in item else None)
-    return (None, f"rule {rid!r} cmd invalid") if _cmd_shape_problems([rule_obj]) else (rule_obj, None)
+    rule_obj = Rule(rid, text, tuple(raw_steps), par if "parallel" in item else None)
+    return (None, f"rule {rid!r} steps invalid") if _cmd_shape_problems([rule_obj], root=root) else (rule_obj, None)
 
 
-def parse_local_rules(data, rel="reflect-local/principles.json"):
+def parse_local_rules(data, rel="reflect-local/principles.json", *, root=None):
     """Validate optional consumer `principles.json`; return `(tuple[Rule, ...], list[Message])`."""
     raw_list = data.get("rules") if isinstance(data, dict) else data
     if not isinstance(raw_list, list):
@@ -571,7 +439,7 @@ def parse_local_rules(data, rel="reflect-local/principles.json"):
     out: list[Rule] = []
     seen: set[str] = set()
     for item in raw_list:
-        r, err = _validate_local_entry(item, seen)
+        r, err = _validate_local_entry(item, seen, root=root)
         if err or r is None:
             return (), [i18n.M("doc.corrupt_json", path=rel, error=err or "invalid")]
         seen.add(r.id)
@@ -592,7 +460,7 @@ def _load_local_rules(root=None):
             data = json.load(fh)
     except (OSError, ValueError) as exc:
         return (), [i18n.M("doc.corrupt_json", path=rel, error=str(exc))]
-    return parse_local_rules(data, rel=rel)
+    return parse_local_rules(data, rel=rel, root=base)
 
 
 def local_rules_problems(root=None):
@@ -620,7 +488,7 @@ def render_rules(rows=None):
              ("> Display-only summary; `check_facts_replay` executes structured `Rule.steps` directly at every commit."),
              "", "| id | principle | judging command |", "|---|---|---|"]
     for r in sorted(rows, key=lambda x: x.id):
-        shown = format_steps_display(r.steps, escape_pipe=True) if r.steps else r.cmd
+        shown = format_steps_display(r.steps, escape_pipe=True) if r.steps else ""
         lines.append("| `%s` | %s | `%s` |" % (r.id, r.text, shown))
     lines += ["", "%d principles -- each with a judging command that **really runs**." % len(rows),
               RULES_END]
@@ -643,19 +511,8 @@ def rule(rid):
     return _BY_ID[rid]
 
 
-def _rule_fact_entry(r, now, today):
-    base: dict[str, Any] = {
-        "value": "ok",
-        "source": "principle",
-        "measured_at": now,
-        "first_seen": today,
-        "note": r.text,
-        "kind": "principle",
-    }
-    if r.steps:
-        base["steps"] = [dict(s) for s in r.steps]
-    else:
-        base["cmd"] = r.cmd
+def _rule_fact_entry(r):
+    base: dict[str, Any] = {"value": r.text, "kind": "principle", "steps": [dict(s) for s in r.steps]}
     if r.parallel is not None:
         base["parallel"] = r.parallel
     return base
@@ -663,42 +520,20 @@ def _rule_fact_entry(r, now, today):
 
 def facts_of_rules(root=None):
     """Convert `all_rules()` (`RULES` + local rules) to `{principle.<id>: fact_dict}` for replay."""
-    now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    today = time.strftime("%Y-%m-%d")
-    return {"principle." + r.id: _rule_fact_entry(r, now, today) for r in all_rules(root)}
+    return {"principle." + r.id: _rule_fact_entry(r) for r in all_rules(root)}
 
 
-def _legacy_cmd_shape_problem(r):
-    cmd = r.cmd.strip()
-    if not cmd:
-        return (r.id, "empty_cmd")
-    if "\n" in cmd or "\r" in cmd or "$(" in cmd or "`" in cmd or "||" in cmd:
-        return (r.id, "chains_or_suppresses")
-    if not re.match(r"^(python3|python|sh|bash|env)\s", cmd):
-        return (r.id, "not_an_interpreter")
-    if re.search(r"(^|[;&|]\s*)(export|set\s+-a)|>\s*\S", cmd.replace(">/dev/null", "")):
-        return (r.id, "mutates_env")
-    unquoted = re.sub(r"'[^']*'|\"[^\"]*\"", "", cmd)
-    if ";" in unquoted or re.search(r"(?<![&>])&(?![&>])", unquoted):
-        return (r.id, "chains_or_suppresses")
-    if prose_in_exec_problems("doc", r.id, cmd):
-        return (r.id, "contains_prose")
-    return None
-
-
-def _single_cmd_shape_problem(r):
-    if not r.steps and r.cmd:
-        return _legacy_cmd_shape_problem(r)
-    errs = steps_shape_problems(r.steps)
+def _single_cmd_shape_problem(r, *, root=None):
+    errs = steps_shape_problems(r.steps, root=root)
     if errs:
         return (r.id, errs[0])
     return None
 
 
-def _cmd_shape_problems(rows=None):
-    out = [(LOCAL_PRINCIPLES_NAME, str(m)) for m in local_rules_problems()] if rows is None else []
-    for r in (all_rules() if rows is None else rows):
-        hit = _single_cmd_shape_problem(r)
+def _cmd_shape_problems(rows=None, *, root=None):
+    out = [(LOCAL_PRINCIPLES_NAME, str(m)) for m in local_rules_problems(root)] if rows is None else []
+    for r in (all_rules(root) if rows is None else rows):
+        hit = _single_cmd_shape_problem(r, root=root)
         if hit is not None:
             out.append(hit)
     return out
@@ -721,12 +556,9 @@ def _local_rules_ok():
         return False
     _, dup_err = parse_local_rules([{"id": "only_measured", "text": "t", "argv": ["{python}", "-c", "pass"]}])
     _, style_err = parse_local_rules([{"id": "style", "text": "t", "argv": ["{python}", "-c", "pass"]}])
-    _, bad_cmd = parse_local_rules([{"id": "local_bad", "text": "t", "argv": ["nonexistent_bin_xyz"]}])
-    leg_rows, leg_err = parse_local_rules([{"id": "legacy_ok", "text": "t", "cmd": "python3 reflect-local/a.py"}])
-    _, leg_bad = parse_local_rules([{"id": "legacy_bad", "text": "t", "cmd": "echo nope"}])
-    if (not (dup_err and style_err and bad_cmd and leg_bad) or leg_err
-            or len(leg_rows) != 1 or leg_rows[0].cmd != "python3 reflect-local/a.py"
-            or "python3 reflect-local/a.py" not in render_rules(leg_rows)):
+    _, bad_cmd = parse_local_rules([{"id": "local_bad", "text": "t", "steps": [{"argv": ["python3", "-V"], "env": {"A": "1"}}]}])
+    _, leg_err = parse_local_rules([{"id": "legacy_bad", "text": "t", "cmd": "python3 reflect-local/a.py"}])
+    if not (dup_err and style_err and bad_cmd and leg_err):
         return False
     with tempfile.TemporaryDirectory() as d:
         os.makedirs(os.path.join(d, "reflect-local"))
@@ -737,7 +569,7 @@ def _local_rules_ok():
 
 
 def _json_header_dual_read_ok():
-    good = JSON_HDR_OPEN + '{"status":"ready-for-agent","settling":{"kind":"command","steps":[{"argv":["{python}","-V"]}],"on_zero":"ok","on_nonzero":"bad"}}\n```\n\n# 1: sample\n'
+    good = JSON_HDR_OPEN + '{"status":"ready-for-agent","settling":{"kind":"command","steps":[{"argv":["{python}","-V"]}]}}\n```\n\n# 1: sample\n'
     fmt, meta, counts, body, err = parse_question_record(good)
     if fmt != "json" or err or counts.get("status") != 1 or body != "# 1: sample" or meta["settling"]["kind"] != "command":
         return False
@@ -750,13 +582,12 @@ def _json_header_dual_read_ok():
     case_dup = JSON_HDR_OPEN + '{"Status":"ready-for-agent","status":"resolved"}\n```\n# cdup\n'
     if parse_question_record(case_dup)[4] is None:
         return False
-    crlf = '```json\r\n{"status":"resolved","settling":{"kind":"command","steps":[{"argv":["{python}","-V"]}],"on_zero":"ok","on_nonzero":"bad"}}\r\n```\r\n# crlf\r\n'
+    crlf = '```json\r\n{"status":"resolved","settling":{"kind":"command","steps":[{"argv":["{python}","-V"]}]}}\r\n```\r\n# crlf\r\n'
     cfmt, cmeta, _cc, cbody, cerr = parse_question_record(crlf)
     if cfmt != "json" or cerr or cmeta["status"] != "resolved" or cbody != "# crlf":
         return False
     legacy = "# 2: old\n\n**Status:** resolved\n\n**Settling:** python3 x.py -- rc=0 => ok; rc=1 => bad\n"
-    lfmt, lfields, _lcounts, lbody, lerr = parse_question_record(legacy)
-    return lfmt == "legacy" and lerr is None and lfields["status"] == "resolved" and lbody == "# 2: old"
+    return parse_question_record(legacy)[4] is not None
 
 
 def _boundary_principles_ok():
@@ -802,29 +633,19 @@ def _cases():
          lambda: RULES_BEGIN in render_rules() and RULES_END in render_rules()
          and "nope" in render_rules([Rule("nope", "t", ({"argv": ["{python}", "-c", "pass"]},))])),
         ("★ doc.empty_steps_is_rejected",
-         lambda: _cmd_shape_problems([Rule("x", "t", ())]) == [("x", "steps_empty")]),
+         lambda: _cmd_shape_problems([Rule("x", "t", ())]) == [("x", "steps_empty")]
+         and steps_shape_problems([{"argv": ["uv", "run", "pytest"]}]) == []),
         ("★ doc.json_header_dual_read_and_dup_keys", _json_header_dual_read_ok),
         ("doc.state_name_uses_knob", lambda: state_name() == knobs.get("REFLECT_DOC")),
         ("★ doc.accepts_principles_opt_out", lambda: _accepts_principles_ok()),
-        ("★ doc.exec_position_rejects_prose",
-         lambda: [p.code for p in prose_in_exec_problems("w", "cmd", "say hi")]
-         == ["criteria.exec_position_is_prose"]),
         ("★ living.sections_and_appendix",
          lambda: section_is_living("## 5 old", ("5",)) is False
          and section_is_living("## 6 new", ("5",)) is True
          and section_is_living("## " + chr(0x9644)) is True),
-        ("★ doc.question_parser_single_pass_and_indent_guard",
-         lambda: parse_question("Body\n  Status: spoof\n**Status:** ready-for-human\n**Settling:** python3 x\n")[2]
-         == "Body\n  Status: spoof"
-         and question_field("  Status: spoof\n**Status:** ready-for-human\n", "Status") == "ready-for-human"
-         and status_of("**Status:** Resolved now\n") == "resolved"
-         and is_resolved("**Status:** resolved\n")),
-        ("★ doc.prose_test_if_rejected",
-         lambda: not starts_with_interpreter("test if this works")
-         and not starts_with_interpreter("python3 a.py || true")
-         and not starts_with_interpreter("echo this is prose")
-         and not starts_with_interpreter("/fake/path prose")
-         and not starts_with_interpreter("false\ntrue")),
+        ("★ doc.question_parser_json_only",
+         lambda: status_of(JSON_HDR_OPEN + '{"status":"Resolved now"}\n```\n# q\n') == "resolved"
+         and is_resolved(JSON_HDR_OPEN + '{"status":"resolved"}\n```\n# q\n')
+         and not is_resolved("# legacy\n**Status:** resolved\n")),
         ("★ doc.boundary_principles_falsifiable", _boundary_principles_ok),
     ]
 

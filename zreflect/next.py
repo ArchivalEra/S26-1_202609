@@ -296,9 +296,9 @@ def _resolved_question_dropped():
         q = os.path.join(d, "questions")
         os.makedirs(q)
         with open(os.path.join(q, "01-done.md"), "w", encoding="utf-8") as fh:
-            fh.write("# done\n\n**Status:** resolved\n")
+            fh.write('```json\n{"status": "resolved", "settling": {"kind": "command", "steps": [{"argv": ["python3", "-V"]}]}}\n```\n\n# done\n')
         with open(os.path.join(q, "02-open.md"), "w", encoding="utf-8") as fh:
-            fh.write("# open\n\n**Status:** ready-for-agent\n")
+            fh.write('```json\n{"status": "ready-for-agent", "settling": {"kind": "none", "first_deliverable": "do it"}}\n```\n\n# open\n')
         names = _open_question_names(d)
         return names == ["02-open.md"]
     finally:
