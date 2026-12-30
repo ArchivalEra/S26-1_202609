@@ -100,7 +100,11 @@ function resolveToolJsPath(dir) {
   if (!fs.existsSync(manifestPath)) return null;
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const scriptRef = (manifest.scripts || []).find((f) => f.endsWith('tool.js'));
-  return scriptRef ? path.resolve(dir, scriptRef) : null;
+  if (!scriptRef) return null;
+  if (scriptRef.startsWith('npm:')) {
+    return path.resolve(HERE, '..', 'node_modules', scriptRef.slice(4));
+  }
+  return path.resolve(dir, scriptRef);
 }
 
 function assertToolJsSchemaConsumed(toolName, dir) {

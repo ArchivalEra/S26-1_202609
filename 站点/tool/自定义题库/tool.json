@@ -10,10 +10,10 @@
   "hasMath": true,
   "fragment": "fragment.html",
   "styles": [
-    "../_shared/qbank-search/tool.css"
+    "npm:qbank-search/dist/tool.css"
   ],
   "scripts": [
-    "../_shared/qbank-search/tool.js"
+    "npm:qbank-search/dist/tool.js"
   ],
   "data": [],
   "banks": [

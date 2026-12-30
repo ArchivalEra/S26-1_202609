@@ -598,8 +598,6 @@
 !/站点/assets/favicon/favicon.webp
 !/站点/assets/fonts/OFL-1.1.txt
 !/站点/assets/fonts/stix2math-subset.woff2
-!/站点/tool/_shared/qbank-search/tool.css
-!/站点/tool/_shared/qbank-search/tool.js
 !/站点/tool/自定义题库/tool.json
 !/站点/tool/自定义题库/fragment.html
 !/站点/tool/自定义题库/LICENSE
@@ -629,6 +627,7 @@
 !/站点/eslint.config.mjs
 !/站点/package.json
 !/站点/pnpm-lock.yaml
+!/站点/pnpm-workspace.yaml
 !/站点/plugins/accent-colors.test.mjs
 !/站点/plugins/anchors-markup.test.mjs
 !/站点/plugins/build-asset-version.test.mjs

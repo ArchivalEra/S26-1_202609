@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import katex from 'katex';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const TOOL_JS_PATH = path.join(HERE, '../tool/_shared/qbank-search/tool.js');
+const TOOL_JS_PATH = path.join(HERE, '../node_modules/qbank-search/dist/tool.js');
 const CUSTOM_FRAG_PATH = path.join(HERE, '../tool/自定义题库/fragment.html');
 const CUSTOM_LABOR_BANK_PATH = path.join(HERE, '../tool/自定义题库/banks/labor.jsonl');
 
@@ -158,6 +158,10 @@ function createFakeDom() {
 
   const rootEl = makeEl('div');
   rootEl.dataset.bankMode = 'custom';
+  rootEl.dataset.srcParam = 'off';
+  rootEl.dataset.urlForm = 'off';
+  rootEl.dataset.catalog = 'off';
+  rootEl.dataset.siteSearchHint = 'on';
   for (const [id, tag] of [
     ['bank-title', 'h1'],
     ['bank-subtitle', 'p'],

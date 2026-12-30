@@ -218,13 +218,13 @@ test('pnpm-lock.yaml 与 l2.1 licenses.json 双向闭环（防漏包、L1-L8 合
   const lockPkgs = readPnpmRuntimeDeps(SITE_DIR);
 
   const ALLOWED_SPDX = new Set([
-    'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Python-2.0', 'PSF-2.0', 'BlueOak-1.0.0', '0BSD',
+    'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Python-2.0', 'PSF-2.0', 'BlueOak-1.0.0', '0BSD', 'MPL-2.0',
   ]);
 
-  // 1. 锁文件里的每一个外部非 dev 依赖都必须处于允许的宽松 SPDX 列表中（零跳过、零豁免）
+  // 1. 锁文件里的每一个外部非 dev 依赖都必须处于允许的 SPDX 列表中（零跳过、零豁免；copyleft-limited 由 L3/L8 校验固定源码与兼容性）
   for (const [pkgKey, meta] of lockPkgs) {
     assert.ok(meta.license && ALLOWED_SPDX.has(meta.license),
-      `pnpm-lock 依赖 ${pkgKey} 许可未在允许的宽松 SPDX 列表中: ${meta.license}`);
+      `pnpm-lock 依赖 ${pkgKey} 许可未在允许的 SPDX 列表中: ${meta.license}`);
   }
 
   // 2. package.json 的直接依赖必须全部落在 licenses.json 的 components 中且许可/版本/版权一致

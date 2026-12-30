@@ -186,7 +186,6 @@ console.log(`[build] Copied offline assets to dist/assets/`);
       const pinnedUrl = `https://github.com/ArchivalEra/S26-1_202609/tree/${sha}`;
       if (licDoc.source) licDoc.source = pinnedUrl;
       if (licDoc.components?.site_code?.source) licDoc.components.site_code.source = pinnedUrl;
-      if (licDoc.components?.qbank_search?.source) licDoc.components.qbank_search.source = pinnedUrl;
       const out = `${JSON.stringify(licDoc, null, 2)}\n`;
       if (!fs.existsSync(distLicPath) || fs.readFileSync(distLicPath, 'utf8') !== out) {
         const tmpPath = distLicPath + '.tmp';
@@ -1410,18 +1409,34 @@ function toolNavPathOf(manifest) {
 }
 
 function toolRefOutputName(ref) {
-  return ref.startsWith('../') ? path.basename(ref) : ref;
+  return ref.startsWith('../') || ref.startsWith('npm:') ? path.basename(ref) : ref;
 }
 
-function copyToolSharedRefs(srcDir, destDir, manifest) {
-  const toolRoot = path.join(SITE_DIR, 'tool') + path.sep;
-  const refs = [...(manifest.styles ?? []), ...(manifest.scripts ?? [])];
-  for (const ref of refs) {
-    if (!ref.startsWith('../')) continue;
+function resolveToolExternalRef(srcDir, ref) {
+  if (ref.startsWith('npm:')) {
+    const nmRoot = path.join(SITE_DIR, 'node_modules') + path.sep;
+    const srcPath = path.resolve(SITE_DIR, 'node_modules', ref.slice(4));
+    if (!srcPath.startsWith(nmRoot)) {
+      throw new Error(`[build] 工具 npm 资源越界：${ref}`);
+    }
+    return srcPath;
+  }
+  if (ref.startsWith('../')) {
+    const toolRoot = path.join(SITE_DIR, 'tool') + path.sep;
     const srcPath = path.resolve(srcDir, ref);
     if (!srcPath.startsWith(toolRoot)) {
       throw new Error(`[build] 工具共享资源越界：${ref}`);
     }
+    return srcPath;
+  }
+  return null;
+}
+
+function copyToolSharedRefs(srcDir, destDir, manifest) {
+  const refs = [...(manifest.styles ?? []), ...(manifest.scripts ?? [])];
+  for (const ref of refs) {
+    const srcPath = resolveToolExternalRef(srcDir, ref);
+    if (!srcPath) continue;
     copyFileAtomic(srcPath, path.join(destDir, path.basename(ref)));
   }
 }

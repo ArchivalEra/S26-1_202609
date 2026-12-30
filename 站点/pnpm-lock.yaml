@@ -175,6 +175,9 @@ importers:
       marked:
         specifier: 18.4.2
         version: 18.4.2
+      qbank-search:
+        specifier: 0.2.1
+        version: 0.2.1
       shirone-reader:
         specifier: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
         version: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
@@ -1137,6 +1140,11 @@ packages:
   puppeteer-core@26.3.0:
     resolution: {integrity: sha512-FUwJEAhsIpKZQ6OMI6TkoxLUqbBaxIb7wHgiZ4hmL5efv6IQY56NiIf7m3YWRvdoVn0KeTWXEGJQEnEreSo/ig==}
     engines: {node: '>=22.12.0'}
+
+  qbank-search@0.2.1:
+    resolution: {integrity: sha512-KhWxX/ePiG39E69Kd9Y2C0oVdHlj4c0TCCSeEu+zr/iSTkOoU7kNULACMzRGQeTF/gjgEStCYQojKWcio0X7Fw==}
+    engines: {node: '>=22.6'}
+    hasBin: true
 
   qified@0.13.4:
     resolution: {integrity: sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA==}
@@ -2442,6 +2450,8 @@ snapshots:
       - proxy-agent
       - utf-8-validate
       - yauzl
+
+  qbank-search@0.2.1: {}
 
   qified@0.13.4:
     dependencies:

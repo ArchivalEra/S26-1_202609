@@ -42,8 +42,8 @@ def _spdx_noassertion(val, fallback="NOASSERTION"):
 
 def l2_to_spdx22(doc):
     """Convert an `l2` `licenses.json` object into an ORT `SpdxDocumentFile` SPDX-2.2 JSON dict."""
-    if not isinstance(doc, dict) or doc.get("schema") not in ("l2", "l2.1"):
-        raise ValueError("l2_to_spdx22 requires an l2/l2.1 licenses.json object")
+    if not isinstance(doc, dict) or doc.get("schema") not in ("l2", "l2.1", "l2.2"):
+        raise ValueError("l2_to_spdx22 requires an l2/l2.1/l2.2 licenses.json object")
     name = _spdx_noassertion(doc.get("name"), "unknown-package")
     ver = _spdx_noassertion(doc.get("version"), "0.0.0")
     root_id = _spdx_id(f"Package-{name}-{ver}")
@@ -227,29 +227,71 @@ def _slugify(raw):
     return slug or "component"
 
 
-def _ort_pkg_to_component(item, third_party_license="THIRD_PARTY_LICENSES.txt"):
+_FONT_LICENSE_PREFIX = ("OFL-",)
+_COPYLEFT_PREFIX = ("AGPL-", "GPL-", "LGPL-", "MPL-")
+_MUTABLE_GIT_RE = re.compile(r"\.git/?$")
+
+
+def _derive_license_url(expr):
+    first_tok = (re.search(r"[A-Za-z0-9][A-Za-z0-9.+-]*", expr) or [None])[0] or "MIT"
+    return f"https://spdx.org/licenses/{first_tok}.html"
+
+
+def _extract_copyright(pkg_entry):
+    for k in ("copyright", "copyright_text", "copyrightText"):
+        val = pkg_entry.get(k)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return None
+
+
+def _normalize_source_url(raw_url, vcs_rev=None, source_ref=None, *, is_copyleft=False):
+    if not isinstance(raw_url, str) or not raw_url.startswith("https://"):
+        if is_copyleft:
+            raise ValueError("copyleft package missing https:// source URL")
+        return None
+    if not _MUTABLE_GIT_RE.search(raw_url):
+        return raw_url
+    ref = (vcs_rev or source_ref or "").strip()
+    if not ref:
+        if is_copyleft:
+            raise ValueError(f"bare mutable .git URL {raw_url!r} requires revision or --source-ref")
+        return None
+    base = _MUTABLE_GIT_RE.sub("", raw_url).rstrip("/")
+    return f"{base}/tree/{ref}" if "github.com/" in base else f"{base}?ref={ref}"
+
+
+def _ort_pkg_to_component(item, third_party_license="THIRD_PARTY_LICENSES.txt", source_ref=None):
     pkg = item.get("pkg") if isinstance(item, dict) and "pkg" in item else item
     pid = str(pkg.get("id") or "component")
     pp = pid.split(":")
     cname = pp[2] if len(pp) >= 4 else pid
     cver = pp[3] if len(pp) >= 4 else "0.0.0"
     expr = _extract_spdx_expr(pkg)
-    comp = {"name": cname, "version": cver, "license": expr}
+    is_cl = expr.startswith(_COPYLEFT_PREFIX)
+    comp = {"name": cname, "version": cver, "license": expr, "licenseUrl": _derive_license_url(expr)}
     if third_party_license and expr not in ("CC0-1.0", "PDDL-1.0", "Unlicense", "0BSD"):
         comp["localLicense"] = third_party_license
-    csrc = (pkg.get("vcs_processed") or pkg.get("vcsProcessed") or {}).get("url")
-    if isinstance(csrc, str) and csrc.startswith("https://"):
+    if expr.startswith(_FONT_LICENSE_PREFIX):
+        comp["kind"] = "font"
+    cright = _extract_copyright(pkg)
+    if cright:
+        comp["copyright"] = cright
+    vcs_d = pkg.get("vcs_processed") or pkg.get("vcsProcessed") or {}
+    csrc = _normalize_source_url(vcs_d.get("url"), vcs_rev=vcs_d.get("revision"),
+                                 source_ref=source_ref, is_copyleft=is_cl)
+    if csrc:
         comp["source"] = csrc
     return _slugify(cname), comp
 
 
 def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE",
-                     third_party_license="THIRD_PARTY_LICENSES.txt"):
-    """Adapter: convert ORT evaluation output into `l2` `licenses.json`."""
+                     third_party_license="THIRD_PARTY_LICENSES.txt", source_ref=None):
+    """Adapter: convert ORT evaluation output into `l2.2` `licenses.json`."""
     if not isinstance(ort_doc, dict):
         raise TypeError("ORT result must be a JSON object")
     if ort_doc.get("evaluator") is None:
-        raise ValueError("cannot emit l2 licenses.json without ORT evaluator output")
+        raise ValueError("cannot emit l2.2 licenses.json without ORT evaluator output")
     res = ((ort_doc.get("analyzer") or {}).get("result") or {})
     projects = res.get("projects") or []
     if len(projects) != 1:
@@ -259,25 +301,28 @@ def ort_result_to_l2(ort_doc, license_url=None, local_license="LICENSE",
     name = parts[2] if len(parts) >= 4 else str(proj.get("id"))
     version = parts[3] if len(parts) >= 4 else "0.0.0"
     root_lic = _extract_spdx_expr(proj)
-    first_tok = (re.search(r"[A-Za-z0-9][A-Za-z0-9.+-]*", root_lic) or [None])[0] or "MIT"
     out = {
-        "schema": "l2.1",
+        "schema": "l2.2",
         "name": name,
         "version": version,
         "license": root_lic,
-        "licenseUrl": license_url or f"https://spdx.org/licenses/{first_tok}.html",
+        "licenseUrl": license_url or _derive_license_url(root_lic),
         "localLicense": local_license,
     }
-    vcs = (proj.get("vcs_processed") or proj.get("vcsProcessed") or {}).get("url")
-    hp = proj.get("homepage_url") or proj.get("homepageUrl")
-    src = vcs if isinstance(vcs, str) and vcs.startswith("https://") else hp
-    if isinstance(src, str) and src.startswith("https://"):
+    cright = _extract_copyright(proj)
+    if cright:
+        out["copyright"] = cright
+    vcs_d = proj.get("vcs_processed") or proj.get("vcsProcessed") or {}
+    raw_src = vcs_d.get("url") if isinstance(vcs_d.get("url"), str) else (proj.get("homepage_url") or proj.get("homepageUrl"))
+    src = _normalize_source_url(raw_src, vcs_rev=vcs_d.get("revision"), source_ref=source_ref,
+                                is_copyleft=root_lic.startswith(_COPYLEFT_PREFIX))
+    if src:
         out["source"] = src
     pkgs = res.get("packages") or []
     if pkgs:
         comps = {}
         for item in pkgs:
-            slug, comp = _ort_pkg_to_component(item, third_party_license=third_party_license)
+            slug, comp = _ort_pkg_to_component(item, third_party_license=third_party_license, source_ref=source_ref)
             key = slug if slug not in comps else f"{slug}-{len(comps) + 1}"
             comps[key] = comp
         out["components"] = comps
@@ -298,7 +343,7 @@ def selftest():
             failed += 1
 
     good_l2 = {
-        "schema": "l2.1",
+        "schema": "l2.2",
         "name": "polymath-studio",
         "version": "2.4.0",
         "license": "AGPL-3.0-or-later",
@@ -335,8 +380,8 @@ def selftest():
         "evaluator": {"violations": []},
     }
     emitted = ort_result_to_l2(ort_sample, license_url="https://spdx.org/licenses/AGPL-3.0-or-later.html")
-    t("adapter ort_result_to_l2 emits valid schema=l2.1 with components",
-      emitted["schema"] == "l2.1" and emitted["license"] == "AGPL-3.0-or-later"
+    t("adapter ort_result_to_l2 emits valid schema=l2.2 with components",
+      emitted["schema"] == "l2.2" and emitted["license"] == "AGPL-3.0-or-later"
       and emitted["components"]["tiny-json"]["license"] == "MIT"
       and emitted["components"]["tiny-json"]["localLicense"] == "THIRD_PARTY_LICENSES.txt")
 
@@ -357,7 +402,35 @@ def selftest():
     }
     em_concluded = ort_result_to_l2(concluded_sample)
     t("adapter prefers ORT concluded_license over dual-licensed declared expression",
-      em_concluded["components"]["dual-pkg"]["license"] == "MIT")
+      em_concluded["components"]["dual-pkg"]["license"] == "MIT"
+      and em_concluded["components"]["dual-pkg"]["licenseUrl"] == "https://spdx.org/licenses/MIT.html")
+
+    git_sample = {
+        "repository": {"config": {}},
+        "analyzer": {"result": {
+            "projects": [{
+                "id": "SpdxDocumentFile::app:1.0.0",
+                "declared_licenses_processed": {"spdx_expression": "GPL-3.0-or-later"},
+                "vcs_processed": {"url": "https://github.com/org/app.git"},
+            }],
+            "packages": [{"pkg": {
+                "id": "NPM::math-font:2.1.0",
+                "declared_licenses_processed": {"spdx_expression": "OFL-1.1"},
+                "copyright": "Copyright (c) 2026 Font Authors",
+            }}],
+        }},
+        "evaluator": {"violations": []},
+    }
+    em_git = ort_result_to_l2(git_sample, source_ref="v1.0.0")
+    t("adapter converts bare .git URL using --source-ref and emits font kind + copyright",
+      em_git["source"] == "https://github.com/org/app/tree/v1.0.0"
+      and em_git["components"]["math-font"]["kind"] == "font"
+      and em_git["components"]["math-font"]["copyright"] == "Copyright (c) 2026 Font Authors")
+    try:
+        ort_result_to_l2(git_sample)
+        t("adapter rejects bare .git URL for copyleft without revision/--source-ref", False)
+    except ValueError:
+        t("adapter rejects bare .git URL for copyleft without revision/--source-ref", True)
 
     try:
         ort_result_to_l2({"repository": {"config": {}}})
@@ -401,6 +474,7 @@ def _run_flag_cmd(argv):
                 license_url=_opt_value(argv, "--license-url"),
                 local_license=_opt_value(argv, "--local-license") or "LICENSE",
                 third_party_license=_opt_value(argv, "--third-party-license") or "THIRD_PARTY_LICENSES.txt",
+                source_ref=_opt_value(argv, "--source-ref"),
             )
         with open(out_p, "w", encoding="utf-8") as fh:
             json.dump(out_doc, fh, indent=2)
