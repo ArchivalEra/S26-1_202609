@@ -1,27 +1,27 @@
 {
   "approver_pub": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvf9ckQEI6CkK30ookgtqjT6I3H0PXzo6ov25212pyDQ=\n-----END PUBLIC KEY-----\n",
-  "knobs_sha256": "7b317bd0b7dc06a2e118ba197bde5b36d43b4b1218d651f47b13852007d09f3c",
+  "knobs_sha256": "9ab35e096e94d453188687d510a644db52382f6cf6e5b4a7456e9916b3727f62",
   "local_scripts": {
-    "reflect-local/check_doc_paths.py": "d7b7eb8be0bcffc4663da88c95aabf3c8e278399ec4a4c9e12c2fb69faa9d21e",
-    "reflect-local/check_exam_prep.py": "d2994f97d7570fee89b822a66dc30cd9a33d8548f225542936e6d21b9b28bdd9",
-    "reflect-local/check_headings.py": "d710cbe651c4fd2673b624e6251fe505454ed0525684c38232d6301e14b313f8",
-    "reflect-local/check_license.py": "7a3ef6cfaa1a6ae49a520f2b8cdf7f1a72be6e38216324f52c1cc7521b45a7cb",
-    "reflect-local/check_markdown.py": "40f07336d53a0275bb82993e25a71a64ce5f67d2704b4efcdfb76bf7050f81cf",
-    "reflect-local/check_math_commands.py": "bcb862ae348d5d69a836dd434a5c4a6c59e56c6ccf58dabe4f7dd7b4ffcaec73",
-    "reflect-local/check_page_identity.py": "86fb21f9605fefb54d316d2396938da35bbb4ef43c3725a5df8d70e0126d3090",
-    "reflect-local/check_repo_rules.py": "a8f31bd9893c2b35d7137658f6c52df8cd44e883f3f2352223676a3c687fa8ad",
-    "reflect-local/check_study.py": "768437bc5cb812ac1f4a72decd7905b26cb064db505fab95f71babfb32b94628",
-    "reflect-local/check_tools_untracked.py": "ab90f159080139c215e3d56cb489993fc06d0c428f06bc2a67245e7d8266bb4e",
-    "reflect-local/check_transcript_privacy.py": "798ac31e2bfb2345514cd02802096b1a28d0dc88bd36b02ff1e4a63e377adf27",
-    "reflect-local/check_walkthrough.py": "a810d3154935b8ff0a482bd70298e54f2eb3415ef392014cda6f510c5d6c6b36",
-    "reflect-local/hook.py": "133ef51078819b0c09e9da75d2630a389b991b465991380dfb748a58318fbeea",
-    "reflect-local/measure_edu.py": "3ced9cf863c62b2839bfb616128eeb7265ebab771db4d0cf52d391bffae62302",
+    "reflect-local/check_doc_paths.py": "2b718dca415c0ef443a3d539b8e6b8e501a47b33907a098e94557bd1634db7cd",
+    "reflect-local/check_exam_prep.py": "29834479b2b069e49086e62d5f1c1d88fbb5ef01fcb2e7d8a95c114cecc223fc",
+    "reflect-local/check_headings.py": "3e80ef1c8b3721f277c567d683c13fa897897f233d502b8635800405ab4ce18b",
+    "reflect-local/check_license.py": "2cc3be205c192b090cfc8e9cfd734a1fcba487133a0654bfe53329c5b4ec9930",
+    "reflect-local/check_markdown.py": "2176667b6733e1447956ad2129e7a87974f375aa01c86765e7d91f4e4beaff45",
+    "reflect-local/check_math_commands.py": "45c5b80a9a9146d7f1915513d39d54674153dbf32ea0ca673bc8007709d6cb8f",
+    "reflect-local/check_page_identity.py": "f2374f817ae25a068c88e37f72134dc681e29cbf8f4ebd3c3ebb6badf5c60721",
+    "reflect-local/check_repo_rules.py": "ac2a8950bc93fd45f0372da2c80aa3c5516aea753ef9c94e8f4f97c6ac0da678",
+    "reflect-local/check_study.py": "c7523d35b7fb040f6358bd459b1489bcff9aa3151e5098fc593ba846cf311324",
+    "reflect-local/check_tools_untracked.py": "444a8fe3212e64f3b91e6c2caff561f9487cd85d069b0962f29acac7fd1b67bb",
+    "reflect-local/check_transcript_privacy.py": "96ae7c3af03af9d393d951d0c9457e89324fcb67df2d0bbabbfe2cb821ec63ca",
+    "reflect-local/check_walkthrough.py": "4c94ecf9a4cee3111c202ab773e5c05dcb9267132c05240c1d4a80708aa67ccd",
+    "reflect-local/hook.py": "90eaa8554cb5d83209b47b078fe6585d9eb0ed342a33c9516cd573bc280681de",
+    "reflect-local/measure_edu.py": "b9ce25ec2fa4924266908ab24ed8019eb74a78de469d31e6d336477a6ef84241",
     "reflect-local/principles.json": "e33113c71c7e8e45c5b0574c275abf961af98ff579f08deb7cec9839a17fa7c9",
+    "reflect-local/render_docs.py": "98dae063cf42f5fd04d9c0eadcf289f23f1ca6e7b8960cf0b583ca4656f613dc",
     "reflect-local/repo_hook_lib.py": "f022532c493e6602763360d0785cb0112ddf03e323a52007230b9ef397111170"
   },
-  "policy_files": {},
-  "principles": {
-    "principles_md_sha256": "5bd9e1e6254b1505b435cacffe00feeb95b8e929294bb7d9a786457f736f87e5"
+  "policy_files": {
+    "ruff.toml": "c8909c0f6e0c94d7171870d5c41751df9c8d6a343c24113f0d31c16b75eaa53e"
   },
   "questions": {
     "questions/07-通用电气重写-模块一数学矩阵.md": "fdd8e05e5bde779d638de016431e37c3f35b6c519bea177b77228a0cc764b732",
@@ -38,9 +38,5 @@
   "repo": "ArchivalEra/S26-1_202609",
   "revoked_ids": [],
   "schema": 2,
-  "suite_seq": 48,
-  "suite_tree_sha256": "c1ca92f6001c5980851205ef3c6ce43bb9412a45356bb580c9da4e4397f97c28",
-  "upstream_ref": "refs/heads/main",
-  "upstream_repo": "ArchivalEra/Einfacht",
-  "upstream_workflow": "ArchivalEra/Einfacht/.github/workflows/attest-suite.yml"
+  "suite_tree_sha256": "cafe584b17c1a53711d8459fd1086d6b7e7637d227aed8735aa415aae34673b0"
 }

@@ -43,7 +43,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE_REL = "reflect-local/transcript_baseline.json"
@@ -198,12 +198,6 @@ def _cases():
          lambda: check([IDX, NOTE], ["!/" + IDX], [])[0] == []),
     ]
 
-
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-GATE = meta("课堂转写隐私闸门",
-            "转写原件不许新增入库（棘轮：既有欠债记基线，只许缩小）",
-            scopes=(".gitignore", "课程总览/*/原始资料/*"),
-            runs_at="commit")
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:],

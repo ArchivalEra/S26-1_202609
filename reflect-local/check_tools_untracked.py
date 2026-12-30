@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -99,14 +99,6 @@ def _cases():
         ("tracked_scan_returns_list", lambda: isinstance(tracked_tools(), list)),
     ]
 
-
-# PINNED: protocol marker / repo-specific data
-GATE = meta(
-    "tools_untracked",
-    "local tools directory must remain untracked by git and absent from .gitignore whitelists",
-    scopes=(".gitignore", "工具*"),
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], ("gate title: tools"), _cases, run))

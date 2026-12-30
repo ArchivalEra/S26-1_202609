@@ -31,7 +31,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ZREFLECT = os.path.join(os.path.dirname(_HERE), 'zreflect')
 if os.path.isdir(_ZREFLECT):
     sys.path.insert(0, _ZREFLECT)
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 ROOT = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel']).decode().strip())
 # PINNED: Consumer archive validation rule; Chinese text is repo-specific data.
@@ -590,15 +590,6 @@ def _cases():
         ('math_cjk_reported', math_cjk_reported),
         ('clean_markdown_passes', clean_doc_passes),
     ]
-
-
-# PINNED: Consumer archive validation rule; Chinese text is repo-specific data.
-GATE = meta(
-    'Markdown 结构闸门',
-    '检查暂存 Markdown 的渲染错误与结构问题（标题跳级、表格列数、围栏/数学定界、数学内中文等）',
-    scopes=('*.md',),
-    runs_at='commit',
-)
 
 
 if __name__ == '__main__':

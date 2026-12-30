@@ -48,12 +48,12 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-WORKSPACE = os.environ.get("STUDY_WORKSPACE") or "/mnt/hdd/study"
+WORKSPACE = "/mnt/hdd/study"
 
 
 def tracked_study(repo=REPO):
@@ -286,12 +286,6 @@ def _cases():
         ("unregistered_transcript_caught", _unregistered_transcript_caught),
     ]
 
-
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-GATE = meta("工作区闸门",
-            "study/ 不许进 git；根层不许散落转写与照片（归位才能被检索与索引看见）",
-            scopes=("*",),
-            runs_at="commit")
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:],

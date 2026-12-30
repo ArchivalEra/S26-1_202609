@@ -6,9 +6,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
-import gate  # noqa: E402
+import knobs  # noqa: E402
+import steps as steps_mod  # noqa: E402
 from facts import fact  # noqa: E402
-from gate import module_meta  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -194,11 +194,21 @@ TABLE = [
     # PINNED: repo-relative Chinese path and note rendered into STATE.md ledger
     ("symbols_uncovered", _py_step(SYMBOLS_UNCOVERED_CODE), "\u7ad9\u70b9/dist/symbol-coverage.json",
      "\u8be5\u5192\u6ce1\u5374\u6ca1\u5192\u7684\u7b26\u53f7\u6570\uff08\u672a\u89e3\u6790\u4ee4\u724c/\u88f8 span/\u94fe\u63a5\u76ee\u6807\u7f3a\u5931\uff1b>0 \u6784\u5efa\u5373\u7ea2\uff09"),
+    ("core_seal", [{"argv": ["{python}", "zreflect/trust.py", "--verify-seal"]}], "seal",
+     "shared core SHA-256 tree root (verified by trust.py --verify-seal)", {"kind": "str"}),
 ]
 
 
 def _run_steps(key, steps):
-    rc, out = gate.run_steps(steps)
+    timeout, _bad = knobs.positive_number("REFLECT_REPLAY_TIMEOUT", REPO)
+    rc, out = steps_mod.run_steps_serial(
+        steps,
+        timeout=timeout,
+        cwd=REPO,
+        root=REPO,
+        tool_root=REPO,
+        steps_file=knobs.get("REFLECT_STEPS", REPO),
+    )
     if rc != 0:
         print("FATAL: %s failed (rc=%s)\n%s" % (key, rc, out.strip()), file=sys.stderr)
         raise SystemExit(2)
@@ -208,19 +218,16 @@ def _run_steps(key, steps):
 def measure():
     facts = {}
     for row in TABLE:
-        key, steps, source, note, *extra = row
+        key, steps, _source, _note, *extra = row
         out = _run_steps(key, steps)
         extra_kw = extra[0] if extra else {}
-        if extra_kw.get("kind") == "principle":
-            facts[key] = fact(out, source=source, note=note, steps=steps, **extra_kw)
+        if extra_kw.get("kind") in ("principle", "str"):
+            facts[key] = fact(out, steps=steps)
             continue
         try:
             value = int(out)
         except ValueError:
             print("FATAL: `%s` non-integer output: %r" % (key, out), file=sys.stderr)
             raise SystemExit(2) from None
-        facts[key] = fact(value, source=source, note=note, steps=steps, **extra_kw)
+        facts[key] = fact(value, steps=steps)
     return facts
-
-
-MODULE = module_meta("measure_edu", "Read-only course archive measurements (structured steps)", selftest=False)

@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 
 def _u(*cps):
@@ -179,13 +179,6 @@ def _cases():
         ("code_fence_ignored", code_fence_ignored),
     ]
 
-
-GATE = meta(
-    "公式命令闸门",
-    "校验暂存 Markdown 公式命令与语法（复用 站点/math/parser.mjs，未知命令直接阻断）",
-    scopes=("*.md", "站点/math/*"),
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "gate title: math_commands", _cases, run))

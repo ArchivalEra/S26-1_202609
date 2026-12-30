@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # PINNED: protocol marker / repo-specific directory name in Chinese course archive
@@ -295,11 +295,6 @@ def _cases():
         *_heading_mode_cases(wt_rel),
     ]
 
-
-GATE = meta("Walkthrough 覆盖闸门",
-            "已建 Walkthrough.md 的课程，受管课堂笔记与作业必须在 Walkthrough.md 中有对应入口",
-            scopes=("课程总览/*.md",),
-            runs_at="commit")
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "gate title: walkthrough", _cases, run))

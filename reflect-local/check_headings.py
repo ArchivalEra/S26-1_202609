@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # PINNED: protocol marker / repo-specific Chinese directory & category names
@@ -231,14 +231,6 @@ def _cases():
         ("legacy_note_old_h2_allowed", _legacy_note_old_h2_allowed),
     ]
 
-
-# PINNED: protocol marker / repo-specific data; retained verbatim in HISTORY.md
-GATE = meta(
-    "页面标题白名单闸门",
-    "受管课堂笔记/作业只允许白名单标题，「完成边界」居末且禁止条件备注/来源与边界等已废标题",
-    scopes=("课程总览/*.md",),
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], ("gate title: headings_allowed"), _cases, run))

@@ -32,11 +32,11 @@ default 2 seconds): connect against a dead port waits until the end of
 time -- that is the probe's own failure mode and must be decoupled from
 the thing being probed (the same lesson as "probes stay off the boot path").
 
-**Not wired into pre-commit**: it checks **things that die**, the wrong
-frequency for a commit hook, and it would slow every commit. So it declares
-`GATE = meta(..., runs_at="start-of-work")` -- discovered by `registry.gates()`
-and executed via `registry.py --run start-of-work` (never excluded via filename
-globbing), or run by hand before work starts:
+**Scheduled in flat `REFLECT_GATES`**: `harness.py --run-all` invokes
+`harness.py --run-all` at commit (`doctor.py` stays `OFF` unless enabled by
+removing it from `REFLECT_OFF_GATES` and configuring `doctor.json`). It is
+scheduled in `knobs.json` under `REFLECT_GATES`, or run by hand before work
+starts:
 
     python3 zreflect/doctor.py
 
@@ -68,19 +68,17 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gate  # noqa: E402
 import i18n  # noqa: E402
 import knobs  # noqa: E402
-from gate import fatal, main_selftest_or, meta  # noqa: E402
-from i18n import M  # noqa: E402
+from i18n import M, fatal, load_gate_spec, main_selftest_or  # noqa: E402
 
 # Derived from the knob registry (single source of truth) -- a handwritten
 # literal would drift from it (the most expensive kind of debt in this repo).
 # DEFAULT_TIMEOUT used to be a bare `2.0` on the next line after this very
 # comment -- the second origin of `REGISTRY["REFLECT_DOCTOR_TIMEOUT"]`'s
 # default ("2"), contradicting its own rationale on the spot.
-DEFAULT_SPEC = knobs.REGISTRY["REFLECT_DOCTOR"][1]
-DEFAULT_TIMEOUT = float(knobs.REGISTRY["REFLECT_DOCTOR_TIMEOUT"][1])
+DEFAULT_SPEC = knobs.default("REFLECT_DOCTOR")
+DEFAULT_TIMEOUT = float(knobs.default("REFLECT_DOCTOR_TIMEOUT"))
 
 
 # ---- Pure criteria (selftest can inject fake responses; return (satisfied?, reason)) ----
@@ -271,10 +269,7 @@ def spec_problems(checks):
 
 def _timeout():
     """Positive timeout seconds; `_timeout_problem()` validates before probing."""
-    raw = (knobs.raw("REFLECT_DOCTOR_TIMEOUT") or "").strip()
-    if not raw:
-        return DEFAULT_TIMEOUT
-    return float(raw)
+    return knobs.positive_number("REFLECT_DOCTOR_TIMEOUT")[0]
 
 
 def down_labels(checks, probe=None, timeout=None):
@@ -298,20 +293,12 @@ def _dispatch(check, timeout):
 
 def _timeout_problem():
     """`REFLECT_DOCTOR_TIMEOUT` must be a positive number. Returns a problem or None."""
-    raw = (knobs.raw("REFLECT_DOCTOR_TIMEOUT") or "").strip()
-    if not raw:
-        return None
-    try:
-        value = float(raw)
-    except ValueError:
-        return M("doctor.bad_timeout", value=raw)
-    if value <= 0:
-        return M("doctor.bad_timeout", value=raw)
-    return None
+    _val, bad = knobs.positive_number("REFLECT_DOCTOR_TIMEOUT")
+    return M("doctor.bad_timeout", value=bad) if bad is not None else None
 
 
 def _load_checks(argv):
-    spec, _name, rc = gate.load_gate_spec(
+    spec, _name, rc = load_gate_spec(
         argv, "REFLECT_DOCTOR",
         off_msg=lambda n: M("doctor.off", name=n or DEFAULT_SPEC),
         missing_msg=lambda _n: M("doctor.spec_missing"),
@@ -461,9 +448,12 @@ def _cases_docker():
      lambda: [p.code for p in spec_problems(
          [{"kind": "docker"}])] == ["doctor.docker_missing_container"]),
     ("★ doctor.docker_invalid_state",
-     lambda: spec_problems([{"kind": "docker", "container": "c", "state": "running"}]) == []
+     lambda: spec_problems([{"kind": "docker", "container": "c"}]) == []
+     and spec_problems([{"kind": "docker", "container": "c", "state": "running"}]) == []
      and [p.code for p in spec_problems(
-         [{"kind": "docker", "container": "c", "state": "paused"}])] == ["doctor.docker_invalid_state"]),
+         [{"kind": "docker", "container": "c", "state": "paused"}])] == ["doctor.docker_invalid_state"]
+     and [p.code for p in spec_problems(
+         [{"kind": "docker", "container": "c", "state": ""}])] == ["doctor.docker_invalid_state"]),
     ]
 
 
@@ -512,14 +502,6 @@ def _cases():
     + _cases_misc(fx)
     )
 
-
-GATE = meta("start-of-work doctor",
-            "process / port liveness (probes things that can die => "
-            "runs_at=start-of-work, not in pre-commit)",
-            knobs=("REFLECT_DOCTOR", "REFLECT_DOCTOR_TIMEOUT"),
-            runs_at="start-of-work",
-            off_reason="this repo has no doctor.json spec: no process/port "
-                       "liveness is checked => state it is off")
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:],

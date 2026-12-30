@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "zreflect"))
 sys.path.insert(0, HERE)
 
 import repo_hook_lib  # noqa: E402
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 
 def _u(*cps):
@@ -108,13 +108,6 @@ def _cases():
         ("url_h1_mismatch_blocks", url_h1_mismatch_blocks),
     ]
 
-
-GATE = meta(
-    "页面五合一闸门",
-    "校验 <title>、面包屑、侧栏、H1 与网址末段同源对齐（禁止回退成 index | 或被 frontmatter.name 盖过）",
-    scopes=("*.md", "站点/build.mjs", "站点/plugins/nav-structure.mjs"),
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "gate title: page_identity", _cases, run))

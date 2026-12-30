@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "zreflect"))
 sys.path.insert(0, HERE)
 
 import repo_hook_lib  # noqa: E402
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 
 def run(_argv):
@@ -57,12 +57,6 @@ def _cases():
         ("fragment_accepts_existing", fragment_accepts_existing),
     ]
 
-
-GATE = meta(
-    "\u4ed3\u89c4\u4e0e\u7d22\u5f15\u95f8\u95e8",
-    "\u767d\u540d\u5355\u3001\u8bfe\u7a0b\u72b6\u6001\u3001\u94fe\u63a5/\u951a\u70b9\u3001\u7d22\u5f15\u540c\u6b65\u3001\u6784\u5efa\u6e05\u5355\u3001\u4fa7\u680f\u8986\u76d6/\u6807\u9898\u4e0e\u5185\u5bb9\u536b\u751f",
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "gate title: repo_rules", _cases, run))

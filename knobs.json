@@ -1,14 +1,34 @@
 {
-  "REFLECT_DOC": "STATE.md",
   "REFLECT_DOCS": "STATE.md,AGENTS.md,PRINCIPLES.md",
   "REFLECT_FACTS": "FACTS.json",
+  "REFLECT_GATES": [
+    {"argv": ["{python}", "zreflect/check_facts.py"], "continue": true},
+    {"argv": ["{python}", "zreflect/check_history.py"], "continue": true},
+    {"argv": ["{python}", "zreflect/check_i18n.py"], "continue": true},
+    {"argv": ["{python}", "zreflect/check_snapshots.py"], "continue": true},
+    {"argv": ["{python}", "zreflect/check_stale.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_doc_paths.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_exam_prep.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_headings.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_license.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_markdown.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_math_commands.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_page_identity.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_repo_rules.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_study.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_tools_untracked.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_transcript_privacy.py"], "continue": true},
+    {"argv": ["{python}", "reflect-local/check_walkthrough.py"], "continue": true},
+    {"argv": ["{python}", "zreflect/check_facts_replay.py"]},
+    {"argv": ["{python}", "zreflect/check_questions.py"]}
+  ],
   "REFLECT_LANG": "zh",
   "REFLECT_LANGS": "zh",
   "REFLECT_MEASURE_MODULE": "measure_edu",
   "REFLECT_OFF_GATES": "check_readme_sync.py,check_secrets.py,doctor.py",
-  "REFLECT_PHASES": "lab",
   "REFLECT_QUESTIONS": "questions",
   "REFLECT_READMES": "README.md",
   "REFLECT_REPLAY_TIMEOUT": "30",
-  "REFLECT_RETIRED": "150 张"
+  "REFLECT_RETIRED": "150 张",
+  "REFLECT_RUFF": "ruff.toml"
 }

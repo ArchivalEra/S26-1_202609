@@ -10,7 +10,7 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "zreflect"))
 
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_NAME = chr(0x7AD9) + chr(0x70B9)
@@ -108,18 +108,6 @@ def _cases():
         ("current_manifest_passes", current_manifest_passes),
     ]
 
-
-GATE = meta(
-    "license_l2",
-    "Static-Contract l2.1 许可合同（L1-L8 + ORT 策略 + package.json 闭环 + rolling）",
-    runs_at="commit",
-    scopes=[
-        "*.json",
-        "LICENSE",
-        ".ort.yml",
-        "tools/*",
-    ],
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "license_l2", _cases, run))

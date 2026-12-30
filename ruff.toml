@@ -35,7 +35,7 @@ ignore = [
 banned-module-level-imports = ["cryptography"]
 
 [lint.flake8-tidy-imports.banned-api]
-"os.system".msg = "use subprocess.run(..., shell=False) via gate.run_steps"
+"os.system".msg = "use subprocess.run(..., shell=False) via steps.run_step"
 "subprocess.getoutput".msg = "use subprocess.run(..., shell=False)"
 "subprocess.getstatusoutput".msg = "use subprocess.run(..., shell=False)"
 

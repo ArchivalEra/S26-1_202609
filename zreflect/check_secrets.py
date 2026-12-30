@@ -24,9 +24,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gate  # noqa: E402
-from gate import main_selftest_or, meta, repo  # noqa: E402
-from i18n import M, Message  # noqa: E402
+import knobs  # noqa: E402
+from i18n import M, Message, main_selftest_or, run_spec_gate  # noqa: E402
 
 SKIP_DIRS = {".git", ".mypy_cache", ".ruff_cache", "__pycache__"}
 RULES = (
@@ -107,9 +106,11 @@ def _uncovered_tracked_problems(root, spec, tracked=None):
 def _ignore_entry_bad(entry):
     if not isinstance(entry, dict):
         return True
-    path = str(entry.get("path") or "").strip()
-    why = str(entry.get("reason") or entry.get("why") or "").strip()
-    return not path or not why
+    path, why = entry.get("path"), entry.get("reason")
+    return (
+        not isinstance(path, str) or not path.strip()
+        or not isinstance(why, str) or not why.strip()
+    )
 
 
 def spec_problems(spec):
@@ -136,12 +137,14 @@ def spec_problems(spec):
 def _allow_problems(entry, seen):
     if not isinstance(entry, dict):
         return [M("secrets.allow_not_object", entry=entry)]
-    path = str(entry.get("path") or "").replace(os.sep, "/").strip()
-    rule = str(entry.get("rule") or "").strip()
-    why = str(entry.get("reason") or entry.get("why") or "").strip()
-    out = []
-    if not path or not rule or not why:
+    raw_path, raw_rule, raw_why = entry.get("path"), entry.get("rule"), entry.get("reason")
+    if (not isinstance(raw_path, str) or not raw_path.strip()
+            or not isinstance(raw_rule, str) or not raw_rule.strip()
+            or not isinstance(raw_why, str) or not raw_why.strip()):
         return [M("secrets.allow_fields", entry=entry)]
+    path = raw_path.replace(os.sep, "/").strip()
+    rule = raw_rule.strip()
+    out = []
     if rule not in RULE_NAMES:
         out.append(M("secrets.allow_unknown_rule", rule=rule))
     key = (path, rule)
@@ -162,7 +165,14 @@ def _safe_path(root, relative):
     return path if inside else None
 
 
-def _walk_path(root, relative, files, problems, stats):
+def _str_set_override(spec, key, default, *, lower=False):
+    val = spec.get(key)
+    if isinstance(val, list) and all(isinstance(x, str) and x.strip() for x in val):
+        return frozenset(x.strip().lower() if lower else x.strip() for x in val)
+    return default
+
+
+def _walk_path(root, relative, files, problems, stats, skip_dirs=SKIP_DIRS):
     path = _safe_path(root, relative)
     if path is None:
         problems.append(M("secrets.path_outside", path=relative))
@@ -177,7 +187,7 @@ def _walk_path(root, relative, files, problems, stats):
         files.add(path)
         return
     for dirpath, dirnames, filenames in os.walk(path):
-        dirnames[:] = sorted(name for name in dirnames if name not in SKIP_DIRS)
+        dirnames[:] = sorted(name for name in dirnames if name not in skip_dirs)
         for name in sorted(filenames):
             filename = os.path.join(dirpath, name)
             if os.path.islink(filename):
@@ -186,13 +196,13 @@ def _walk_path(root, relative, files, problems, stats):
                 files.add(filename)
 
 
-def collect_files(root, paths):
+def collect_files(root, paths, skip_dirs=SKIP_DIRS):
     """Return ``(files, problems, stats)`` with deterministic, non-escaping traversal."""
     files: set[str] = set()
     problems: list[Message] = []
     stats = {"symlinks": 0, "binary": 0, "scanned": 0}
     for relative in paths:
-        _walk_path(root, relative.strip(), files, problems, stats)
+        _walk_path(root, relative.strip(), files, problems, stats, skip_dirs=skip_dirs)
     return sorted(files), problems, stats
 
 
@@ -216,14 +226,14 @@ def _relative(root, path):
 _TEXT_EXTS = frozenset({".py", ".md", ".txt", ".json", ".yml", ".yaml", ".sh", ".toml", ".env"})
 
 
-def _scan_file(root, path, stats):
+def _scan_file(root, path, stats, text_exts=_TEXT_EXTS):
     relative = _relative(root, path)
     findings: list[dict[str, object]] = []
     try:
         with open(path, "rb") as fh:
             head = fh.read(8192)
             ext = os.path.splitext(path)[1].lower()
-            if b"\0" in head and ext not in _TEXT_EXTS:
+            if b"\0" in head and ext not in text_exts:
                 stats["binary"] += 1
                 return findings, None
         stats["scanned"] += 1
@@ -248,14 +258,16 @@ def _unused_allow_problems(findings, allow):
 
 
 def scan(root, spec, tracked=None):
-    """Scan a spec and return ``(problems, stats)`` suitable for ``gate.finish``."""
+    """Scan a spec and return ``(problems, stats)`` suitable for ``i18n.finish``."""
     paths = spec.get("paths") or []
     allow = spec.get("allow") or []
-    files, problems, stats = collect_files(root, paths)
+    skip_dirs = _str_set_override(spec, "skip_dirs", SKIP_DIRS)
+    text_exts = _str_set_override(spec, "text_exts", _TEXT_EXTS, lower=True)
+    files, problems, stats = collect_files(root, paths, skip_dirs=skip_dirs)
     problems += _uncovered_tracked_problems(root, spec, tracked=tracked)
     findings = []
     for path in files:
-        current, error = _scan_file(root, path, stats)
+        current, error = _scan_file(root, path, stats, text_exts=text_exts)
         findings += current
         if error:
             problems.append(error)
@@ -281,11 +293,11 @@ def run(argv=None):
     stats: dict[str, int] = {}
 
     def _judge(spec):
-        problems, st = scan(repo(), spec)
+        problems, st = scan(knobs.repo(), spec)
         stats.update(st)
         return problems, []
 
-    return gate.run_spec_gate(
+    return run_spec_gate(
         argv, "REFLECT_SECRETS",
         off_msg=lambda n: M("secrets.off", name=n),
         missing_msg=lambda n: M("secrets.spec_missing", name=n),
@@ -400,12 +412,5 @@ def _empty_tree_case(tempfile):
         return [p.code for p in problems] == ["secrets.empty"]
 
 
-GATE = meta("Secrets gate", "plain-text credential detection with explicit paths and justified exact exemptions",
-            knobs=("REFLECT_SECRETS",), scopes=("*",),
-            off_reason="a repo that declares no credential-scanning spec keeps this "
-                       "gate off; a spec named explicitly but absent is a "
-                       "configuration error, never a disable")
-
-
 if __name__ == "__main__":
-    sys.exit(main_selftest_or(sys.argv[1:], "check_secrets", _cases, run))
+    sys.exit(main_selftest_or(sys.argv[1:], M("gate.title.secrets"), _cases, run))

@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "zreflect"))
 sys.path.insert(0, HERE)
 
 import repo_hook_lib  # noqa: E402
-from gate import main_selftest_or, meta  # noqa: E402
+from i18n import main_selftest_or  # noqa: E402
 
 
 def _u(*cps):
@@ -91,13 +91,6 @@ def _cases():
         ("unsourced_number_blocks_with_hint", unsourced_num_blocks),
     ]
 
-
-GATE = meta(
-    "备考页闸门",
-    "Walkthrough 考点覆盖（剥反引号、真缺阻断）与弱保真数字出处校验",
-    scopes=("课程总览/*.md",),
-    runs_at="commit",
-)
 
 if __name__ == "__main__":
     sys.exit(main_selftest_or(sys.argv[1:], "gate title: exam_prep", _cases, run))
