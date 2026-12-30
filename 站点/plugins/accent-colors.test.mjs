@@ -32,8 +32,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CSS = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
-const THEME_JS = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+const CSS = ['shirone-reader/css', 'shirone-reader/math.css', 'shirone-reader/glossary.css']
+  .map((spec) => fs.readFileSync(fileURLToPath(import.meta.resolve(spec)), 'utf8'))
+  .join('\n');
+const THEME_JS = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
 const SEARCH = fs.readFileSync(path.join(HERE, 'site-search.mjs'), 'utf8');
 
 function stripCssComments(src) {

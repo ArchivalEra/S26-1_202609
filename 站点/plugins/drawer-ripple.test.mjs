@@ -22,8 +22,8 @@ import { SPA_ROUTER_JS } from './spa-router.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(HERE, '..');
-const THEME_JS = path.join(SITE_DIR, 'assets/theme/shirone-reader.js');
-const THEME_CSS = path.join(SITE_DIR, 'assets/theme/shirone-reader.css');
+const THEME_JS = fileURLToPath(import.meta.resolve('shirone-reader/js'));
+const THEME_CSS = fileURLToPath(import.meta.resolve('shirone-reader/css'));
 const BUILD_MJS = path.join(SITE_DIR, 'build.mjs');
 const NAV_MJS = path.join(HERE, 'nav-structure.mjs');
 

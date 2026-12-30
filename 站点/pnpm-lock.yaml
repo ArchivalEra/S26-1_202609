@@ -175,6 +175,9 @@ importers:
       marked:
         specifier: 18.4.2
         version: 18.4.2
+      shirone-reader:
+        specifier: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
+        version: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -1208,6 +1211,10 @@ packages:
   shebang-regex@3.0.0:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
+
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz:
+    resolution: {integrity: sha512-a5KjXuec0Q1heCn0oSnAQjS3n2kBm7wWKNLqyE+LG/y0LW71+u6MHl6xsmUpoi2i9bXypBzwCwTfqsYX04o7MA==, tarball: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz}
+    version: 0.1.0
 
   side-channel-list@1.0.1:
     resolution: {integrity: sha512-mjn/0bi/oUURjc5Xl7IaWi/OJJJumuoJFQJfDDyO46+hBWsfaVM65TBHq2eoZBhzl9EchxOijpkbRC8SVBQU0w==}
@@ -2519,6 +2526,8 @@ snapshots:
       shebang-regex: 3.0.0
 
   shebang-regex@3.0.0: {}
+
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz: {}
 
   side-channel-list@1.0.1:
     dependencies:

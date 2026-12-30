@@ -19,10 +19,11 @@
     },
     "shirone_reader": {
       "name": "Shirone Material 3 Reader 主题样式",
+      "version": "0.1.0",
       "license": "MIT",
       "licenseUrl": "https://opensource.org/license/mit",
       "localLicense": "assets/theme/LICENSE",
-      "copyright": "Shirone Material 3 Expressive Reader Theme"
+      "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "stix2_math": {
       "name": "STIX Two Math",

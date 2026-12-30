@@ -145,6 +145,16 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
   };
   copyPkgLicense('marked/package.json', 'marked');
   copyPkgLicense('js-yaml/package.json', 'js-yaml');
+  // shirone-reader 主题样式、脚本与 LICENSE 直接随 pnpm 包注入 dist/assets/theme/，仓库不再保留副本。
+  const readerPkgDir = path.dirname(fileURLToPath(import.meta.resolve('shirone-reader/package.json')));
+  const readerOutDir = path.join(DIST_DIR, 'assets', 'theme');
+  fs.mkdirSync(readerOutDir, { recursive: true });
+  const readerCss = ['shirone-reader.css', 'math.css', 'glossary.css']
+    .map((fn) => fs.readFileSync(path.join(readerPkgDir, 'src', fn), 'utf8'))
+    .join('\n');
+  fs.writeFileSync(path.join(readerOutDir, 'shirone-reader.css'), readerCss);
+  copyFileAtomic(path.join(readerPkgDir, 'src', 'shirone-reader.js'), path.join(readerOutDir, 'shirone-reader.js'));
+  copyFileAtomic(path.join(readerPkgDir, 'LICENSE'), path.join(readerOutDir, 'LICENSE'));
 }
 console.log(`[build] Copied offline assets to dist/assets/`);
 
@@ -1021,8 +1031,9 @@ function renderShellScripts(rootRel, hasGlossary, glossaryJsonPayload, extraBody
     ? `<script type="application/json" id="${SYMBOL_JSON_SCRIPT_ID}">${JSON.stringify(glossaryJsonPayload).replace(/<\//g, '<\\/')}</script>\n  `
       + `<script src="${rootRel}${assetUrl(SYMBOL_RUNTIME_ASSET)}" data-opt-asset="symbols-bubble" defer></script>\n  `
     : '';
+  const readerCfg = '<script>window.SHIRONE_READER_CONFIG={lang:"zh",staleCheck:{toolPathPattern:"(?:^|\\\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\\\/(?!index\\\\.html?$)[^/]+(?:\\\\/|$)"}};</script>\n  ';
   const extra = extraBodyHtml ? `${extraBodyHtml}\n  ` : '';
-  return `<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${glossaryHtml}${extra}`;
+  return `${readerCfg}<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${glossaryHtml}${extra}`;
 }
 
 const SHELL_OPT_DEFAULTS = {

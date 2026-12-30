@@ -324,8 +324,8 @@ test('⑤ SPA 换页 TOC 三态同步：有→有替换、有→无移除、无�
 });
 
 test('⑥ 已删除目录宽度拖拽（toc-resizer），保留侧边栏宽度拖拽', () => {
-  const reader = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
-  const css = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  const reader = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
+  const css = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/css')), 'utf8');
   const buildSrc = fs.readFileSync(path.join(HERE, '../build.mjs'), 'utf8');
   const distHome = fs.readFileSync(path.join(HERE, '../dist/index.html'), 'utf8');
   assert.ok(!reader.includes('toc-resizer') && !reader.includes('shirone-toc-width'), 'JS 不应再有目录宽度拖拽');
@@ -351,7 +351,7 @@ function makeFakeReaderEnv() {
   let tocItems = [];
   let headings = [];
   const docEl = {
-    scrollHeight: 3000, clientHeight: 900, style: { setProperty() {} },
+    lang: 'zh-CN', scrollHeight: 3000, clientHeight: 900, style: { setProperty() {} },
     _attrs: { 'data-theme': 'light' },
     getAttribute(k) { return this._attrs[k] || null; },
     setAttribute(k, v) { this._attrs[k] = String(v); },
@@ -407,7 +407,7 @@ function makeFakeReaderEnv() {
 }
 
 test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳转高亮跟随', async () => {
-  const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  const readerJs = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
   const env = makeFakeReaderEnv();
   const ctx = vm.createContext({ ...env, navigator: { clipboard: { writeText: async () => {} } }, Set, Array, Math, Number, String, Boolean, Object, Promise, Date });
   vm.runInContext(readerJs, ctx);
@@ -435,16 +435,16 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
   assert.ok(buildSrc.includes('id="stale-refresh-btn"'), '顶栏缺少 #stale-refresh-btn 小漩涡按钮');
   assert.ok(buildSrc.includes('patchMachineHash'), 'build.mjs 未将 Birthright machineHash 回填全站 HTML');
 
-  const cssSrc = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  const cssSrc = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/css')), 'utf8');
   assert.ok(!cssSrc.includes('.stale-page-toast'), '底部悬浮窗 CSS 应已彻底移除');
   assert.ok(cssSrc.includes('.stale-top-indicator'), '缺少顶栏提示条样式');
 
-  const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  const readerJs = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
   assert.ok(!readerJs.includes('stale-page-toast'), '底部悬浮窗 JS 应已彻底移除');
   assert.ok(readerJs.includes('cache: "reload"'), '后台比对必须用 reload 顺手覆盖 HTTP 缓存');
   assert.ok(readerJs.includes('diffVersionModules'), '缺少模块化版本 diff');
   assert.ok(readerJs.includes('window.__spaApplyHtml'), '小漩涡点击须优先原地热替换不刷新页面');
-  assert.ok(readerJs.includes('hasBothPageVer ? cached.pageVer !== remote.pageVer : !hasBothMachine'),
+  assert.ok(readerJs.includes('cached.pageVer !== remote.pageVer') && readerJs.includes('MISSING_META_IS_STALE && !hasBothMachine'),
     'content 过期判定须只看 page-ver（html 自哈希）');
   assert.ok(readerJs.includes('hasBothMachine && cached.machineHash !== remote.machineHash'),
     '非内容过期判定须只看 Birthright machine-hash');
@@ -475,7 +475,7 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
 });
 
 test('⑨ 运行时验证：两量解耦（page-ver 管内容 / machine-hash 管非内容）', async () => {
-  const readerJs = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.js'), 'utf8');
+  const readerJs = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
   const env = makeFakeReaderEnv();
   let barHidden = true;
   let barText = '';

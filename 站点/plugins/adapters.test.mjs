@@ -145,14 +145,19 @@ test('KaTeX 兼容实现可注入，公式渲染与目录投影契约完整', ()
 function readSnapPackageMeta(siteDir, snapKey) {
   const peerIdx = snapKey.indexOf('(');
   const bareKey = peerIdx === -1 ? snapKey : snapKey.slice(0, peerIdx);
-  const atIdx = bareKey.lastIndexOf('@');
+  const atIdx = bareKey.indexOf('@', 1);
   assert.ok(atIdx > 0, `无法解析 pnpm-lock 快照键: ${snapKey}`);
   const name = bareKey.slice(0, atIdx);
   const lockVersion = bareKey.slice(atIdx + 1);
   const dirKey = `${name.replace(/\//g, '+')}@${snapKey.slice(atIdx + 1)}`;
-  const pkgJsonPath = path.join(siteDir, 'node_modules', '.pnpm', dirKey, 'node_modules', name, 'package.json');
+  const snapPath = path.join(siteDir, 'node_modules', '.pnpm', dirKey, 'node_modules', name, 'package.json');
+  const directPath = path.join(siteDir, 'node_modules', name, 'package.json');
+  const isUrlRef = /^https?:\/\//.test(lockVersion);
+  const pkgJsonPath = isUrlRef ? directPath : snapPath;
   const pkgMeta = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
-  assert.equal(pkgMeta.version, lockVersion, `已安装 ${name} 版本与 pnpm-lock.yaml 不一致`);
+  if (!isUrlRef) {
+    assert.equal(pkgMeta.version, lockVersion, `已安装 ${name} 版本与 pnpm-lock.yaml 不一致`);
+  }
   return { name, version: pkgMeta.version, license: pkgMeta.license };
 }
 

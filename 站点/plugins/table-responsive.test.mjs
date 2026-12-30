@@ -38,7 +38,7 @@ test('matrix 表的 data-label 数 ≥ compact（宽表逐格标签多）', () =
 });
 
 test('CSS 三态样式块存在于主题（local 滚动阴影/separate sticky/容器查询 cards）', () => {
-  const css = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  const css = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/css')), 'utf8');
   assert.ok(css.includes('background-attachment: local'), 'Lea Verou 滚动阴影');
   assert.ok(css.includes('.t-matrix table') && css.includes('border-collapse: separate'), 'matrix separate');
   assert.ok(css.includes('container-type: inline-size') && css.includes('@container'), 'cards 容器查询');

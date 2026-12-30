@@ -16,7 +16,8 @@
   "dependencies": {
     "js-yaml": "5.6.1",
     "katex": "0.19.1",
-    "marked": "18.4.2"
+    "marked": "18.4.2",
+    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

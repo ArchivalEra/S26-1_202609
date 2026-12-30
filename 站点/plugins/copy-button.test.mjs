@@ -14,11 +14,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const THEME_JS = path.join(HERE, '../assets/theme/shirone-reader.js');
+const THEME_JS = fileURLToPath(import.meta.resolve('shirone-reader/js'));
 
 test('复制按钮必须用事件委托（SPA 换页后新按钮才有点击监听）', () => {
   // 剥掉注释再判：文件顶部记着「旧实现是 querySelectorAll(".copy-btn").forEach(绑定)」

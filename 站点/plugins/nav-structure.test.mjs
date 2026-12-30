@@ -305,7 +305,7 @@ test('T5b-④ drawer-sync 产物靠 nav JSON 判定，不再有 data-path 全等
 //   ② build.mjs 的组节点分支漏了 active 类 ⇒ 首屏进目录页时先无高亮、再闪出来。
 // 下面三条把这两个应用层前提钉住。判定函数本身不在此重复测（上面已有）。
 test('CSS：组节点 active 只命中标题那一层，不许用后代选择器波及子项', () => {
-  const raw = readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+  const raw = readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/css')), 'utf8');
   // 剥掉注释再判——注释里会引用旧写法作说明（第一次写这条测试时就被自己的注释误伤了）
   const css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(css.includes('.drawer-nav-group.active > .nav-group-header > .drawer-nav-link'),

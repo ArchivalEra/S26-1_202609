@@ -9,7 +9,9 @@ import { SYMBOL_SELECTORS, SYMBOL_SELECTOR, SYMBOL_RUNTIME_ASSET } from '../symb
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(HERE, '../dist');
-const CSS = fs.readFileSync(path.join(HERE, '../assets/theme/shirone-reader.css'), 'utf8');
+const CSS = ['shirone-reader/css', 'shirone-reader/math.css', 'shirone-reader/glossary.css']
+  .map((spec) => fs.readFileSync(fileURLToPath(import.meta.resolve(spec)), 'utf8'))
+  .join('\n');
 const RUNTIME = fs.readFileSync(path.join(HERE, '../symbols/runtime.mjs'), 'utf8');
 const HELPERS = fs.readFileSync(path.join(HERE, 'site-helpers.mjs'), 'utf8');
 
