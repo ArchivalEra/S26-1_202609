@@ -25,7 +25,7 @@
    ]
   },
   "homework": {
-   "value": 75,
+   "value": 76,
    "steps": [
     {
      "argv": [
@@ -109,7 +109,7 @@
    ]
   },
   "sitepages": {
-   "value": 297,
+   "value": 298,
    "steps": [
     {
      "argv": [
@@ -121,7 +121,7 @@
    ]
   },
   "md_files": {
-   "value": 328,
+   "value": 329,
    "steps": [
     {
      "argv": [
@@ -145,7 +145,7 @@
    ]
   },
   "plugin_tests": {
-   "value": 926,
+   "value": 929,
    "steps": [
     {
      "argv": [
