@@ -25,7 +25,7 @@
    ]
   },
   "homework": {
-   "value": 76,
+   "value": 77,
    "steps": [
     {
      "argv": [
@@ -109,7 +109,7 @@
    ]
   },
   "sitepages": {
-   "value": 298,
+   "value": 299,
    "steps": [
     {
      "argv": [
@@ -121,7 +121,7 @@
    ]
   },
   "md_files": {
-   "value": 329,
+   "value": 330,
    "steps": [
     {
      "argv": [
@@ -145,7 +145,7 @@
    ]
   },
   "plugin_tests": {
-   "value": 929,
+   "value": 932,
    "steps": [
     {
      "argv": [
@@ -169,7 +169,7 @@
    ]
   },
   "symbols_bubbled": {
-   "value": 42984,
+   "value": 43365,
    "steps": [
     {
      "argv": [
