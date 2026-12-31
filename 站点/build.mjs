@@ -1085,9 +1085,27 @@ function normalizeShellOpts(raw) {
   };
 }
 
+function renderPaletteLayoutControls(isToolPage) {
+  if (isToolPage) return '';
+  return `
+            <div class="palette-mode-row">
+              <span class="palette-mode-label">宽度</span>
+              <div class="palette-mode-switch" role="group" aria-label="阅读宽度">
+                <button class="palette-width-btn" type="button" data-reading-width-set="default" aria-pressed="false">默认</button>
+                <button class="palette-width-btn" type="button" data-reading-width-set="wide" aria-pressed="false">宽屏</button>
+                <button class="palette-width-btn" type="button" data-reading-width-set="full" aria-pressed="false">铺满</button>
+              </div>
+            </div>
+            <div class="palette-layout-row">
+              <button class="palette-pref-btn" type="button" data-toggle-pref="hide-sidebar" aria-pressed="false">隐藏侧栏</button>
+              <button class="palette-pref-btn" type="button" data-toggle-pref="hide-toc" aria-pressed="false">隐藏目录</button>
+            </div>`;
+}
+
 function renderSiteShell(opts) {
   const { rootRel, sitePath, pageVer, breadcrumbs, drawerHtml, htmlContent } = opts;
   const s = normalizeShellOpts(opts);
+  const isToolPage = String(opts.bodyAttrs || '').includes('data-slash-owner="tool"');
   return `<!DOCTYPE html>
 <html lang="zh-CN" data-depth="${s.depth}" data-root="${rootRel}" data-canonical-root="${CANONICAL_ROOT}" data-nav-path="${NAV_JSON_ASSET_URL}" data-pages-path="${PAGES_JSON_ASSET_URL}">
 <head>
@@ -1118,7 +1136,11 @@ function renderSiteShell(opts) {
       if (fs !== null && /^\\d+$/.test(fs)) {
         root.style.fontSize = fs + "px";
         root.style.setProperty("--base-font-size", fs + "px");
-      }
+      }${isToolPage ? '' : `
+      var rw = localStorage.getItem("shirone:article:reading-width");
+      if (rw === "default" || rw === "wide" || rw === "full") root.setAttribute("data-reading-width", rw);
+      if (localStorage.getItem("shirone:article:hide-sidebar") === "1") root.setAttribute("data-hide-sidebar", "1");
+      if (localStorage.getItem("shirone:article:hide-toc") === "1") root.setAttribute("data-hide-toc", "1");`}
     } catch (e) { /* 隐私模式下 localStorage 可能抛错，忽略 */ }
     document.documentElement.setAttribute("prefs-ready", "");
   })();
@@ -1227,6 +1249,15 @@ function renderSiteShell(opts) {
                 </button>
               </div>
             </div>
+            <div class="palette-paper-row">
+              <span class="palette-mode-label">纸色</span>
+              <div class="palette-paper-grid" role="group" aria-label="纸色预设">
+                <button class="palette-paper-btn" type="button" data-paper-set="gray" aria-pressed="false"><span class="palette-paper-dot" style="background:#eef0f2"></span><span>灰</span></button>
+                <button class="palette-paper-btn" type="button" data-paper-set="green" aria-pressed="false"><span class="palette-paper-dot" style="background:#e5efe4"></span><span>绿</span></button>
+                <button class="palette-paper-btn" type="button" data-paper-set="cream" aria-pressed="false"><span class="palette-paper-dot" style="background:#f5efe2"></span><span>米</span></button>
+                <button class="palette-paper-btn" type="button" data-paper-set="dark" aria-pressed="false"><span class="palette-paper-dot" style="background:#17181c"></span><span>暗</span></button>
+              </div>
+            </div>${renderPaletteLayoutControls(isToolPage)}
             <div class="palette-slider-container">
               <span class="palette-slider-label">色相微调 (0° - 360°)</span>
               <input type="range" min="0" max="360" value="248" class="palette-slider" id="hue-slider">
