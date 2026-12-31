@@ -60,11 +60,11 @@
     },
     "qbank_search": {
       "name": "qbank-search 离线题库搜索组件（自定义题库）",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "工具包/自定义题库/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-search",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/8fd525cf8e2fb517725c6537eb2ba6ab816d57d0ce044507e22c0a943c2155af/tools/qbank-search",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "qbank_editor": {

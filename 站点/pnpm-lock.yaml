@@ -176,20 +176,20 @@ importers:
         specifier: 18.4.2
         version: 18.4.2
       qbank-editor:
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz
+        version: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz
       qbank-practice:
-        specifier: 0.1.2
-        version: 0.1.2
+        specifier: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz
+        version: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz
       qbank-search:
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz
+        version: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz
       qbank-stage:
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.1/qbank-stage-0.1.1.tgz
+        version: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.1/qbank-stage-0.1.1.tgz
       shirone-reader:
-        specifier: 0.2.1
-        version: 0.2.1
+        specifier: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.2.1/shirone-reader-0.2.1.tgz
+        version: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.2.1/shirone-reader-0.2.1.tgz
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -1150,21 +1150,25 @@ packages:
     resolution: {integrity: sha512-FUwJEAhsIpKZQ6OMI6TkoxLUqbBaxIb7wHgiZ4hmL5efv6IQY56NiIf7m3YWRvdoVn0KeTWXEGJQEnEreSo/ig==}
     engines: {node: '>=22.12.0'}
 
-  qbank-editor@0.1.1:
-    resolution: {integrity: sha512-HoceJavQyu9uLm6aaEx9jq1juvNpqf6E05t/2/01uqesfR05gAe2JU4pzl6uMGUmtxlh9CDQ+vEauxb4G0KXdQ==}
+  qbank-editor@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz:
+    resolution: {integrity: sha512-08plOItcOxlXbuV7jh9gxOBH6iH3zBowN3UWGsAJ1PCocNPBg4atvBF6hJemvCr9iZTHwsyGml2xk5ux8i5VMQ==, tarball: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz}
+    version: 0.1.1
     engines: {node: '>=22.6'}
 
-  qbank-practice@0.1.2:
-    resolution: {integrity: sha512-F6HNdlreZnMB4oSeCF0WI09P3RXz6udloJOXuoMlFRp7YG2DhAHiaSssLa1txV43ZfiGz5Gw3CtyN8yK73s4qw==}
+  qbank-practice@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz:
+    resolution: {integrity: sha512-pqB/mfBLui7+kJNiXsIONgLoj7gr2v30PEc3doAunn0gN1/jzj+a8XE8aEiZ+QY6hHMuVGlxXWkerRjx2816mg==, tarball: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz}
+    version: 0.1.2
     engines: {node: '>=22.6'}
 
-  qbank-search@0.3.3:
-    resolution: {integrity: sha512-IaR+8fqYXZpVsRjZsJxKrQWdv630pu/QH6NonD6OKfHr/RyIvOpGhYFr1VBBOwegbs9pOL4vmQaDDE//2al/ow==}
+  qbank-search@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz:
+    resolution: {integrity: sha512-vDttLjeTe94RpKat7jeDLH5VhKyDzh87UlBR1iCxB0h81gLxQWGF52NaUwGZFJhxJX6UXcPMUxEuWzfJaz1/Rg==, tarball: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz}
+    version: 0.3.4
     engines: {node: '>=22.6'}
     hasBin: true
 
-  qbank-stage@0.1.1:
-    resolution: {integrity: sha512-sHPUA+JLuOZ4sREqyGT6sTTdqso/hWM7wUuy5frDzOcydz9IBt3eqihUId0ooQ65+7EDYZD1LH7dEXvxqwPadw==}
+  qbank-stage@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.1/qbank-stage-0.1.1.tgz:
+    resolution: {integrity: sha512-NMuPO/epHVUwyh+hbWiJwSQ8t8GSoJx+KnuSkf4RYKQq45mJE08cSdeVfY2ep/UbYHNDRGMiOVsoNXbKbnH+lw==, tarball: https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.1/qbank-stage-0.1.1.tgz}
+    version: 0.1.1
     engines: {node: '>=22.6'}
 
   qified@0.13.4:
@@ -1241,8 +1245,9 @@ packages:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
 
-  shirone-reader@0.2.1:
-    resolution: {integrity: sha512-a9tD/uyBkiZUomr+JsZo7iSYIyrwjFWPw+8HNH3L6hz/BOorsrEujS4vsAxiC2LEO6p9mkji1HORDljm34qKYg==}
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.2.1/shirone-reader-0.2.1.tgz:
+    resolution: {integrity: sha512-2ZsF1gXRYIjbCozme1c/kMylSif/ctWsPK3cn5Ot37piIi1jKzFeUDMeMOBnEJrsFTsckcyt64zz5qO6aVN8rw==, tarball: https://github.com/ArchivalEra/shirone-reader/releases/download/v0.2.1/shirone-reader-0.2.1.tgz}
+    version: 0.2.1
 
   side-channel-list@1.0.1:
     resolution: {integrity: sha512-mjn/0bi/oUURjc5Xl7IaWi/OJJJumuoJFQJfDDyO46+hBWsfaVM65TBHq2eoZBhzl9EchxOijpkbRC8SVBQU0w==}
@@ -2471,13 +2476,13 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  qbank-editor@0.1.1: {}
+  qbank-editor@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-editor-v0.1.1/qbank-editor-0.1.1.tgz: {}
 
-  qbank-practice@0.1.2: {}
+  qbank-practice@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-practice-v0.1.2/qbank-practice-0.1.2.tgz: {}
 
-  qbank-search@0.3.3: {}
+  qbank-search@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-search-v0.3.4/qbank-search-0.3.4.tgz: {}
 
-  qbank-stage@0.1.1: {}
+  qbank-stage@https://github.com/ArchivalEra/isui.ren-tool/releases/download/qbank-stage-v0.1.1/qbank-stage-0.1.1.tgz: {}
 
   qified@0.13.4:
     dependencies:
@@ -2563,7 +2568,7 @@ snapshots:
 
   shebang-regex@3.0.0: {}
 
-  shirone-reader@0.2.1: {}
+  shirone-reader@https://github.com/ArchivalEra/shirone-reader/releases/download/v0.2.1/shirone-reader-0.2.1.tgz: {}
 
   side-channel-list@1.0.1:
     dependencies:
