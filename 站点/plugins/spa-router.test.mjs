@@ -29,11 +29,13 @@ test('isRoutableHref：锚点/协议/资源文件直通（不接管）', () => {
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/', ORIGIN), true, '工具包索引页仍为 SPA');
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/index.html', ORIGIN), true, '工具包 index.html 仍为 SPA');
   assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/自定义题库/', ORIGIN), false, '工具包下自定义题库非 SPA');
+  assert.equal(isRoutableHref('/repo/S26-1_202609/工具包/题库编辑器/', ORIGIN), false, '工具包下题库编辑器非 SPA');
 });
 
 test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一与内置外置题库契约', () => {
   const specs = [
-    { dir: '工具包/自定义题库', title: '自定义题库' },
+    { dir: '工具包/自定义题库', title: '自定义题库', h1: '<h1 id="bank-title">自定义题库</h1>', kind: 'search' },
+    { dir: '工具包/题库编辑器', title: '题库编辑器', h1: '<h1>题库编辑器</h1>', kind: 'editor' },
   ];
   for (const spec of specs) {
     const toolHtmlPath = path.join(path.dirname(new URL(import.meta.url).pathname), '../dist', spec.dir, 'index.html');
@@ -48,8 +50,14 @@ test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一�
     assert.match(html, /<nav class="top-bar-breadcrumbs" aria-label="当前路径">/, '缺少顶栏面包屑');
     assert.match(html, /<a href="\.\.\/\.\.\/工具包\/" data-path="工具包\/">工具包<\/a>/, '面包屑缺少可点工具包父链');
     assert.match(html, new RegExp(`aria-current="page">${spec.title}</span>`), '面包屑缺少当前工具页');
-    assert.match(html, new RegExp(`<title>${spec.title} \\| S26-1 课程知识库</title>`), '五合一：<title> 不一致');
-    assert.match(html, new RegExp(`<h1 id="bank-title">${spec.title}</h1>`), '五合一：H1 不一致');
+    assert.match(html, new RegExp(`<title>${spec.title} \\| S26-1_202609</title>`), '五合一：<title> 不一致');
+    assert.ok(html.includes(spec.h1), '五合一：H1 不一致');
+    assert.match(html, /id="qbank-practice-mount"/, '缺少顶栏 qbank-practice 挂载点');
+    assert.match(html, /assets\/qbank-practice\/qbank-practice\.iife\.js\?v=[0-9a-f]{10}/, '缺少 qbank-practice 脚本');
+    assert.match(html, /assets\/qbank-practice\/qbank-practice\.css\?v=[0-9a-f]{10}/, '缺少 qbank-practice 样式');
+    assert.match(html, /id="qbank-stage-mount"/, '缺少顶栏 qbank-stage 挂载点');
+    assert.match(html, /assets\/qbank-stage\/qbank-stage\.iife\.js\?v=[0-9a-f]{10}/, '缺少 qbank-stage 脚本');
+    assert.match(html, /assets\/qbank-stage\/qbank-stage\.css\?v=[0-9a-f]{10}/, '缺少 qbank-stage 样式');
     assert.match(html, new RegExp(`data-site-path="${spec.dir}/"`), '五合一：网址末段不一致');
     assert.match(html, /id="stale-page-indicator"/, '缺少顶栏旧页更新指示器');
     assert.match(html, /name="machine-hash" content="[0-9a-f]{16}"/, 'machine-hash 未回填');
@@ -58,12 +66,18 @@ test('构建产物中的工具页共用 shirone-reader 外壳并符合五合一�
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.css\\?v=[0-9a-f]{10}`), '工具 CSS 未加版本戳');
     assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/tool\\.js\\?v=[0-9a-f]{10}`), '工具 JS 未加版本戳');
     assert.doesNotMatch(html, /__SITE_MACHINE_HASH__/, '残留 machine-hash 占位符');
-    assert.match(html, /id="import-btn"/, '自定义题库缺少导入按钮');
-    assert.match(html, /id="builtin-bank-select"/, '自定义题库缺少内置题库选择器');
-    assert.match(html, /<script id="builtin-banks" type="application\/json">/, '自定义题库缺少外置题库清单');
-    assert.match(html, /id="drop-overlay"/, '自定义题库缺少拖放层');
-    assert.match(html, /id="jsonl-spec"/, '自定义题库缺少 JSONL 规范');
-    assert.match(html, /id="jsonl-example"/, '自定义题库缺少 JSONL 示例');
+    if (spec.kind === 'search') {
+      assert.match(html, /id="import-btn"/, '自定义题库缺少导入按钮');
+      assert.match(html, /id="builtin-bank-select"/, '自定义题库缺少内置题库选择器');
+      assert.match(html, /<script id="builtin-banks" type="application\/json">/, '自定义题库缺少外置题库清单');
+      assert.match(html, /id="drop-overlay"/, '自定义题库缺少拖放层');
+      assert.match(html, /id="jsonl-spec"/, '自定义题库缺少 JSONL 规范');
+      assert.match(html, /id="jsonl-example"/, '自定义题库缺少 JSONL 示例');
+    } else if (spec.kind === 'editor') {
+      assert.match(html, /id="editor-form"/, '题库编辑器缺少表单');
+      assert.match(html, /id="output-menu"/, '题库编辑器缺少输出菜单');
+      assert.match(html, new RegExp(`\\.\\.\\/\\.\\.\\/${spec.dir}\\/qbank-preview\\.css\\?v=[0-9a-f]{10}`), '题库编辑器预览 CSS 未加版本戳');
+    }
   }
 });
 
@@ -115,8 +129,8 @@ function assertToolJsSchemaConsumed(toolName, dir) {
   assert.ok(m, `${toolName}/tool.js 缺少 ALLOWED_KEYS`);
   const allowedKeys = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
   for (const k of allowedKeys) {
-    assert.match(toolJs, new RegExp(`\\bitem\\.${k}\\b`),
-      `${toolName}/tool.js 的 ALLOWED_KEYS 字段 "${k}" 没有被 item.${k} 消费`);
+    assert.match(toolJs, new RegExp(`\\b(?:item|record|out)\\.${k}\\b`),
+      `${toolName}/tool.js 的 ALLOWED_KEYS 字段 "${k}" 没有被 item/record/out.${k} 消费`);
   }
   assertToolBankKeysInSchema(toolName, dir, allowedKeys);
 }
@@ -413,7 +427,7 @@ function makeFakeReaderEnv() {
 test('⑦ 运行时验证：无目录页启动后 SPA 补插目录 + 点击跳转高亮跟随', async () => {
   const readerJs = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
   const env = makeFakeReaderEnv();
-  const ctx = vm.createContext({ ...env, navigator: { clipboard: { writeText: async () => {} } }, Set, Array, Math, Number, String, Boolean, Object, Promise, Date });
+  const ctx = vm.createContext({ ...env, location: { pathname: '/', search: '', hash: '' }, navigator: { clipboard: { writeText: async () => {} } }, Set, Array, Math, Number, String, Boolean, Object, Promise, Date });
   vm.runInContext(readerJs, ctx);
 
   // 1) 首屏无 TOC → SPA 切到有 TOC 页面并调 __readerRescan

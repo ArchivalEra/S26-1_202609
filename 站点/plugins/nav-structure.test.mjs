@@ -361,7 +361,7 @@ test('产物里零 index.html 链接（索引页一律目录形式）', () => {
 });
 
 test('页面五合一：<title>、面包屑、侧栏、H1 与网址末段必须同步（禁止 index | 标题）', () => {
-  const SITE_NAME = 'S26-1 课程知识库';
+  const SITE_NAME = 'S26-1_202609';
   const navDoc = JSON.parse(readFileSync(path.join(DIST, 'assets/nav-structure.json'), 'utf8'));
   const labelByHref = new Map();
   const walkNav = (nodes) => {

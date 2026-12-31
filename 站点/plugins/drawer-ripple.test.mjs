@@ -117,6 +117,7 @@ function bootTheme({ reduceMotion = false } = {}) {
     performance: { now: () => clock.now },
     setTimeout(fn, ms = 0) { timers.push({ fn, at: clock.now + ms }); return timers.length; },
     clearTimeout: noop,
+    location: { pathname: '/', search: '', hash: '' },
     localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
     matchMedia: (q) => ({
       get matches() { return /reduced-motion/.test(q) ? media.reduce : false; },

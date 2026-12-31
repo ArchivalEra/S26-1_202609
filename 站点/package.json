@@ -17,8 +17,11 @@
     "js-yaml": "5.6.1",
     "katex": "0.19.1",
     "marked": "18.4.2",
-    "qbank-search": "0.2.1",
-    "shirone-reader": "https://github.com/ArchivalEra/shirone-reader/releases/download/v0.1.0/shirone-reader-0.1.0.tgz"
+    "qbank-editor": "0.1.1",
+    "qbank-practice": "0.1.2",
+    "qbank-search": "0.3.3",
+    "qbank-stage": "0.1.1",
+    "shirone-reader": "0.2.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

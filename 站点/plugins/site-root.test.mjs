@@ -157,7 +157,7 @@ test('票 A：顶层页面包屑的目录 crumb 用**目录形式** data-path，
   const rel = '符号总览/工程数学.html';
   const html = needDist(rel);
   // 2026-10-30 定案：全站只有顶栏一条面包屑（正文 .m3-breadcrumb 已删），
-  // 且首项**不再挂「首页」** —— `/` 就是「S26-1 课程知识库」那一页本身。
+  // 且首项**不再挂「首页」** —— `/` 就是「S26-1_202609」那一页本身。
   const nav = html.match(/<nav class="top-bar-breadcrumbs"[^>]*>([\s\S]*?)<\/nav>/);
   assert.ok(nav, '页面缺 .top-bar-breadcrumbs');
   assert.ok(!html.includes('<nav class="m3-breadcrumb"'),

@@ -204,7 +204,7 @@ function createFakeDom() {
   byId.get('mode').value = 'all';
 
   const document = {
-    title: '自定义题库 | S26-1 课程知识库',
+    title: '自定义题库 | S26-1_202609',
     body: makeEl('body'),
     activeElement: null,
     createElement: (tag) => new FakeNode(1, tag),
@@ -553,12 +553,13 @@ test('工程数学备考题库 213 题真实导入 tool.js 零报错且覆盖矩
     }
   }
 
-  // 4 display control chips appear for engineering-math (hint / answer / solution / review)
+  // 4 display control chips appear for engineering-math (hint / answer / solution / review) + answer-sheet action
   const displayBtns = byId.get('display-chips').findByTag('button');
   assert.deepEqual(
-    displayBtns.map((b) => b.getAttribute('data-display-key')),
+    displayBtns.map((b) => b.getAttribute('data-display-key')).filter(Boolean),
     ['hint', 'answer', 'solution', 'review'],
   );
+  assert.ok(displayBtns.some((b) => b.getAttribute('data-action') === 'answer-sheet'), 'qbank-search 0.3.2 应提供汇总答案按钮');
   // Global toggle reveals answers across cards and persists to localStorage
   const ansBtn = displayBtns.find((b) => b.getAttribute('data-display-key') === 'answer');
   ansBtn.click();
@@ -581,7 +582,8 @@ test('劳动教育题库仅显示「答案」开关（无提示/解析/复盘时
   const { byId, importJsonl } = loadToolRuntime();
   importJsonl('labor.jsonl', bank);
   const displayBtns = byId.get('display-chips').findByTag('button');
-  assert.deepEqual(displayBtns.map((b) => b.getAttribute('data-display-key')), ['answer']);
+  assert.deepEqual(displayBtns.map((b) => b.getAttribute('data-display-key')).filter(Boolean), ['answer']);
+  assert.ok(displayBtns.some((b) => b.getAttribute('data-action') === 'answer-sheet'), '应保留汇总答案按钮');
   assert.equal(displayBtns[0].textContent, '答案');
   const card0 = byId.get('results').findByClass('card')[0];
   assert.equal(card0.findByClass('m3-disclosure__indicator').length, 1, '应复用 .m3-disclosure__indicator 三角指示器');

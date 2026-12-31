@@ -230,6 +230,7 @@ window.__spaApplyHtml = function (html, opts) {
   try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
   try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
   try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+  try { if (window.qbankPractice && typeof window.qbankPractice.rescan === "function") window.qbankPractice.rescan(); } catch (e) {}
   if (opts && opts.keepScroll) restoreScroll(savedY);
   return true;
 };
@@ -295,6 +296,7 @@ function navigate(rawUrl, hash, push, opts4) {
     try { if (window.__glossaryReset) window.__glossaryReset(); } catch (e) {}
     try { if (window.__figuresReset) window.__figuresReset(); } catch (e) {}
     try { if (window.__readerRescan) window.__readerRescan(); } catch (e) {}
+    try { if (window.qbankPractice && typeof window.qbankPractice.rescan === "function") window.qbankPractice.rescan(); } catch (e) {}
     // 前台切页已完成（秒开）；后台异步 reload 按两个量（page-ver / machine-hash）无感更新
     try { if (window.__staleCheck) window.__staleCheck(true, { autoApply: true }); } catch (e) {}
     if (restoreY === null && hash) {

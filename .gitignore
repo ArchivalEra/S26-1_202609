@@ -612,6 +612,7 @@
 !/站点/tool/自定义题库/banks/electric-machinery-full.jsonl
 !/站点/tool/自定义题库/banks/power-bigdata-ai.jsonl
 !/站点/tool/自定义题库/banks/power-bigdata-ai-full.jsonl
+!/站点/tool/题库编辑器/tool.json
 !/站点/build.mjs
 # 站点/math/：数学引擎（2026-10-29 重构，替换 KaTeX 路径）
 !/站点/math/commands.mjs

@@ -13,7 +13,7 @@
           <option value="">选择内置题库…</option>
         </select>
       </label>
-      <input id="file-input" type="file" accept=".jsonl,application/x-ndjson" hidden />
+      <input id="file-input" type="file" accept=".jsonl,.txt,application/x-ndjson,text/plain" hidden />
       <button type="button" class="btn" id="download-bank-btn" hidden>下载题库 (.jsonl)</button>
       <button type="button" class="btn" id="export-anki-btn" hidden>导出 Anki (.txt)</button>
       <button type="button" class="btn" id="import-btn">导入题库 (.jsonl)</button>
@@ -106,6 +106,8 @@
     <button type="button" class="btn" id="load-more-btn" hidden>显示更多</button>
   </div>
 
+  <section class="answer-sheet" id="answer-sheet" aria-labelledby="answer-sheet-title" hidden></section>
+
   <dialog class="qbank-lightbox" id="fig-lightbox" closedby="any" aria-labelledby="fig-lightbox-caption">
     <form method="dialog" class="qbank-lightbox-bar">
       <span class="qbank-lightbox-caption" id="fig-lightbox-caption"></span>
@@ -117,7 +119,7 @@
   </dialog>
 
   <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
-    <div class="drop-box">松开以在本地载入题库（.jsonl）</div>
+    <div class="drop-box">松开以在本地载入 UTF-8 JSONL 题库（.jsonl / .jsonl.txt）</div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>

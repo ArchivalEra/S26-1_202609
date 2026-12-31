@@ -74,6 +74,7 @@ test('透明底黑线配图与页面底色对比度过低时自动反色呈现',
     innerWidth: 1280,
     pageYOffset: 0,
     scrollY: 0,
+    location: { pathname: '/', search: '', hash: '' },
     localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
     matchMedia: () => ({ matches: false, addEventListener: noop }),
     document: {

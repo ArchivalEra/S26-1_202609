@@ -19,7 +19,7 @@
     },
     "shirone_reader": {
       "name": "Shirone Material 3 Reader 主题样式",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "license": "MIT",
       "licenseUrl": "https://opensource.org/license/mit",
       "localLicense": "assets/theme/LICENSE",
@@ -60,11 +60,38 @@
     },
     "qbank_search": {
       "name": "qbank-search 离线题库搜索组件（自定义题库）",
-      "version": "0.2.1",
+      "version": "0.3.3",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "工具包/自定义题库/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/ba8690299d566cffb31a49ac5d04af166235d4568bd9fa7d42ae16135110c0d9/tools/qbank-search",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-search",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "qbank_editor": {
+      "name": "qbank-editor 离线题库编辑器组件",
+      "version": "0.1.1",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "工具包/题库编辑器/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-editor",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "qbank_stage": {
+      "name": "qbank-stage JSONL 暂存区顶栏组件",
+      "version": "0.1.1",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "assets/qbank-stage/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-stage",
+      "copyright": "Copyright (c) 2026 ArchivalEra"
+    },
+    "qbank_practice": {
+      "name": "qbank-practice 练习模式与答案控制组件",
+      "version": "0.1.2",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
+      "localLicense": "assets/qbank-practice/LICENSE",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-practice",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     }
   }

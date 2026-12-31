@@ -1,0 +1,20 @@
+{
+  "title": "题库编辑器",
+  "route": "工具包/题库编辑器/",
+  "description": "纯前端零后端结构化 JSONL 题库编辑器，支持图片粘贴/WebP 压缩/SVG 编码（配图槽折叠防卡顿）、可视化表格编辑器、公式与矩阵快捷插入、实时 KaTeX 预览与严格校验。",
+  "parent": {
+    "label": "工具包",
+    "path": "工具包/"
+  },
+  "slashOwner": "tool",
+  "hasMath": true,
+  "fragment": "npm:qbank-editor/web/fragment.html",
+  "styles": [
+    "npm:qbank-editor/dist/qbank-preview.css",
+    "npm:qbank-editor/dist/tool.css"
+  ],
+  "scripts": [
+    "npm:qbank-editor/dist/tool.js"
+  ],
+  "data": []
+}

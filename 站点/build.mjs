@@ -155,6 +155,20 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
   fs.writeFileSync(path.join(readerOutDir, 'shirone-reader.css'), readerCss);
   copyFileAtomic(path.join(readerPkgDir, 'src', 'shirone-reader.js'), path.join(readerOutDir, 'shirone-reader.js'));
   copyFileAtomic(path.join(readerPkgDir, 'LICENSE'), path.join(readerOutDir, 'LICENSE'));
+  // qbank-stage 顶栏暂存区脚本、样式与 LICENSE 直接随 GitHub Release 包注入 dist/assets/qbank-stage/。
+  const stagePkgDir = path.dirname(fileURLToPath(import.meta.resolve('qbank-stage/package.json')));
+  const stageOutDir = path.join(DIST_DIR, 'assets', 'qbank-stage');
+  fs.mkdirSync(stageOutDir, { recursive: true });
+  copyFileAtomic(path.join(stagePkgDir, 'dist', 'qbank-stage.css'), path.join(stageOutDir, 'qbank-stage.css'));
+  copyFileAtomic(path.join(stagePkgDir, 'dist', 'qbank-stage.iife.js'), path.join(stageOutDir, 'qbank-stage.iife.js'));
+  copyFileAtomic(path.join(stagePkgDir, 'LICENSE'), path.join(stageOutDir, 'LICENSE'));
+  // qbank-practice 练习模式脚本、样式与 LICENSE 直接随 npm 包注入 dist/assets/qbank-practice/。
+  const practicePkgDir = path.dirname(fileURLToPath(import.meta.resolve('qbank-practice/package.json')));
+  const practiceOutDir = path.join(DIST_DIR, 'assets', 'qbank-practice');
+  fs.mkdirSync(practiceOutDir, { recursive: true });
+  copyFileAtomic(path.join(practicePkgDir, 'dist', 'qbank-practice.css'), path.join(practiceOutDir, 'qbank-practice.css'));
+  copyFileAtomic(path.join(practicePkgDir, 'dist', 'qbank-practice.iife.js'), path.join(practiceOutDir, 'qbank-practice.iife.js'));
+  copyFileAtomic(path.join(practicePkgDir, 'LICENSE'), path.join(practiceOutDir, 'LICENSE'));
 }
 console.log(`[build] Copied offline assets to dist/assets/`);
 
@@ -437,11 +451,11 @@ for (const relPath of TARGET_FILES) {
 const SITE_PAGE_PATHS = TARGET_FILES.map((p) => htmlPathOf(p));
 
 // 站点名（唯一产地）。页面 title 后缀、侧栏品牌、移动端大标题都取它。
-const SITE_NAME = 'S26-1 课程知识库';
+const SITE_NAME = 'S26-1_202609';
 
 // 3. Define navigation structure
 // ⚠️ 2026-10-29 站长定案：**侧栏不挂「首页」项**。回首页由侧栏顶部的品牌区块
-// （`.sidebar-brand`）与大标题「S26-1 课程知识库」分担，面包屑的「首页」直接指 `/`。
+// （`.sidebar-brand`）与大标题「S26-1_202609」分担，面包屑的「首页」直接指 `/`。
 // 侧栏若也有首页项，就会有两条指向同一页的链接、且形态不一（`/` 与 `index.html`）
 // ——「网址 / 侧栏 / 面包屑」四条一致就永远差这一格。去掉它，隐患消失。
 const NAV_STRUCTURE = [
@@ -898,7 +912,8 @@ const NAV_STRUCTURE = [
     label: "工具包",
     path: "工具包/index.md",
     children: [
-      { label: "自定义题库", path: "工具包/自定义题库/" }
+      { label: "自定义题库", path: "工具包/自定义题库/" },
+      { label: "题库编辑器", path: "工具包/题库编辑器/" }
     ]
   }
 ];
@@ -1024,7 +1039,7 @@ function renderShellHeadStyles(rootRel, hasMath, extraHeadHtml) {
     ? `<link rel="stylesheet" href="${rootRel}${assetUrl(KATEX_STYLESHEET)}" data-opt-asset="katex-css">\n  `
     : '';
   const extra = extraHeadHtml ? `\n  ${extraHeadHtml}` : '';
-  return `${katexLink}<link rel="stylesheet" href="${rootRel}${assetUrl('assets/theme/shirone-reader.css')}">${extra}`;
+  return `${katexLink}<link rel="stylesheet" href="${rootRel}${assetUrl('assets/theme/shirone-reader.css')}">\n  <link rel="stylesheet" href="${rootRel}${assetUrl('assets/qbank-stage/qbank-stage.css')}">\n  <link rel="stylesheet" href="${rootRel}${assetUrl('assets/qbank-practice/qbank-practice.css')}">${extra}`;
 }
 
 function renderShellScripts(rootRel, hasGlossary, glossaryJsonPayload, extraBodyHtml) {
@@ -1033,8 +1048,10 @@ function renderShellScripts(rootRel, hasGlossary, glossaryJsonPayload, extraBody
       + `<script src="${rootRel}${assetUrl(SYMBOL_RUNTIME_ASSET)}" data-opt-asset="symbols-bubble" defer></script>\n  `
     : '';
   const readerCfg = '<script>window.SHIRONE_READER_CONFIG={lang:"zh",staleCheck:{toolPathPattern:"(?:^|\\\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\\\/(?!index\\\\.html?$)[^/]+(?:\\\\/|$)"}};</script>\n  ';
+  const stageScript = `<script src="${rootRel}${assetUrl('assets/qbank-stage/qbank-stage.iife.js')}" data-qbank-stage-auto data-site-root="${CANONICAL_ROOT}" data-header-mount="#qbank-stage-mount" data-editor-url="${CANONICAL_ROOT}工具包/题库编辑器/" data-search-url="${CANONICAL_ROOT}工具包/自定义题库/" defer></script>\n  `;
+  const practiceScript = `<script src="${rootRel}${assetUrl('assets/qbank-practice/qbank-practice.iife.js')}" data-qbank-practice-auto data-site-root="${CANONICAL_ROOT}" data-header-mount="#qbank-practice-mount" defer></script>\n  `;
   const extra = extraBodyHtml ? `${extraBodyHtml}\n  ` : '';
-  return `${readerCfg}<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${glossaryHtml}${extra}`;
+  return `${readerCfg}<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${stageScript}${practiceScript}${glossaryHtml}${extra}`;
 }
 
 const SHELL_OPT_DEFAULTS = {
@@ -1084,22 +1101,26 @@ function renderSiteShell(opts) {
   (function () {
     try {
       var root = document.documentElement;
-      var m = localStorage.getItem("theme") ||
+      var modes = { light: "light", gray: "light", green: "light", cream: "light", dark: "dark" };
+      var m = localStorage.getItem("shirone:theme") || localStorage.getItem("theme") ||
         (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      root.setAttribute("data-theme", m === "dark" ? "dark" : "light");
-      var hue = localStorage.getItem("theme-hue");
+      if (!modes[m]) m = m === "dark" ? "dark" : "light";
+      root.setAttribute("data-theme", m);
+      root.setAttribute("data-mode", modes[m]);
+      var hue = localStorage.getItem("shirone:theme-hue") || localStorage.getItem("theme-hue");
       if (hue !== null && /^\\d+$/.test(hue)) {
         root.style.setProperty("--hue", hue);
         root.style.setProperty("--primary-h", hue);
       }
       // 字号也必须在**首帧**恢复，否则会先按 16px 排一次版、脚本跑完再跳一下
       // （主题闪光弹的同款问题，2026-10-13 已为明暗修过，字号同理）。
-      var fs = localStorage.getItem("site-font-size");
+      var fs = localStorage.getItem("shirone:font-size") || localStorage.getItem("site-font-size");
       if (fs !== null && /^\\d+$/.test(fs)) {
         root.style.fontSize = fs + "px";
         root.style.setProperty("--base-font-size", fs + "px");
       }
     } catch (e) { /* 隐私模式下 localStorage 可能抛错，忽略 */ }
+    document.documentElement.setAttribute("prefs-ready", "");
   })();
   </script>
   <!-- 按页条件加载数学/图元样式，基础页零额外 CSS 阻塞。 -->
@@ -1169,6 +1190,8 @@ function renderSiteShell(opts) {
               </svg>
             </button>
           </div>
+          <span id="qbank-practice-mount" style="display:contents"></span>
+          <span id="qbank-stage-mount" style="display:contents"></span>
           <button class="m3-icon-btn" id="palette-toggle" aria-label="调色盘" title="主题与调色盘" aria-expanded="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
@@ -1534,10 +1557,19 @@ function renderToolBanks(srcDir, banks, rootRel) {
   };
 }
 
+function readToolFragment(srcDir, manifest) {
+  const fragmentRef = manifest.fragment;
+  if (!fragmentRef.startsWith('npm:')) {
+    return fs.readFileSync(path.join(srcDir, fragmentRef), 'utf-8');
+  }
+  const externalPath = resolveToolExternalRef(srcDir, fragmentRef);
+  return fs.readFileSync(externalPath, 'utf-8').replace(/<h1>[^<]*<\/h1>/, `<h1>${attrEsc(manifest.title)}</h1>`);
+}
+
 function buildToolShellOpts(toolId, srcDir, destDir, manifest) {
   const sitePath = toolSitePathOf(toolId, manifest);
   const rootRel = toolRootRelOf(sitePath);
-  const fragment = fs.readFileSync(path.join(srcDir, manifest.fragment), 'utf-8');
+  const fragment = readToolFragment(srcDir, manifest);
   const hasMath = Boolean(manifest.hasMath);
   const styleLinks = (manifest.styles ?? []).map(
     (f) => `<link rel="stylesheet" href="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}">`,
@@ -1588,6 +1620,11 @@ function buildOneToolPage(toolId, srcDir) {
   const skipDirs = Array.isArray(manifest.banks) && manifest.banks.length > 0 ? new Set(['banks']) : new Set();
   copyToolAssets(srcDir, destDir, skipDirs);
   copyToolSharedRefs(srcDir, destDir, manifest);
+  if (manifest.fragment.startsWith('npm:')) {
+    const pkgName = manifest.fragment.slice(4).split('/')[0];
+    const pkgDir = path.dirname(fileURLToPath(import.meta.resolve(`${pkgName}/package.json`)));
+    copyFileAtomic(path.join(pkgDir, 'LICENSE'), path.join(destDir, 'LICENSE'));
+  }
   const opts = buildToolShellOpts(toolId, srcDir, destDir, manifest);
   fs.writeFileSync(path.join(destDir, 'index.html'), renderSiteShell(opts), 'utf-8');
   console.log(`[build] Assembled tool page with shirone-reader shell: ${opts.sitePath}index.html`);
@@ -2052,7 +2089,7 @@ for (const relPath of TARGET_FILES) {
     // `data-path` 与 `href` 同形（都是网址形态）：site-root 与 SPA 用它拼 URL，
     // 二者若形态不同，线上就会分叉成两个网址。
     // ⚠️ **不挂「首页」crumb**（2026-10-30 站长定案，此前 10-29 只做了一半）：
-    // `/` 就是「S26-1 课程知识库」那一页本身，面包屑再写一格「首页」是把同一件事
+    // `/` 就是「S26-1_202609」那一页本身，面包屑再写一格「首页」是把同一件事
     // 说两遍、还多一条与网址末段不逐字相同的链接（`首页` vs ``）。
     // 回首页由侧栏品牌区块与大标题承担。于是面包屑首项恒为 `课程总览`，
     // 与网址逐段对齐：面包屑有几格 = 网址有几层目录。
@@ -2094,7 +2131,7 @@ for (const relPath of TARGET_FILES) {
     // 网址是 `…/作业/index.html`，而读者看到的层级就是「作业」——加 index 是多一层噪声。
     const segs2 = relPath.replace(/\.md$/, '').split('/');
     const isIndexPage = segs2[segs2.length - 1] === 'index';
-    // 首页（网址就是 `/`）**不挂面包屑**——它自己就是根，再写一个「S26-1 课程知识库」
+    // 首页（网址就是 `/`）**不挂面包屑**——它自己就是根，再写一个「S26-1_202609」
     // 是同一句话重复一遍。侧栏没有首页项、品牌与大标题已承担回首页，
     // 面包屑在首页上没有需要表达的层级。2026-10-29 站长定案的直接推论。
     const isRootPage = relPath === 'README.md';
@@ -2729,7 +2766,7 @@ a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
-<h1>Birthright · S26-1 课程知识库 /machine/ 镜像目录</h1>
+<h1>Birthright · S26-1_202609 /machine/ 镜像目录</h1>
 <p>每条都是完整网址，直接可取。整页 JSON 里是渲染前的源文（正文 + TeX 原文 + 图片完整 URL）。</p>
 <p>页面太大取不全时，改取同名的目录下的 <code>_index.json</code>：它按小节列出每片（heading / 字数 / 文件名），挑中哪片就取 <code>&lt;页面&gt;/&lt;file&gt;</code>。</p>
 <p>符号词典与课程包链规则见 <a href="${machineBase}symbols/index.json">${machineBase}symbols/index.json</a>（每页 JSON 亦附带本页生效 <code>symbols</code> 上下文）。</p>
