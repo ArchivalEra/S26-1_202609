@@ -19,7 +19,7 @@
     },
     "shirone_reader": {
       "name": "Shirone Material 3 Reader 主题样式",
-      "version": "0.2.1",
+      "version": "1.0.0",
       "license": "MIT",
       "licenseUrl": "https://opensource.org/license/mit",
       "localLicense": "assets/theme/LICENSE",
@@ -60,38 +60,38 @@
     },
     "qbank_search": {
       "name": "qbank-search 离线题库搜索组件（自定义题库）",
-      "version": "0.3.4",
+      "version": "1.0.0",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "工具包/自定义题库/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/8fd525cf8e2fb517725c6537eb2ba6ab816d57d0ce044507e22c0a943c2155af/tools/qbank-search",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/7975567866aa3a32824f689a8c8c7101536b090b74cdbfbac8cd45e60b8ead63/_shared/qbank-search",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "qbank_editor": {
       "name": "qbank-editor 离线题库编辑器组件",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "工具包/题库编辑器/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-editor",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/7975567866aa3a32824f689a8c8c7101536b090b74cdbfbac8cd45e60b8ead63/_shared/qbank-editor",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "qbank_stage": {
       "name": "qbank-stage JSONL 暂存区顶栏组件",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "assets/qbank-stage/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-stage",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/7975567866aa3a32824f689a8c8c7101536b090b74cdbfbac8cd45e60b8ead63/_shared/qbank-stage",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     },
     "qbank_practice": {
       "name": "qbank-practice 练习模式与答案控制组件",
-      "version": "0.1.2",
+      "version": "1.0.0",
       "license": "MPL-2.0",
       "licenseUrl": "https://www.mozilla.org/en-US/MPL/2.0/",
       "localLicense": "assets/qbank-practice/LICENSE",
-      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/4c2adf9069f5327a52f954d4dc29b307cf038c6c15774450106f891cf6e2f866/tools/qbank-practice",
+      "source": "https://github.com/ArchivalEra/isui.ren-tool/tree/7975567866aa3a32824f689a8c8c7101536b090b74cdbfbac8cd45e60b8ead63/_shared/qbank-practice",
       "copyright": "Copyright (c) 2026 ArchivalEra"
     }
   }

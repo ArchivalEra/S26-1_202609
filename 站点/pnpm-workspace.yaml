@@ -1,6 +1,6 @@
 minimumReleaseAgeExclude:
-  - qbank-search@0.2.1 || 0.3.3
-  - qbank-editor@0.1.1
-  - qbank-practice@0.1.2
-  - qbank-stage@0.1.1
-  - shirone-reader@0.2.1
+  - qbank-search@0.2.1 || 0.3.3 || 1.0.0
+  - qbank-editor@0.1.1 || 1.0.0
+  - qbank-practice@0.1.2 || 1.0.0
+  - qbank-stage@0.1.1 || 1.0.0
+  - shirone-reader@0.2.1 || 1.0.0

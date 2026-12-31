@@ -274,8 +274,12 @@ function loadToolRuntime(opts = {}) {
     setItem: (k, v) => { storage.set(k, String(v)); },
   };
   const src = fs.readFileSync(TOOL_JS_PATH, 'utf8');
+  const zhMessages = JSON.parse(
+    fs.readFileSync(path.join(HERE, '../node_modules/qbank-search/locales/zh-CN.json'), 'utf8'),
+  );
   const ctx = vm.createContext({
     document,
+    QBANK_SEARCH_LOCALE: { lang: 'zh-CN', messages: zhMessages },
     window: {
       setTimeout: () => 0,
       addEventListener: () => {},
@@ -342,7 +346,10 @@ function loadToolRuntime(opts = {}) {
 
 test('tool.js 不含 innerHTML / outerHTML / insertAdjacentHTML 字符串注入', () => {
   const src = fs.readFileSync(TOOL_JS_PATH, 'utf8');
-  assert.doesNotMatch(src, /\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML\s*\(/);
+  const hits = [...src.matchAll(/\.innerHTML\s*=[^\n;]*|\.outerHTML\s*=[^\n;]*|insertAdjacentHTML\s*\([^\n)]*\)/g)]
+    .map((m) => m[0].trim());
+  // 1.0.0 起 applySearchI18n 对 [data-i18n-html] 键写入受控语言包文案，仅允许这一处
+  assert.deepEqual(hits, ['.innerHTML = t(key)']);
   assert.doesNotMatch(src, /\.style\.\w+\s*=/);
 });
 

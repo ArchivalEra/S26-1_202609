@@ -169,6 +169,15 @@ copySiteAssets(path.join(SITE_DIR, 'assets'), path.join(DIST_DIR, 'assets'));
   copyFileAtomic(path.join(practicePkgDir, 'dist', 'qbank-practice.css'), path.join(practiceOutDir, 'qbank-practice.css'));
   copyFileAtomic(path.join(practicePkgDir, 'dist', 'qbank-practice.iife.js'), path.join(practiceOutDir, 'qbank-practice.iife.js'));
   copyFileAtomic(path.join(practicePkgDir, 'LICENSE'), path.join(practiceOutDir, 'LICENSE'));
+  // 1.0.0 起 5 个前端包默认 en-US，集中生成壳层 zh-CN 语言包在 app.js 与各顶栏组件前注入。
+  const readZhLocale = (spec) => JSON.parse(fs.readFileSync(fileURLToPath(import.meta.resolve(spec)), 'utf-8'));
+  const shellLocaleJs = [
+    `window.SHIRONE_READER_CONFIG=Object.assign({},window.SHIRONE_READER_CONFIG,{lang:"zh-CN",messages:${JSON.stringify(readZhLocale('shirone-reader/locales/zh-CN.json'))}});`,
+    `globalThis.QBANK_STAGE_LOCALE=${JSON.stringify({ lang: 'zh-CN', messages: readZhLocale('qbank-stage/locales/zh-CN.json') })};`,
+    `globalThis.QBANK_PRACTICE_LOCALE=${JSON.stringify({ lang: 'zh-CN', messages: readZhLocale('qbank-practice/locales/zh-CN.json') })};`,
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(DIST_DIR, 'assets', 'locale-zh-CN.js'), shellLocaleJs, 'utf-8');
 }
 console.log(`[build] Copied offline assets to dist/assets/`);
 
@@ -510,6 +519,7 @@ const NAV_STRUCTURE = [
               { label: "12-10-二重积分与直角坐标", path: "课程总览/工程数学/课堂笔记/12-10-二重积分与直角坐标.md" },
               { label: "12-17-曲面面积与古典概型", path: "课程总览/工程数学/课堂笔记/12-17-曲面面积与古典概型.md" },
               { label: "12-24-加法乘法公式与独立性", path: "课程总览/工程数学/课堂笔记/12-24-加法乘法公式与独立性.md" },
+              { label: "12-31-练习卷讲评与划重点", path: "课程总览/工程数学/课堂笔记/12-31-练习卷讲评与划重点.md" },
             ]
           },
           {
@@ -596,6 +606,7 @@ const NAV_STRUCTURE = [
               { label: "12-08-动态安全域更新与迁移", path: "课程总览/电力大数据与人工智能/课堂笔记/12-08-动态安全域更新与迁移.md" },
               { label: "12-15-安全域迁移与评估", path: "课程总览/电力大数据与人工智能/课堂笔记/12-15-安全域迁移与评估.md" },
               { label: "12-22-深度学习与暂态评估", path: "课程总览/电力大数据与人工智能/课堂笔记/12-22-深度学习与暂态评估.md" },
+              { label: "12-29-深度学习与总复习", path: "课程总览/电力大数据与人工智能/课堂笔记/12-29-深度学习与总复习.md" },
             ]
           },
           { label: "原始资料", path: "课程总览/电力大数据与人工智能/原始资料/index.md" }
@@ -818,6 +829,7 @@ const NAV_STRUCTURE = [
               { label: "12-18-电枢反应与调相机", path: "课程总览/电机学/课堂笔记/12-18-电枢反应与调相机.md" },
               { label: "12-24-同步电抗与双反应理论", path: "课程总览/电机学/课堂笔记/12-24-同步电抗与双反应理论.md" },
               { label: "12-25-功角特性与功率调节", path: "课程总览/电机学/课堂笔记/12-25-功角特性与功率调节.md" },
+              { label: "12-31-CDIO布置与期末总复习", path: "课程总览/电机学/课堂笔记/12-31-CDIO布置与期末总复习.md" },
             ]
           },
           { label: "原始资料", path: "课程总览/电机学/原始资料/index.md" }
@@ -1047,11 +1059,12 @@ function renderShellScripts(rootRel, hasGlossary, glossaryJsonPayload, extraBody
     ? `<script type="application/json" id="${SYMBOL_JSON_SCRIPT_ID}">${JSON.stringify(glossaryJsonPayload).replace(/<\//g, '<\\/')}</script>\n  `
       + `<script src="${rootRel}${assetUrl(SYMBOL_RUNTIME_ASSET)}" data-opt-asset="symbols-bubble" defer></script>\n  `
     : '';
-  const readerCfg = '<script>window.SHIRONE_READER_CONFIG={lang:"zh",staleCheck:{toolPathPattern:"(?:^|\\\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\\\/(?!index\\\\.html?$)[^/]+(?:\\\\/|$)"}};</script>\n  ';
+  const readerCfg = '<script>window.SHIRONE_READER_CONFIG={lang:"zh-CN",staleCheck:{toolPathPattern:"(?:^|\\\\/)(?:工具包|%E5%B7%A5%E5%85%B7%E5%8C%85)\\\\/(?!index\\\\.html?$)[^/]+(?:\\\\/|$)"}};</script>\n  ';
+  const localeScript = `<script src="${rootRel}${assetUrl('assets/locale-zh-CN.js')}" defer></script>\n  `;
   const stageScript = `<script src="${rootRel}${assetUrl('assets/qbank-stage/qbank-stage.iife.js')}" data-qbank-stage-auto data-site-root="${CANONICAL_ROOT}" data-header-mount="#qbank-stage-mount" data-editor-url="${CANONICAL_ROOT}工具包/题库编辑器/" data-search-url="${CANONICAL_ROOT}工具包/自定义题库/" defer></script>\n  `;
   const practiceScript = `<script src="${rootRel}${assetUrl('assets/qbank-practice/qbank-practice.iife.js')}" data-qbank-practice-auto data-site-root="${CANONICAL_ROOT}" data-header-mount="#qbank-practice-mount" defer></script>\n  `;
   const extra = extraBodyHtml ? `${extraBodyHtml}\n  ` : '';
-  return `${readerCfg}<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${stageScript}${practiceScript}${glossaryHtml}${extra}`;
+  return `${readerCfg}${localeScript}<script src="${rootRel}${assetUrl('assets/app.js')}" defer></script>\n  ${stageScript}${practiceScript}${glossaryHtml}${extra}`;
 }
 
 const SHELL_OPT_DEFAULTS = {
@@ -1597,6 +1610,28 @@ function readToolFragment(srcDir, manifest) {
   return fs.readFileSync(externalPath, 'utf-8').replace(/<h1>[^<]*<\/h1>/, `<h1>${attrEsc(manifest.title)}</h1>`);
 }
 
+const TOOL_LOCALE_GLOBALS = [
+  ['qbank-search', 'QBANK_SEARCH_LOCALE'],
+  ['qbank-editor', 'QBANK_EDITOR_LOCALE'],
+];
+
+function buildToolLocaleScripts(manifest, destDir, sitePath, rootRel) {
+  const scripts = manifest.scripts ?? [];
+  const tags = [];
+  for (const [pkg, globalName] of TOOL_LOCALE_GLOBALS) {
+    if (!scripts.includes(`npm:${pkg}/dist/tool.js`)) continue;
+    const locMessages = JSON.parse(fs.readFileSync(fileURLToPath(import.meta.resolve(`${pkg}/locales/zh-CN.json`)), 'utf-8'));
+    const locName = `${pkg}-locale-zh-CN.js`;
+    fs.writeFileSync(
+      path.join(destDir, locName),
+      `globalThis.${globalName}=${JSON.stringify({ lang: 'zh-CN', messages: locMessages })};\n`,
+      'utf-8',
+    );
+    tags.push(`<script src="${rootRel}${assetUrl(`${sitePath}${locName}`)}" defer></script>`);
+  }
+  return tags;
+}
+
 function buildToolShellOpts(toolId, srcDir, destDir, manifest) {
   const sitePath = toolSitePathOf(toolId, manifest);
   const rootRel = toolRootRelOf(sitePath);
@@ -1608,8 +1643,10 @@ function buildToolShellOpts(toolId, srcDir, destDir, manifest) {
   const katexScriptTag = hasMath
     ? `<script src="${rootRel}${assetUrl('assets/katex/katex.min.js')}" defer></script>`
     : '';
+  const localeScripts = buildToolLocaleScripts(manifest, destDir, sitePath, rootRel);
   const scriptTags = [
     ...(katexScriptTag ? [katexScriptTag] : []),
+    ...localeScripts,
     ...(manifest.scripts ?? []).map(
       (f) => `<script src="${rootRel}${assetUrl(`${sitePath}${toolRefOutputName(f)}`)}" defer></script>`,
     ),

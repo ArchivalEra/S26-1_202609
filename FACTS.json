@@ -13,7 +13,7 @@
    ]
   },
   "notes": {
-   "value": 107,
+   "value": 110,
    "steps": [
     {
      "argv": [
@@ -109,7 +109,7 @@
    ]
   },
   "sitepages": {
-   "value": 299,
+   "value": 302,
    "steps": [
     {
      "argv": [
@@ -121,7 +121,7 @@
    ]
   },
   "md_files": {
-   "value": 330,
+   "value": 333,
    "steps": [
     {
      "argv": [
@@ -145,7 +145,7 @@
    ]
   },
   "plugin_tests": {
-   "value": 932,
+   "value": 938,
    "steps": [
     {
      "argv": [
@@ -169,7 +169,7 @@
    ]
   },
   "symbols_bubbled": {
-   "value": 43365,
+   "value": 43446,
    "steps": [
     {
      "argv": [

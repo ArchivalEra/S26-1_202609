@@ -494,7 +494,9 @@ test('⑧ 顶栏模块化刷新：复用 Birthright machine-hash，已取缔底�
 
 test('⑨ 运行时验证：两量解耦（page-ver 管内容 / machine-hash 管非内容）', async () => {
   const readerJs = fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/js')), 'utf8');
+  const readerZh = JSON.parse(fs.readFileSync(fileURLToPath(import.meta.resolve('shirone-reader/locales/zh-CN.json')), 'utf8'));
   const env = makeFakeReaderEnv();
+  env.window.SHIRONE_READER_CONFIG = { lang: 'zh-CN', messages: readerZh };
   let barHidden = true;
   let barText = '';
   const applyCalls = [];

@@ -1,7 +1,7 @@
 ---
 name: course-intake
 description: >-
-  Invoke when scanning Chaoxing homework gaps (`chaoxing-diff`), syncing fetched
+  Invoke when scanning Chaoxing homework gaps (`chaoxing-diff` / `chaoxing-fc`), syncing fetched
   assignments/materials into this repo, archiving new photos/textbook scans
   under `/mnt/hdd/study/` (`微信图片_*.jpg`, `归档-jxl.py`), running `docfix`/`ocr`
   or photo transcription, writing homework/note solutions with `double-sign` and
@@ -10,13 +10,14 @@ description: >-
 
 # 课程资料整理与作业运维（Failure Delta 版）
 
-机械格式与结构约束（标题、编号、反人类词、解答自足、白名单、`Walkthrough`、`FACTS`）以 git 钩子报错为准；学习通鉴权、工具路由与字体表排障见 `Chaoxing-Full-Control/skills/chaoxing-full-control/SKILL.md`，不在此重复。
+机械格式与结构约束（标题、编号、反人类词、解答自足、白名单、`Walkthrough`、`FACTS`）以 git 钩子报错为准；学习通鉴权、工具路由与字体表排障见全局 skill `chaoxing-full-control`，不在此重复。
 
 ## 1. 学习通扫缺与建单陷阱
 
-- **扫缺后过滤两类假缺口**：跑 `/mnt/hdd/t3code-projects/Chaoxing-Full-Control/.venv/bin/chaoxing-diff --repo . --missing-only --json` 后，剔除 `劳动教育`、`形势与政策` 等非仓库通识课，并对旧 `MISSING` 核对仓内重命名页（如 `1概述部分客观题.md`、`2.1变压器认识与生产.md`），只抓真正未入库作业。
-- **补查 `all-works` 盲区与 `pending_issue`**：`chaoxing-diff` 基于 `all-works`，会漏掉**考试**与 **`未开始`（`status="unknown"`）作业**——需全量核对时补跑 `list_upcoming_deadlines` 或单课 `list_course_assignments`；对其报出的 `PENDING_ISSUE` 须核清关联 Issue 开闭状态，勿只看计数略过。
-- **字体门禁与缺题面自动建单**：`font_unmapped_chars > 0` 或认证失败严禁猜字；平台只给题号清单且本地无教材原页时，**不猜补建页，直接 `gh issue create` 自动建单并写清三态**（`是否缺件 / 是否双签 / 是否三签`）、`taskrefId`、截止时间及已核对题号清单。
+- **扫缺后过滤两类假缺口**：跑 `chaoxing-diff --repo . --missing-only --json`（底层调系统 `chaoxing-fc works`）后，剔除 `劳动教育`、`形势与政策` 等非仓库通识课，并对旧 `MISSING` 核对仓内重命名页（如 `1概述部分客观题.md`、`2.1变压器认识与生产.md`），只抓真正未入库作业。
+- **补查 `works` 盲区与 `pending_issue`**：全局 `chaoxing-fc works` 会漏掉**考试**与 **`未开始`（`status="unknown"`）作业**——需全量核对时补跑 `chaoxing-fc deadlines` 或单课 `chaoxing-fc works <course>`；对其报出的 `PENDING_ISSUE` 须核清关联 Issue 开闭状态，勿只看计数略过。
+- **下载目录坑点**：系统版 `chaoxing-fc` 默认 `download_dir` 落在 `~/.local/lib/python3.14/downloads`，调用 `chaoxing-fc download` 务必显式传 `-o <目标目录>`。
+- **字体门禁与缺题面自动建单**：`font_unmapped_chars > 0` 或退出码 `3`（认证失败）严禁猜字；平台只给题号清单且本地无教材原页时，**不猜补建页，直接 `gh issue create` 自动建单并写清三态**（`是否缺件 / 是否双签 / 是否三签`）、`taskrefId`、截止时间及已核对题号清单。
 
 ## 2. 图片归档与预处理坑点
 
